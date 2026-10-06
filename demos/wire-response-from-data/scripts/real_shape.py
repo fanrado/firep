@@ -30,6 +30,9 @@ default 0; frame events 100, 101, ... in TRIGGERS order):
    channel's simulated peak, summed over the plane's strong channels, and
    the noise floor sum sigma^2 / sum d^2 a perfect shape would leave.
 
+With --mask (track_mask.py), the channels masked for a shot (track ends,
+overlaps with other tracks, bends) are left out.
+
 Also reported: the ionization profile along the track.  The track is not
 isochronous, so a channel's peak tick tells where along the track it looks.
 The collection plane's per-channel amplitudes (data / simulation) against
@@ -52,7 +55,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).parent))
-from rawdata import PLANES, RealFrames, Aligner, sim_frame, best_lag, fshift  # noqa: E402
+from rawdata import masked_rows, PLANES, RealFrames, Aligner, sim_frame, best_lag, fshift  # noqa: E402
 
 LETTERS = {"G-nom": "Gnom", "G-bad": "Gbad", "G-bad-T": "GbadT", "P0": "Pzero",
            "Pfloat": "Pfloat", "Pbfloat": "Pbfloat"}
@@ -93,6 +96,7 @@ def main():
     ap.add_argument("--lag", type=float, default=15.0)
     ap.add_argument("--jitter", type=float, default=3.0)
     ap.add_argument("--frac", type=float, default=0.2)
+    ap.add_argument("--mask", help="track_mask.py output: leave the masked channels out")
     ap.add_argument("--win", type=int, default=40)
     ap.add_argument("--gwin", type=float, default=15.0, help="ticks, profile smoothing half-width")
     a = ap.parse_args()
@@ -100,6 +104,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     trigs = [int(x) for x in open(a.triggers).read().split()]
     frames = RealFrames(a.rundir)
+    mk = np.load(a.mask) if a.mask else None
 
     rows, example = [], {}
     for spec in a.sims:
@@ -115,13 +120,15 @@ def main():
         al = Aligner(wide=a.wide, local=int(a.lag))
         for i, trig in enumerate(trigs):
             d, sig, t0 = frames.frame(trig, anode)
+            masked = np.zeros(d.shape[0], bool)
+            masked[masked_rows(mk, trig, anode)] = True
             m, delay = al.align(sim_frame(sf, anode, 100 + i)[0], d, t0)
             s = delay - al.D                 # the shot's own shift
             fits = {}
             for P, (lo, hi) in PLANES.items():
                 mm, dd, sg = m[lo:hi], d[lo:hi], sig[lo:hi]
                 pk = np.abs(mm).max(1)
-                on = np.flatnonzero(pk > a.frac * max(pk.max(), 1e-30))
+                on = np.flatnonzero((pk > a.frac * max(pk.max(), 1e-30)) & ~masked[lo:hi])
                 if len(on) < 5:
                     continue
                 plag, _ = best_lag(dd[on], mm[on], int(a.lag))
@@ -223,7 +230,10 @@ def main():
         for k, nm in (("res_free", "Res"), ("floor", "Floor"), ("res_prof", "Prof"),
                       ("lagV", "LagV"), ("ampr", "Ampr")):
             v = q[k]
-            txt = f"{100*v:.0f}" if k in ("res_free", "floor", "res_prof") else f"{v:+.1f}" if k == "lagV" else f"{v:.2f}"
+            if k in ("res_free", "floor", "res_prof"):
+                txt = f"{100 * v:.1f}" if 100 * v < 10 else f"{100 * v:.0f}"
+            else:
+                txt = f"{v:+.1f}" if k == "lagV" else f"{v:.2f}"
             lines.append(f"\\newcommand{{\\{a.tag}{key}{P}{nm}}}{{{txt}}}")
     (out / f"shape-{a.tag}.tex").write_text("\n".join(lines) + "\n")
 

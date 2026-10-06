@@ -121,6 +121,7 @@ real:
       files: np04hd_raw_run032933_*_dataflow*_datawriter_0_*.hdf5
       anodes: [0, 2]
       ticks: [900, 2100]           # drift 39-91 cm: tracks at ticks ~1100-1850
+      note_image: 477              # the image shown in the note
       images:                      # shots to inspect as images (trigger: why), anode 0 and 2
         146: best U+V fit
         44: good fit
@@ -131,3 +132,6 @@ real:
         194: beam fit failed (residual 14 ticks)
         25: beam fit without U hits
         259: worst control (anode 2) W fit
+        415: most bent and overlapped track (track_mask)
+        463: strongly bent track (track_mask)
+        422: strongly bent track (track_mask)

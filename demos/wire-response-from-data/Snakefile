@@ -58,6 +58,9 @@ rule note:
         f"{FIGS}/timing-r32933.tex",
         f"{FIGS}/shape-r32933.tex",
         f"{FIGS}/image-r32933.png",
+        f"{FIGS}/mask-r32933.tex",
+        f"{FIGS}/bend-r32933.tex",
+        f"{FIGS}/bend-r32933.pdf",
         f"{FIGS}/fr-frgb.tex",
         f"{FIGS}/laser-coverage.tex",
         f"{FIGS}/firep-landing.tex",
@@ -1235,6 +1238,7 @@ rule real_images:
                        + [f"{R}/real/{w.run}/good-sim-G-bad-T.npz"],
         ctrl=f"{R}/real/{{run}}/fit-sim-ctrl-G-nom.npz",
         script="scripts/shot_images.py",
+        mask=f"{R}/real/{{run}}/mask.npz",
     output:
         directory(f"{R}/real/{{run}}/images"),
     log:
@@ -1244,12 +1248,12 @@ rule real_images:
         shots=lambda w: " ".join(f"--shot '{t}:{why}'" for t, why in
                                  REAL["runs"][w.run]["images"].items()),
     shell:
-        "{ENV}; {PY} {input.script} {params.d} {output} --anode {A}"
+        "{ENV}; {PY} {input.script} {params.d} {output} --anode {A} --mask {input.mask}"
         " --sim G-bad-T={params.d}/fit-sim-G-bad-T.npz:{input.trig}"
         " --sim P-float={params.d}/fit-sim-Pfloat.npz:{input.trig}"
         " --sim 'G-bad-T (CSV beam)={params.d}/good-sim-G-bad-T.npz:{input.good}'"
         " {params.shots} > {log}"
-        " && {PY} {input.script} {params.d} {output} --anode {C}"
+        " && {PY} {input.script} {params.d} {output} --anode {C} --mask {input.mask}"
         " --sim G-nom={input.ctrl}:{input.trig} {params.shots} >> {log}"
 
 
@@ -1314,6 +1318,49 @@ def real_specs(run):
             + " ".join(f"{k}={d}/fit-sim-{k}.npz" for k in REAL_FR))
 
 
+# Profiles along each fitted beam (amplitude, centroid offset, transverse
+# RMS) and the masks they imply: track ends, overlaps with other tracks
+# (cosmic rays), bends.
+rule real_mask:
+    input:
+        wires=WIRES,
+        lines=f"{R}/real/{{run}}/trackfit.csv",     # all fits: failed ones are displayed too
+        kept=f"{R}/real/{{run}}/fit-triggers.txt",
+        script="scripts/track_mask.py",
+    output:
+        npz=f"{R}/real/{{run}}/mask.npz",
+        csv=f"{R}/real/{{run}}/mask.csv",
+        tex=f"{FIGS}/mask-{{run}}.tex",
+    log:
+        f"{R}/logs/real_mask-{{run}}.txt",
+    params:
+        d=lambda w: f"{R}/real/{w.run}",
+        tag=lambda w: "mk" + real_tag(w.run)[2:],
+    shell:
+        "{ENV}; {PY} {input.script} {input.wires} {params.d} {input.lines} {output.npz}"
+        " --anodes {A},{C} --duv {REAL[trackfit_duv]} --summary {output.csv}"
+        " --tex {output.tex} --tag {params.tag} --stats-triggers {input.kept} > {log}"
+
+
+# Where the tracks bend, in detector coordinates and in time.
+rule real_bend_map:
+    input:
+        mask=f"{R}/real/{{run}}/mask.npz",
+        lines=f"{R}/real/{{run}}/fit-lines.csv",
+        veto=f"{R}/real/{{run}}/veto.csv",
+        script="scripts/bend_map.py",
+    output:
+        pdf=f"{FIGS}/bend-{{run}}.pdf",
+        tex=f"{FIGS}/bend-{{run}}.tex",
+    log:
+        f"{R}/logs/real_bend_map-{{run}}.txt",
+    params:
+        tag=lambda w: "bm" + real_tag(w.run)[2:],
+    shell:
+        "{ENV}; {PY} {input.script} {input.mask} {input.lines} {input.veto} {output.pdf}"
+        " --tex {output.tex} --tag {params.tag} > {log}"
+
+
 # Per-plane hit timing (collection peak, induction zero crossing), data minus
 # simulation, for each candidate and for the control.
 rule real_timing:
@@ -1322,6 +1369,7 @@ rule real_timing:
         sims=lambda w: [f"{R}/real/{w.run}/fit-sim-{k}.npz" for k in REAL_FR],
         ctrl=f"{R}/real/{{run}}/fit-sim-ctrl-G-nom.npz",
         script="scripts/real_timing.py",
+        mask=f"{R}/real/{{run}}/mask.npz",
     output:
         tex=f"{FIGS}/timing-{{run}}.tex",
         csv=f"{R}/real/{{run}}/timing.csv",
@@ -1333,7 +1381,7 @@ rule real_timing:
         d=lambda w: f"{R}/real/{w.run}",
     shell:
         "{ENV}; {PY} {input.script} {params.d} {input.trig} {params.d} --tag {params.tag}"
-        " {params.sims} > {log}"
+        " --mask {input.mask} {params.sims} > {log}"
         " && cp {params.d}/timing-{params.tag}.tex {output.tex}"
         " && mv {params.d}/timing-{params.tag}.csv {output.csv}"
 
@@ -1346,6 +1394,7 @@ rule real_shape:
         sims=lambda w: [f"{R}/real/{w.run}/fit-sim-{k}.npz" for k in REAL_FR],
         ctrl=f"{R}/real/{{run}}/fit-sim-ctrl-G-nom.npz",
         script="scripts/real_shape.py",
+        mask=f"{R}/real/{{run}}/mask.npz",
     output:
         tex=f"{FIGS}/shape-{{run}}.tex",
         pdf=f"{FIGS}/shape-{{run}}.pdf",
@@ -1358,7 +1407,7 @@ rule real_shape:
         d=lambda w: f"{R}/real/{w.run}",
     shell:
         "{ENV}; {PY} {input.script} {params.d} {input.trig} {params.d} --tag {params.tag}"
-        " --lag 25 {params.sims} > {log}"
+        " --lag 25 --mask {input.mask} {params.sims} > {log}"
         " && cp {params.d}/shape-{params.tag}.tex {output.tex}"
         " && cp {params.d}/shape-{params.tag}.pdf {output.pdf}"
         " && mv {params.d}/shape-{params.tag}.csv {output.csv}"

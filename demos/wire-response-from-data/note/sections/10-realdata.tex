@@ -318,10 +318,17 @@ tick, give the ionization profile along the (non-isochronous) track.  Each
 other plane is then predicted from that profile, which tests the candidate's
 relative plane amplitudes as well as its shapes.
 
-On the bad APA, U and V leave about 20\% and 10--12\%.  The control's planes
-leave 5--21\% against \Gnom, so this is the method's present systematic
-level: the electronics response, diffusion and the control's near-saturation
-tails.  W again discriminates.  With free amplitudes the residual is:
+With the masks of Sec.~\ref{sec:mask}, U and V on the bad APA leave
+$\shdcjddGbadTURes\%$ and $\shdcjddGbadTVRes\%$ for \GbadT, against noise
+floors of $\shdcjddGbadTUFloor\%$ and $\shdcjddGbadTVFloor\%$.  Before
+masking they left 20\% and 10\%.  On the control, \Gnom\ leaves U
+$\shdcjddGnomCtrlURes\%$, V $\shdcjddGnomCtrlVRes\%$ and W
+$\shdcjddGnomCtrlWRes\%$, against floors of $\shdcjddGnomCtrlUFloor\%$,
+$\shdcjddGnomCtrlVFloor\%$ and $\shdcjddGnomCtrlWFloor\%$.  The method
+therefore describes a nominal APA's waveforms to within a few percent of the
+signal, and the residual left by the masked defects was most of what was
+seen before.  W on the bad APA still discriminates.  With free amplitudes the
+residual is:
 \begin{itemize}
 \item \GbadT: $\shdcjddGbadTWRes\%$ (noise floor $\shdcjddGbadTWFloor\%$);
 \item \Gbad: $\shdcjddGbadWRes\%$;
@@ -354,37 +361,157 @@ real data: \Lfr{2}{\fr{data}} starting from \Pfr{$\vfl$}.
 Shots that fit badly are inspected as full-resolution images: one image pixel
 per channel and two per tick, with no resampling of the image
 (\texttt{real\_images}, \texttt{shot\_images.py}).  The data are shown beside
-the aligned, amplitude-scaled simulations (Fig.~\ref{fig:image-r32933}).  The
+the aligned, amplitude-scaled simulations, with the expected track marked:
+green bars beside the axes span its channels and ticks, and dashed lines
+bound the corridor searched around it (Fig.~\ref{fig:image-r32933}).  The
 images show what drives the bad fits:
 
 \begin{itemize}
 \item \emph{The beam's entry at the APA edge.}  Where the beam enters
   anode~0, the edge V channel collects charge over a long time.  The first
   $\sim$20 W channels show a strong negative blob.  Neither is simulated.
+  On anode~2, the first 150--200\,mm after the periscope are just as
+  disturbed.
 \item \emph{Cosmic rays} crossing the track's corridor; some shots are busy.
 \item \emph{Bends} in the drift-time profile that a straight beam cannot
-  follow.
-\item \emph{A second, broad, laser-like track} offset from the beam in a few
-  shots (a reflection?), which defeats the beam fit.
+  follow (Sec.~\ref{sec:bends}).
 \item \emph{Noisy channels}, e.g.\ a ringing U channel on anode~2.
+\item \emph{A track that mimics the beam.}  In a few shots a broad track runs
+  almost parallel to the beam in the V view and pulls the beam fit off it
+  (shot 194).  In U it lies on entirely different channels, so it is not
+  parallel in 3D and is not a reflection of the beam.  Its width in time
+  shows that it runs steeply along the drift direction: most likely a cosmic
+  ray.  Such shots fail the beam-fit quality cut.
 \end{itemize}
 
-\noindent The first four call for masking (edge region, other tracks), a
-smooth time correction along the beam, and a veto of shots with extra
-tracks.
+\noindent The W shape remains once these are removed, and it is the physics.
+The data show a positive line, a negative line and a fainter positive line,
+then a broad, sharp-edged negative band.  \GbadT\ has the same sequence with
+a much weaker band.  \Pfr{$\vfl$} has a single narrow negative lobe.
 
-With these out of the way, W's shape remains, and it is the physics.  The data
-show a positive line, a negative one and a fainter positive one, then a broad,
-sharp-edged negative band.  \GbadT\ has the same sequence with a much weaker
-band.  \Pfr{$\vfl$} has a single narrow negative lobe.
+\subsection{Masking the tracks}
+\label{sec:mask}
+
+Each shot is profiled along its fitted beam (\texttt{real\_mask},
+\texttt{track\_mask.py}).  The beam's crossing with each channel's wire gives
+the channel's distance $s$ down the beam and its expected hit tick.  Only the
+beam fit enters here, not a field response.  In a corridor around that tick
+(U, V $\pm25$ ticks; W $\pm40$), samples above $3\sigma$ give, per channel:
+\begin{itemize}
+\item the amplitude;
+\item the \emph{centroid offset}, i.e.\ the measured hit time minus the
+  expected one;
+\item the \emph{transverse RMS}, the spread in time about that centroid.
+\end{itemize}
+
+A clean crossing has a characteristic width, and another track in the
+corridor widens it.  Three kinds of stretch are flagged and masked on all
+planes:
+\begin{itemize}
+\item \emph{ends}: 150\,mm at each end of the track on the anode;
+\item \emph{overlaps}: the transverse RMS more than five robust spreads
+  above the track's median, or the amplitude outside 0.3--2.5 times its
+  running median;
+\item \emph{bends}: the collection plane's centroid offset, after removing a
+  robust straight line in $s$, beyond 4 ticks, or changing faster than
+  2 ticks per 100\,mm.
+\end{itemize}
+
+\noindent Each flag becomes an interval of $s$, widened by 25\,mm.  The
+union masks every plane's channels in it, so a cosmic ray seen on V also
+masks the same stretch of U and W.  On the bad APA only U and V may flag: its
+W is weak, and it is the plane under study.
+
+Of the $\mkdcjddAN$ shots, the bad APA loses a median $\mkdcjddAFrac\%$ of
+each $\mkdcjddALength$\,mm track ($\mkdcjddAFracNinety\%$ at the 90th
+percentile).  The control loses $\mkdcjddCFrac\%$ of $\mkdcjddCLength$\,mm,
+much of it near the periscope.  The comparisons above (timing and shape)
+leave the masked channels out.  Figure~\ref{fig:image-r32933} shows the masks
+and the profiles for a bent track.
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=\textwidth]{image-r32933}
-  \caption{Run 32933, shot 44, anode 0: data (left) and the simulation of its
-    fitted beam with \GbadT, \Pfr{$\vfl$} and, for comparison, with the
-    laser CSV's beam (right), each scaled by one amplitude.  Rows are U, V, W;
-    ticks of 500\,ns.  Each plane's colour scale is the 99.9th percentile of
-    the data's $|$ADC$|$.}
+  \caption{Run 32933, shot 477, anode 0.  Data (left) and the simulations of
+    its fitted beam with \GbadT\ and \Pfr{$\vfl$}, and with the laser CSV's
+    beam (right), each scaled by one amplitude.  Rows are U, V, W, in ticks
+    of 500\,ns.  Green bars beside the axes span the expected track's
+    channels and ticks; dashed lines bound the corridor.  Shading on the
+    data marks masked stretches: grey for ends, magenta for overlaps, green
+    for bends.  Below: transverse RMS, centroid offset and amplitude against
+    the distance down the beam, with flagged channels circled.}
   \label{fig:image-r32933}
+\end{figure}
+
+\subsection{Bends}
+\label{sec:bends}
+
+The beam fit leaves a residual of about 2 ticks, but along many tracks the
+measured drift time departs from a straight line by more.  In shot 477 it
+climbs to $+7$ ticks and then falls to $-13$ near the end of the track, and
+U, V and W agree on it.  Mapped into the detector
+(Fig.~\ref{fig:bend-r32933}, \texttt{real\_bend\_map}), the bend sits at a
+fixed drift coordinate:
+\begin{itemize}
+\item over the $\bmdcjddN$ shots the largest positive offset lies at
+  $x \approx \bmdcjddXpeak$\,mm (spread $\bmdcjddXpeakSpread$\,mm), about
+  620\,mm from the anode plane;
+\item the tracks themselves start at $x$ positions spread by
+  $\bmdcjddXstartSpread$\,mm;
+\item the two groups of the azimuth scan, whose x ranges differ by
+  130\,mm, show the bend at the same x;
+\item its size depends on the beam's path (median largest offset
+  $\bmdcjddMaxMed$ ticks).
+\end{itemize}
+
+\noindent Within the first scan group it does not grow with time.  Over the
+whole run the size correlates with time ($\bmdcjddCorr$), but in this run
+time and beam direction change together, so the two cannot be separated.
+
+\paragraph{Candidate causes.}
+\begin{enumerate}
+\item \emph{Space charge} from cosmic-ray ions.  This is expected at some
+  level, but in its simplest form (uniform ion production, no flow) its
+  distortion is smooth over metres, not localized.  Argon flow can collect
+  ions into pockets and so produce localized distortions
+  (App.~\ref{app:sce}).
+\item \emph{A field-cage defect}: a profile at the wrong potential, e.g.\
+  from a shorted or open resistor in the divider.  This produces a field
+  error localized at one drift coordinate, strongest near the field cage.
+  These beams run within about 0.5--2.5\,m of the top field cage.  This fits
+  a bend fixed in $x$.
+\item \emph{Ions left by the laser itself.}  The laser deposits about 100
+  times a MIP's ionization, and its ions stay for minutes.  Later beams
+  crossing earlier columns would be bent where they cross, with an effect
+  that grows during the run and follows the beams, not a fixed $x$.
+  Disfavoured, though not excluded, in this run.
+\item \emph{Drift-velocity variations} from temperature or purity gradients
+  in the liquid.  The drift speed changes by about 1--2\% per kelvin.  A
+  local stratification would give a localized change of drift time, but a
+  smoother one than seen.
+\item \emph{Electronics or channel mapping.}  A timing step between front-end
+  boards or a mis-mapped channel group would follow channels, not position.
+  U and V see the bend at the same distance down the beam through different
+  channels, so this is excluded.
+\item \emph{The beam itself}: refraction by index gradients, or a beam that
+  is not straight.  This is very small for a gradient in the liquid, and it
+  would also displace the track across the wires, which the fit would see on
+  U and V differently from a drift-time change.
+\end{enumerate}
+
+\noindent The beam-direction dependence and the fixed $x$ point first to a
+field-cage defect or to localized space charge.  Runs at other cathode
+voltages, beams from the other periscope, and cosmic rays crossing the same
+region would tell them apart (App.~\ref{app:sce}).  Until then, bends are
+masked.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{bend-r32933}
+  \caption{Run 32933: the V drift-time offset from a straight line along
+    each fitted beam (anode 0).  Panels: on the (z, y) projection; against
+    the drift coordinate x and the time in the run; all shots against the
+    distance down the beam; and the largest offset away from the ends
+    against time.}
+  \label{fig:bend-r32933}
 \end{figure}

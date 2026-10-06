@@ -202,3 +202,12 @@ class Aligner:
         o = base - self.D
         s, _ = best_lag(d, on_grid(x, n, o), self.local if local is None else local, up=1)
         return on_grid(x, n, o - s), self.D + s
+
+
+def masked_rows(mk, trig, anode):
+    """Rows of the anode frame masked by track_mask.py for this shot (empty without a mask)."""
+    if mk is None:
+        return np.zeros(0, int)
+    out = [mk[f"row_{trig}_{anode}_{P}"][mk[f"mask_{trig}_{anode}_{P}"]]
+           for P in PLANES if f"mask_{trig}_{anode}_{P}" in mk]
+    return np.concatenate(out) if out else np.zeros(0, int)

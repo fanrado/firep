@@ -726,7 +726,9 @@ inherits the extrapolation, and the veto does not cover anode 2.
     not simulated;
   - cosmic rays in the corridor;
   - bends in the drift-time profile (shot 477);
-  - a second broad laser-like track (shot 194; a reflection?);
+  - a broad track that mimics the beam in the V view (shot 194): it is on
+    other U channels, so it is not parallel in 3D; steep along drift, so most
+    likely a cosmic ray, not a reflection. It fails the beam-fit cut;
   - noisy channels.
 
   Next: mask the edge region and other tracks, add a smooth time correction
@@ -762,6 +764,56 @@ inherits the extrapolation, and the veto does not cover anode 2.
     negative band behind.
 - **Images** (`shot_images.py`): full-resolution channel × tick images of
   data and aligned, amplitude-scaled simulation for chosen shots.
+
+### Track masking (`real_mask`, `scripts/track_mask.py`)
+
+Each shot is profiled along its fitted beam. Each channel's wire crossing
+gives s (mm down the beam) and its expected tick; only the beam fit is used,
+no FR. In a corridor (U, V ±25 ticks; W ±40), samples above 3σ give the
+amplitude, the centroid offset, and the transverse RMS (the time spread
+about the centroid). Flags:
+- **overlap**: RMS above median + 5 robust spreads, or amplitude outside
+  0.3–2.5 × its running median;
+- **bend**: on the collection plane, the offset minus a robust straight line
+  in s, smoothed, beyond 4 ticks, or a slope beyond 2 ticks per 100 mm;
+- **end**: 150 mm at each end.
+
+Flags become s intervals (±25 mm), masked on all planes. On the bad APA only
+U and V flag (its W is weak, and it is the plane under study).
+- **Result:** the bad APA masks a median 29% of the track (53% at the 90th
+  percentile), the control 42%.
+- **Effect:** U and V shape residuals on the bad APA fall from 20%/10% to
+  1–3%. G-nom on the control fits to near noise: U 3% (floor 0.6%), V 3%
+  (2.5%), W 0.6% (0.5%).
+- **W on the bad APA** (masked): G-bad-T 38% against a floor of 27%;
+  P(float) 69% (its amplitude 2× too large); G-bad 65%.
+- **Timing (masked):** W−V is +0.0 for G-bad-T, −1.25 for P(float), −20.0
+  for G-bad, −14.5 for P0.
+- **Displays:** `shot_images.py --mask` marks the expected track (green
+  channel and tick bars beside the axes, a dashed corridor) and the masked
+  stretches by cause, with the RMS, centroid and amplitude profiles against
+  s below the images.
+
+### Bends (`real_bend_map`, `scripts/bend_map.py`)
+
+The drift-time offset from a straight line, mapped in 3D, is localized at a
+fixed drift coordinate: x ≈ −2894 mm, about 620 mm from the anode plane,
+with a spread of 53 mm against 94 mm for the tracks' starts. The two
+azimuth-scan groups, whose x ranges differ by 130 mm, show it at the same x.
+- Its size depends on the beam's path (correlation with direction about
+  0.55). There is no time trend within the first scan group; over the run,
+  time and direction are confounded.
+- U, V and W agree through different channels, which excludes electronics
+  or channel mapping.
+- Candidates: a field-cage divider defect (localized at one x; these beams
+  run 0.5–2.5 m below the top field cage), localized space charge from flow,
+  laser-made ion columns (disfavoured: fixed x, no clear growth), and
+  temperature or purity gradients (smoother).
+- **Discriminator:** cathode HV. A space-charge distortion relative to the
+  field scales roughly as 1/E²; a divider defect's fractional error does not
+  change with the voltage.
+- Note appendix A outlines a SIREN space-charge or defect fit (S0 uniform,
+  S1 flow, S2 low-order basis, B boundary defects).
 
 ### Laser run conditions and quality categories (pending, from David Rivera)
 

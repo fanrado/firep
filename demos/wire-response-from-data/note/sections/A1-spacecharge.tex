@@ -1,0 +1,119 @@
+\section{Outline: estimating space charge with SIREN}
+\label{app:sce}
+
+The laser tracks of Sec.~\ref{sec:bends} bend: the measured drift time leaves a
+straight line by several ticks, at a fixed drift coordinate.  Space charge is
+one candidate cause.  This appendix outlines how the machinery of the first
+note~\cite{sirennote} could estimate the space-charge density from laser
+(and cosmic-ray) tracks.  It also outlines how the same fit could test the
+competing explanations.
+
+\subsection{Physics}
+
+Positive ions from cosmic-ray ionization drift to the cathode about $10^5$
+times slower than electrons drift to the anode, so they accumulate.  With
+charge density $\rho$, the drift potential obeys Poisson's equation,
+\begin{equation}
+  \nabla^2\Phi = -\rho/\varepsilon_{\mathrm{LAr}},
+\end{equation}
+with the electrodes and the field cage as boundary conditions.  Electrons
+follow $\dot{\mathbf r} = -\mu_e(|E|)\,\mathbf E(\mathbf r)$.  A distortion of
+$\mathbf E$ moves both where a deposit arrives on the wire planes and when
+it arrives.  Ionization along a straight laser beam then lands on a curve
+in (channel, tick) instead of a line.
+
+\subsection{A model with few parameters}
+
+The source $\rho$ is what must be estimated, so it needs a small
+parametrisation.  In increasing order of freedom:
+
+\begin{description}
+\item[S0: uniform production, no flow.]  Ions are created at a uniform rate
+  $K$ and drift along $x$ at $\mu_{\mathrm{ion}}E$.  The steady state is
+  $\rho(x) = K\,d(x)/(\mu_{\mathrm{ion}}E)$, rising linearly with the distance
+  $d$ from the anode.  One parameter, $K/\mu_{\mathrm{ion}}$.
+\item[S1: with liquid flow.]  Ions move at $\mu_{\mathrm{ion}}\mathbf E +
+  \mathbf u(\mathbf r)$, and the argon flow $\mathbf u$ is comparable to the
+  ion drift.  A few parameters, e.g.\ a uniform $\mathbf u$ or the
+  low-order modes of a recirculation cell, give $\rho$ by solving the
+  steady advection of ions.  Flow can make pockets of charge, so it can
+  produce localized distortions.
+\item[S2: low-order basis.]  $\rho = \sum_k a_k\,P_k(\mathbf r)$, e.g.\
+  products of Legendre polynomials up to order 2--3 in each coordinate
+  (tens of coefficients).  It needs regularisation, but it is
+  model-agnostic.
+\item[B: boundary defects.]  Not space charge, but fitted the same way.  A
+  field-cage profile at the wrong potential, for example from a shorted or
+  open resistor in the divider, has one parameter per suspect profile: its
+  potential offset.  This produces a distortion that is localized at the
+  profile's drift coordinate.
+\end{description}
+
+\subsection{The solve}
+
+As in the first note, the potential is an analytic part plus a small SIREN,
+$\Phi = B_c + \sigma N_\theta$, now over one drift volume.
+\begin{itemize}
+\item \emph{The analytic part.}  $B_c$ holds the uniform drift field and,
+  for S0 and S2, an analytic particular solution of Poisson's equation
+  (polynomial $\rho$ has polynomial particular solutions).  The network then
+  learns only the harmonic correction that the field cage, the cathode and
+  the anode impose.  This is the division of labour that made the
+  wire-region solves work.
+\item \emph{The wire region.}  Near the anode the wire region is not
+  resolved: the drift ends at the response plane, where the field responses
+  of the main text take over.
+\item \emph{Training.}  The network is trained on the Poisson residual at
+  sampled points and on the boundary conditions, with the parameters of
+  $\rho$ (or of the defects) as additional inputs or trainable values.
+\end{itemize}
+
+\subsection{From the field to hits, differentiably}
+
+Two routes give each deposit's arrival position and time as differentiable
+functions of the parameters:
+\begin{itemize}
+\item \emph{Traced:} integrate the drift ODE from each deposit with an
+  adjoint or by automatic differentiation through a fixed-step integrator;
+\item \emph{Direct:} learn the arrival-time field $T(\mathbf r)$ and the
+  arrival-position field $\mathbf R(\mathbf r)$, which satisfy the transport
+  equations $\mathbf v\cdot\nabla T = -1$ and $\mathbf v\cdot\nabla
+  \mathbf R = 0$ with $T = 0$ and $\mathbf R = \mathbf r$ on the response
+  plane.  This is the ``direct'' approach of Sec.~\ref{sec:forward-models}, applied
+  to drift instead of induction.
+\end{itemize}
+
+\subsection{The fit}
+
+For each laser shot, the straight beam (port, direction, and the time
+origin) is drifted through the distorted field and projected onto each
+plane's wires.  The predicted hit ticks are compared with the measured ones:
+the V peaks and the U zero crossings already used by the beam fit
+(Sec.~\ref{sec:trackfit}).  The free parameters are:
+\begin{itemize}
+\item those of $\rho$ (and of any defects);
+\item per-shot beam nuisances, including the common $\sim$37\,mrad offset of
+  the logged directions;
+\item the drift speed.
+\end{itemize}
+
+Several kinds of information remove the degeneracy between a misplaced beam
+and a distortion:
+\begin{itemize}
+\item many beams crossing the same region at different angles, from the
+  scan and from both periscopes;
+\item cosmic rays crossing from anode to cathode, which are straight and
+  carry their own time origin;
+\item fixed references: the beam's entry at the APA edge, and the cathode.
+\end{itemize}
+
+\subsection{Telling the causes apart}
+
+The run list's changing drift voltage becomes a lever arm instead of a
+nuisance.  Ion density falls as $1/E$, so a space-charge distortion relative
+to the drift field falls roughly as $1/E^2$.  A divider defect gives a
+fractional field error that does not change with the voltage.  Fitting S0--S2
+and B to runs at two or more cathode voltages, and comparing them on held-out
+beams, would separate the two.  The distortion we see is localized and fixed
+at one drift coordinate.  That does not favour S0, whose distortion is
+smooth, so S1 and B are the hypotheses to test first.

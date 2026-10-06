@@ -18,6 +18,9 @@ whose simulated peak exceeds 20% of its plane's largest and whose data
 exceed 8 sigma, the data feature is found within a window around the
 simulated one and the difference (data - simulation, ticks) recorded.
 
+With --mask (track_mask.py), the channels masked for a shot (track ends,
+overlaps with other tracks, bends) are left out.
+
 Per plane and candidate: the median difference over channels and shots, its
 spread, and the per-shot median against the shot's track slope (simulated
 feature tick per channel): a beam misplaced across a plane's wires shifts
@@ -37,7 +40,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from rawdata import PLANES, RealFrames, Aligner, sim_frame  # noqa: E402
+from rawdata import masked_rows, PLANES, RealFrames, Aligner, sim_frame  # noqa: E402
 
 KEYS = {"G-nom": "Gnom", "G-bad": "Gbad", "G-bad-T": "GbadT", "P0": "Pzero",
         "Pfloat": "Pfloat", "Pbfloat": "Pbfloat"}
@@ -73,12 +76,14 @@ def main():
     ap.add_argument("--tag", required=True)
     ap.add_argument("--step", type=int, default=1)
     ap.add_argument("--frac", type=float, default=0.2)
+    ap.add_argument("--mask", help="track_mask.py output: leave the masked channels out")
     ap.add_argument("--nsig", type=float, default=8.0)
     a = ap.parse_args()
     out = Path(a.outdir)
     out.mkdir(parents=True, exist_ok=True)
     trigs = [int(x) for x in open(a.triggers).read().split()]
     frames = RealFrames(a.rundir)
+    mk = np.load(a.mask) if a.mask else None
 
     rows, summary = [], []
     for spec in a.sims:
@@ -95,12 +100,14 @@ def main():
         allres = {P: [] for P in PLANES}
         for i in range(0, len(trigs), a.step):
             d, sg, t0 = frames.frame(trigs[i], anode)
+            masked = np.zeros(d.shape[0], bool)
+            masked[masked_rows(mk, trigs[i], anode)] = True
             m, _ = al.align(sim_frame(sf, anode, 100 + i)[0], d, t0)
             for P, (lo, hi) in PLANES.items():
                 mm, dd = m[lo:hi], d[lo:hi]
                 pk = np.abs(mm).max(1)
                 cs, ls, ts = [], [], []
-                for c in np.flatnonzero(pk > a.frac * max(pk.max(), 1e-30)):
+                for c in np.flatnonzero((pk > a.frac * max(pk.max(), 1e-30)) & ~masked[lo:hi]):
                     if np.abs(dd[c]).max() < a.nsig * max(sg[lo + c], 0.5):
                         continue
                     tm = feature(mm[c], kinds[P], 0, mm.shape[1])
