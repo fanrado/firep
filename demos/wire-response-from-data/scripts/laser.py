@@ -66,12 +66,14 @@ def transform(origin, direction, shift=(0.0, 0.0, 0.0), flip=(1.0, 1.0, 1.0)):
             np.asarray(direction, float) * np.asarray(flip, float))
 
 
-def shots(paths, shift=(0.0, 0.0, 0.0), flip=(1.0, 1.0, 1.0), stride=1, per_event=1):
+def shots(paths, shift=(0.0, 0.0, 0.0), flip=(1.0, 1.0, 1.0), stride=1, per_event=1,
+          rows=None):
     """Shots from one or more CSV files as dicts for laser_depos.make_depos.
 
     ``shift`` and ``flip`` are applied by ``transform``.  ``stride`` keeps
-    every n-th shot; ``per_event`` shots share one depo set, each at t = 0
-    (the laser is the trigger).
+    every n-th shot, or ``rows`` (a list of row indices, single file) keeps
+    exactly those, in that order; ``per_event`` shots share one depo set, each
+    at t = 0 (the laser is the trigger).
     """
     if isinstance(paths, str):
         paths = [paths]
@@ -79,7 +81,8 @@ def shots(paths, shift=(0.0, 0.0, 0.0), flip=(1.0, 1.0, 1.0), stride=1, per_even
     for path in paths:
         c = read_csv(path)
         o, d = transform(c["origin"], c["direction"], shift, flip)
-        for i in range(0, len(c["timestamp"]), stride):
+        idx = rows if rows is not None else range(0, len(c["timestamp"]), stride)
+        for i in idx:
             out.append(dict(origin=o[i], direction=d[i], time=0.0,
                             event=len(out) // per_event))
     return out

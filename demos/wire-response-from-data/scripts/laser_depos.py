@@ -120,6 +120,9 @@ def main():
     ap.add_argument("--flip", default="1,1,1", type=lambda t: floats(t, 3),
                     help="multiply direction components, e.g. 1,1,-1 mirrors in z")
     ap.add_argument("--stride", type=int, default=1, help="keep every n-th shot")
+    ap.add_argument("--rows", help="file of CSV row indices to keep (one file only)")
+    ap.add_argument("--lines", help="track_fit.py output: use its fitted beams (origin, "
+                                    "direction) instead of the laser CSV, in its row order")
     ap.add_argument("--per-event", type=int, default=1,
                     help="shots per depo set")
     ap.add_argument("--step", type=float, default=1.0, help="depo spacing [mm]")
@@ -132,7 +135,15 @@ def main():
     a = ap.parse_args()
 
     lo, hi = np.array(a.box[:3]), np.array(a.box[3:])
-    shots = laser.shots(a.laserfiles, a.shift, a.flip, a.stride, a.per_event)
+    if a.lines:
+        import csv as _csv
+        fitted = list(_csv.DictReader(open(a.lines)))
+        shots = [dict(origin=np.array([float(r["ox"]), float(r["oy"]), float(r["oz"])]),
+                      direction=np.array([float(r["ux"]), float(r["uy"]), float(r["uz"])]),
+                      time=0.0, event=i // a.per_event) for i, r in enumerate(fitted)]
+    else:
+        rows = [int(x) for x in open(a.rows).read().split()] if a.rows else None
+        shots = laser.shots(a.laserfiles, a.shift, a.flip, a.stride, a.per_event, rows)
     out = make_depos(shots, lo, hi, a.step * MM, a.dqdx / MM, CLIGHT / a.index)
     tracks = {k: out.pop(k) for k in list(out) if k.startswith("track_info_")}
     np.savez_compressed(a.output, **out)

@@ -1,0 +1,36 @@
+\section{The bad-APA cell in firep}
+\label{sec:firep}
+
+The physics solves \fr{P} (Sec.~\ref{sec:frs}) use the electrode
+configuration of the Garfield bad-APA cell (Sec.~\ref{sec:badapa}), with the
+mesh \cfgMesh\,mm from W (its position in the Garfield cell is not stated),
+solved with firep's analytic basis alone: exactly harmonic and holding every conductor to
+its potential within tens of millivolts, in seconds on a CPU.  Electrons are
+launched $\flYstart$\,mm from W, as in Garfield, uniformly across a pitch, and
+traced to the conductor they reach.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{firep-landing}
+  \caption{Where electrons land as a function of impact position (left) and
+    the fraction collected by V, W and the mesh (right), against the potential
+    of the floating W plane.  Dotted lines mark the six Garfield paths.}
+  \label{fig:firep-landing}
+\end{figure}
+
+At $V_W = 0$ V collects $\flVzero$\%, W $\flWzero$\% and the mesh $\flMzero$\%
+of impacts, and the six Garfield paths fall exactly as in the Garfield study:
+0--0.3 pitch on V, 0.4 on W, 0.5 on the mesh.  Making W more negative closes
+the W-collected band and widens the mesh band.  A floating W charges until it
+collects nothing, which first happens at $V_W \approx \flVfloat$\,V
+(the \emph{floating equilibrium}).
+
+This is the direction the MCMC tuning of \GbadT\ went (Sec.~\ref{sec:scan}):
+it suppressed the 0.4-pitch path and enhanced the 0.5-pitch one.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{fr-frbone}
+  \caption{\Pfr{0} and \Pfr{$\vfl$}, the stage-B1 prior and truth.}
+  \label{fig:fr-frbone}
+\end{figure}

@@ -1,0 +1,23 @@
+\section{Simulated laser data}
+\label{sec:simdata}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{frames-data}
+  \caption{One laser shot of \adc{\GbadT}: baseline-subtracted ADC on the
+    bad APA (anode 0) and its neighbour (anode 2), and on the busiest channel
+    of each anode-0 plane, \adc{\GbadT} against \adc{\Pfr{0}} and
+    \adc{\Pfr{$\vfl$}}.}
+  \label{fig:frames-data}
+\end{figure}
+
+On anode 0, V is unipolar (peak $\fvZeroVPeak$\,ADC) and W bipolar
+($\fvZeroWTrough$ to $\fvZeroWPeak$\,ADC); on anode 2 W collects (peak
+$\fvTwoWPeak$\,ADC).
+\adc{\Pfr{0}} and \adc{\Pfr{$\vfl$}} arrive about 7 ticks (3.5\,$\mu$s)
+before \adc{\GbadT}: firep drifts at the Walkowiak speed at 500\,V/cm,
+1.628\,mm/$\mu$s, while the Garfield responses assume 1.565\,mm/$\mu$s.
+Within stage B1 (firep against firep) the offset cancels; for B2 it is a time
+origin to align or fit.  On W, \Pfr{0} shows the collection component of the
+W-landing band, which \adc{\GbadT} lacks; \Pfr{$\vfl$} has its bipolar
+shape.

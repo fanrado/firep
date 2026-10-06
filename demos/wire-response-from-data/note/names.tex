@@ -1,0 +1,17 @@
+% Names of field responses (Sec. 2.3).  Use these macros, never ad hoc words,
+% so every FR is referenced the same way throughout.
+\newcommand{\fr}[1]{\textsf{#1}}
+% Garfield
+\newcommand{\Gnom}{\fr{G-nom}}
+\newcommand{\Gbad}{\fr{G-bad}}
+\newcommand{\GbadT}{\fr{G-bad-T}}
+% physics solves (firep): P(V_W[; options]); band-averaged: P_b(...)
+\newcommand{\Pfr}[1]{\fr{P}(#1)}
+\newcommand{\Pbfr}[1]{\fr{P}$_{\mathsf{b}}$(#1)}
+\newcommand{\vfl}{\mathsf{float}}
+% projection onto physical compositions of a P basis: X[target]
+\newcommand{\Xfr}[1]{\fr{X}[#1]}
+% learned from ADC made with a target FR: L<n>[target]
+\newcommand{\Lfr}[2]{\fr{L#1}[#2]}
+% pseudo-data made with an FR
+\newcommand{\adc}[1]{\textsf{ADC}[#1]}

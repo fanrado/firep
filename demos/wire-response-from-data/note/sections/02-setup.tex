@@ -1,0 +1,108 @@
+\section{Setup}
+\label{sec:setup}
+
+\subsection{Detector and source}
+\label{sec:setup-det}
+
+The target is the bad APA, anode~\cfgAnode\ (Sec.~\ref{sec:badapa}).  Anode~\cfgControl,
+coplanar with it and sharing its drift volume, is nominal and serves as a
+control.  The source is an idealized laser (Sec.~\ref{sec:laser}): straight
+tracks with $\cfgDqdx$ ionization electrons per mm, deposited every
+\cfgStep\,mm, from the real periscope position, with directions taken from
+two recorded PDHD laser runs (every \cfgLaserStride{}th shot) and mirrored so
+that the beams cross the bad APA.
+
+\subsection{Simulation and fitting}
+\label{sec:setup-sim}
+
+All ADC comes from WCT with the PDHD configuration, each anode simulated with
+its own FR.  The bad APA's FR is an input of each run; the other anodes use
+\Gnom.  Front-end gain is \cfgGain\,mV/fC with 2.2\,$\mu$s shaping and a
+0.5\,$\mu$s tick.  Noise is \cfgNoiseOn\ and charge fluctuations are
+\cfgFluct, so the loop is deterministic and residuals measure only model
+mismatch.
+
+Fits use a \emph{fit sample} of every \cfgFitStride{}th shot
+($\scboneNshots$ shots) on the bad APA only.  Held-out tests use a disjoint
+set of the same size, starting at shot \cfgHoldFirst.  The mismatch between
+pseudo-data $d$ and a model $m$ (baseline-subtracted ADC) is
+$\chi^2 = \sum (d-m)^2/\sigma^2$ over the bad APA's channels and ticks, with
+$\sigma = \cfgNoise$\,ADC an assumed white noise per sample.  The frames
+themselves are noise-free, so $\Delta\chi^2$ reads as the statistical power of
+these shots at that noise.  Results are quoted as residual fractions
+(Sec.~\ref{sec:vocab}).
+
+A common time shift of the model is always profiled.  Physics solves drift
+electrons at the Walkowiak speed at 500\,V/cm, 1.628\,mm/$\mu$s, while the
+Garfield FRs assume 1.565\,mm/$\mu$s, so \fr{P}-based models lead
+Garfield-based pseudo-data by about 7.5 ticks (Sec.~\ref{sec:simdata}).
+
+\subsection{Field responses}
+\label{sec:frs}
+
+Every FR in this note has a name, used for it everywhere.  The leading letter
+says how it was made, leaving room for new methods:
+
+\begin{description}
+\item[\fr{G}] a Garfield calculation, possibly tuned to data.
+\item[\fr{P}] a \emph{physics solve} with \texttt{firep}: drift and weighting
+  potentials satisfying Laplace's equation for a stated electrode
+  configuration, the response by tracing electrons and Shockley--Ramo
+  (Sec.~\ref{sec:forward-models}).  \Pfr{$V_W$} is the bad-APA cell of
+  Sec.~\ref{sec:firep} with W at $V_W$, the mesh \cfgMesh\,mm from W, and
+  six point-sampled impacts; \Pfr{$\vfl$} has W at its floating equilibrium,
+  $\cfgVfloat$\,V.  A subscript \textsf{b}, \Pbfr{$V_W$}, replaces each path
+  by the average over its impact bin of a 51-impact solve; ``$m=$'' gives
+  another mesh depth, \Pbfr{$\vfl$; $m=8$}.
+\item[\fr{X}] a \emph{projection}: an FR fitted, at the level of the FR itself,
+  by physical compositions of \fr{P} paths (Sec.~\ref{sec:scan}).
+  \Xfr{\fr{T}} is the projection of \fr{T}.
+\item[\fr{L}] \emph{learned from ADC}.  \Lfr{$n$}{\fr{T}} is what learner $n$
+  learns from \adc{\fr{T}}; a suffix names a variant of the objective, such
+  as \fr{L2bal} for planes weighted equally.
+\end{description}
+
+\noindent Reserved for planned methods: \fr{D} for a SIREN response learned
+directly from the transport equation; \fr{L3} for a response-level residual;
+\fr{LS} for a SIREN fitted through a differentiable forward model;
+\fr{P-nom} for a physics solve of the nominal APA.  For real data the target
+is written \fr{data}, as in \Lfr{2}{\fr{data}}.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lp{0.47\textwidth}p{0.27\textwidth}@{}}
+\toprule
+name & how it is made & role \\
+\midrule
+\Gnom & Garfield, nominal PDHD APA (G, U, V, W at $-665$, $-370$, 0,
+  820\,V); \texttt{dune-garfield-1d565} & anodes 1--3 in every simulation \\
+\Gbad & Garfield, bad APA, W at 0\,V (believed), untuned;
+  \texttt{np04hd-garfield-6paths} & B0 truth; the natural prior for real data \\
+\GbadT & \Gbad\ with paths renormalised and time-stretched by an MCMC fit to
+  8 real tracks~\cite{ning2025}; \texttt{np04hd-garfield-6paths-mcmc-bestfit} &
+  B2 truth (hidden) \\
+\Pfr{$V_W$} & physics solve, W at $V_W$, point-sampled & learner-1 scan
+  models; \Pfr{0} the B1 prior \\
+\Pfr{$\vfl$} & physics solve at the floating equilibrium & B1 truth \\
+\Pbfr{$V_W$; $m$} & band-averaged physics solve, mesh depth $m$ & learner-1
+  scans; \Pbfr{$\vfl$} is learner~2's basis \\
+\Xfr{\GbadT} & projection of \GbadT\ onto compositions of \Pbfr{$\vfl$}
+  paths (scoring side) & B2$'$ truth (hidden) \\
+\Xfr{\Gbad} & projection of \Gbad\ onto compositions of \Pbfr{0} paths & B0
+  diagnostic \\
+\Lfr{1}{\fr{T}} & best \fr{P} or \fr{P}$_\mathsf{b}$ of learner 1's
+  scan against \adc{\fr{T}} & learner-1 result \\
+\Lfr{2}{\fr{T}} & learner~2's composition learned from \adc{\fr{T}};
+  \fr{L2bal} with planes balanced & learner-2 result \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{What a learner sees}
+\label{sec:setup-hidden}
+
+A learner may use the laser depositions, the pseudo-data, a \fr{P} prior or
+basis, and the bad-APA electrode configuration, which in reality is the
+Garfield model's input.  It may not use the truth FR, any \fr{X} built from
+it, or the MCMC tuning parameters.  The recipes enforce this: only the rules
+that make pseudo-data, and the scoring-side rules, read a hidden FR.

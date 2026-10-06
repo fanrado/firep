@@ -1,0 +1,327 @@
+\section{Toward real data}
+\label{sec:realdata}
+
+The sim-to-real stage replaces \adc{\fr{T}} by real laser data, \fr{data}, and
+asks for \Lfr{2}{\fr{data}}.  This section records how runs are chosen and
+what real data add.
+
+\subsection{Choosing laser runs}
+
+Every laser CSV file is summarised by a recipe (\texttt{laser\_summary}).  For
+each file it reports:
+\begin{itemize}
+\item timing and stage motion;
+\item beam direction;
+\item for the bad APA and the control, whether the recorded beams enter, the
+  track length, drift distances and distance from the port at entry;
+\item per plane, the angles that shape the signals.
+\end{itemize}
+The files' TIMESTAMP column is the DAQ's 62.5\,MHz clock since the epoch, so
+each laser shot matches a trigger record by timestamp.  Of the 52 non-empty
+files, all fire through anode~2 and only five fire into the bad APA.  They
+enter it 130--140\,cm from the periscope, beyond the region where real beams
+are not clean tracks.  None runs within 10$^\circ$ of any plane's wires, so
+real laser data will not separate impact bins by geometry
+(Sec.~\ref{sec:learner2}).
+
+A second recipe (\texttt{laser\_select}) ranks those five and picks nominal-APA
+control runs close in time, with a suggested subsample and data volume at
+137\,MB per trigger record (Table~\ref{tab:laser-select},
+Fig.~\ref{fig:laser-picks}).  The first runs to analyse are the 311 identical,
+isochronous shots of 23 November (averaging, clean shapes) and the short-drift
+run of 3 December, each paired with a control run on the same evening.  The
+azimuth scans follow, adding the angle and drift-distance range that separate
+response from diffusion.
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \input{figs/laser-select}
+  \caption{Laser runs selected for learning from real data, with the
+    suggested subsample (every $n$-th shot) and volume.  Windows are in the
+    request (\texttt{runs/laser/laser-select.md}).}
+  \label{tab:laser-select}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{laser-picks}
+  \caption{The selected runs' beams as recorded, clipped to the bad APA and
+    anode~2 (top), and their angles (bottom).}
+  \label{fig:laser-picks}
+\end{figure}
+
+\subsection{What real data add, and how to select tracks}
+
+\begin{description}
+\item[W-plane charging.]  Data may precede W's equilibrium or capture it
+  changing.  Track $V_W$-sensitive observables shot by shot (net W charge per
+  unit length, W/V amplitude ratio, W's bipolar balance), within long runs and
+  between November and December, and fit stable periods separately or with a
+  time-dependent $V_W$.
+\item[The beam is not an ideal line.]  Drop deposits near the port.  Require a
+  single continuous track in the predicted corridor on the collection plane.
+  Reject halos and split beams by the transverse width of collection hits,
+  and shots whose charge profile has gaps or blobs.
+\item[Positions are measured.]  Space charge and unconfirmed CSV conventions
+  mean the deposits fed to the forward model come from each shot's measured
+  track; the CSV line only defines the search corridor.
+\item[Nuisances.]  Per-shot ionization (dQ/dx), time origin, electron
+  lifetime, diffusion and drift speed are fitted or calibrated; saturated
+  channels are masked.
+\item[Noise.]  Fits use noise-filtered waveforms, checked not to distort W's
+  small slow signal, with $\chi^2$ built from the measured noise spectrum.
+\item[Other activity.]  Cosmic rays crossing the corridor are masked or the
+  shot dropped.
+\end{description}
+
+\noindent The control runs come first: learning anode~2's FR from its data and
+comparing with \Gnom\ tests the whole real-data chain on a response we
+believe.
+
+\subsection{First look: run 32814}
+\label{sec:run32814}
+
+Run 32814 holds the 23 November laser run.  Its trigger records match the
+laser CSV shot for shot (equal timestamps, trigger number $n$ = shot
+$n-1$).  They are spread round-robin over eight DAQ writers, so all
+$\rsdcibeNshots$ shots need eight files.  They were decoded with
+xerosere's DAQ readers into frames of the bad APA and anode~2
+(\texttt{real\_extract}).
+
+\paragraph{Shot to shot.}  Over the run's $\rsdcibeDuration$\,s
+(Fig.~\ref{fig:shots-r32814}) the laser varies much more than the closed loop
+assumed.  The intensity measured on the bad APA's W varies by
+$\rsdcibeIntenSpread$\% (rms), and the median shot saturates
+$\rsdcibeSatV$ V and $\rsdcibeSatU$ U channels of the bad APA but
+$\rsdcibeSatW$ on W: the laser deposits about a hundred times a MIP.  The
+track's arrival time jitters by $\rsdcibeShiftRms$ ticks (rms, about 10\,$\mu$s)
+from shot to shot.  The shot average (\texttt{real\_shots}) therefore aligns
+each shot in time against the others on W, scales it to a common W intensity,
+and averages each sample only over the shots in which it is neither saturated
+nor recovering.  $\rsdcibeNkept$ shots pass the outlier cuts.  The bad APA's
+electronics baselines follow the new plane roles (V low, as for collection;
+W high), the reverse of the simulation default for this anode.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{shots-r32814}
+  \caption{Run 32814, shot by shot: W lobe sums, arrival tick and saturated
+    channels on the bad APA, and the charge on anode~2's W (crosses: rejected
+    shots).}
+  \label{fig:shots-r32814}
+\end{figure}
+
+\paragraph{A signal on every channel of the bad APA.}  On anode~2 the real
+footprint matches the simulated beam channel for channel
+(Fig.~\ref{fig:footprint-r32814}; channels above 300\,ADC: real
+$\fpdcibeTwoUReal$, $\fpdcibeTwoVReal$, $\fpdcibeTwoWReal$ against simulated
+$\fpdcibeTwoUSim$, $\fpdcibeTwoVSim$, $\fpdcibeTwoWSim$ on U, V, W).  The
+geometry, the CSV conventions and the channel map therefore hold.  On the bad
+APA every channel carries signal ($\fpdcibeZeroUReal$, $\fpdcibeZeroVReal$,
+$\fpdcibeZeroWReal$ against a footprint of $\fpdcibeZeroUSim$,
+$\fpdcibeZeroVSim$, $\fpdcibeZeroWSim$).  Outside the footprint the level
+steps at fixed channel boundaries, as pickup on groups of front-end channels
+would, and on W it scales with the laser intensity rather than with
+saturation.  No field response of one track produces this, so comparisons of
+the bad APA's waveforms with simulation must first remove or model it: the
+coherent-noise stage of the noise filter is the first thing to try.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{footprint-r32814}
+  \caption{Peak signal per channel around the track in the shot average,
+    against the simulated beam's footprint: the bad APA (top) and anode~2
+    (bottom).}
+  \label{fig:footprint-r32814}
+\end{figure}
+
+\subsection{Saturation veto}
+\label{sec:veto}
+
+Single shots (Sec.~\ref{sec:run32814}) show that the signal outside the
+beam's footprint on the bad APA appears only when channels saturate.  It
+takes the form of rectangular baseline shifts on whole groups of front-end
+channels, and of copies of saturated pulses on channels that share
+electronics with them.  Shots in which nothing saturates are clean.
+Saturated shots are therefore vetoed before any finer analysis
+(\texttt{real\_veto}).
+
+For each shot and each channel of the bad APA, the largest excursion from the
+channel's baseline is divided by the channel's \emph{headroom}: the room to
+the ADC rail the excursion moves toward (16383 minus the baseline upward, the
+baseline downward).  A shot's score is its worst channel; score 1 means a
+sample reached a rail.  A shot is \emph{good} at cut $f$ if:
+\begin{itemize}
+\item its score is below $f$, i.e.\ no channel used more than a fraction $f$
+  of its headroom;
+\item it shows a track (at least 50 V channels above 100\,ADC);
+\item its worst channel peaks away from the edges of the extracted tick window.
+\end{itemize}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+run & shots & at a rail & good, $f=0.9$ & good, $f=0.5$ & good, $f=0.3$ \\
+\midrule
+32814 (23 Nov) & $\svdcibeN$ & $\svdcibeRailed$ & $\svdcibePassNine$ &
+  $\svdcibePassFive$ & $\svdcibePassThree$ \\
+32933 (3 Dec) & $\svdcjddN$ & $\svdcjddRailed$ & $\svdcjddPassNine$ &
+  $\svdcjddPassFive$ & $\svdcjddPassThree$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent Run 32814, the 311 identical isochronous shots chosen first, is lost
+to saturation: no shot stays below half its headroom.  Run 32933 keeps
+$\svdcjddPassFive$ good shots at $f = 0.5$.  Its scores are bimodal, with one
+cluster far from saturation and one at the rail
+(Fig.~\ref{fig:veto-r32933}).  The good shots are spread evenly across the
+run's azimuth scan and its duration, so the low intensity is the laser's
+shot-to-shot fluctuation, not geometry.  Requiring anode~2 to pass as well
+leaves $\svdcjddPassBothFive$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{veto-r32933}
+  \caption{Run 32933: shot scores for the bad APA and anode~2 (left), the bad
+    APA's per-plane scores against time (middle), and good shots against the
+    cut (right).}
+  \label{fig:veto-r32933}
+\end{figure}
+
+\subsection{Measured beams}
+\label{sec:trackfit}
+
+The laser CSV places each beam only approximately, and the drift time along
+a real track is not that of a straight line drifting at a uniform speed.  So
+each good shot's beam is fitted to its own hits (\texttt{real\_trackfit},
+\texttt{track\_fit.py}):
+\begin{itemize}
+\item the hits are the peak tick of each V (collection) channel and the zero
+  crossing of each U (induction) channel's bipolar signal;
+\item the beam is a straight line with a free direction, a free time origin,
+  and a free offset of the port \emph{across} the beam;
+\item the U zero crossing is expected $\tfdcjddDuv$ ticks
+  ($\tfdcjddDuvUs\,\mu$s) after the V peak of the same point of the beam.
+\end{itemize}
+
+The other port coordinates are not identifiable, since moving the port along
+the beam is absorbed by the time origin.  The U--V offset is the plane
+spacing traversed at the local drift speed.  It is not fitted but fixed to the
+value that the same fit returns on simulation of the fitted beams
+(\texttt{sim\_as\_real.py}): 2.0--2.15 ticks for \Gbad, \GbadT\ and
+\Pfr{$\vfl$}.  On simulation the fit recovers the true beams to 0.15\,mrad.
+
+Fixing the offset is essential.  A first fit kept the port at its CSV position
+and let the offset float.  It returned an offset of 7.8 ticks that varied from
+shot to shot, because a misplaced port was being absorbed as a timing offset.
+Simulating those beams gave U hits that lagged the data in proportion to the
+track's slope across the U wires, a signature of misplacement rather than
+timing.  With the offset fixed and the port free, the fit is as good (V
+residual $\tfdcjddRms$ ticks).  The U lag and its correlation with slope
+vanish (Table~\ref{tab:timing}).
+
+Of $\tfdcjddN$ good shots, $\tfdcjddKept$ give a usable fit, with at least 10
+U hits and a V residual below 5 ticks.  Their beams differ from the CSV
+direction by a nearly constant $\tfdcjddDang$\,mrad.  This is a systematic
+offset in the CSV angles, not shot-to-shot scatter.  The ports move by a
+median $\tfdcjddShift$\,mm across the beam.
+
+\subsection{Comparing waveforms}
+\label{sec:shapes}
+
+The fitted beams are simulated with each candidate FR on the bad APA, and with
+\Gnom\ on the healthy anode~2, as a control (\texttt{real\_sim\_fit},
+\texttt{real\_sim\_fit\_ctrl}).  The control uses the same beams continued into
+anode~2, so it inherits any extrapolation error, and the saturation veto
+does not cover anode~2.
+
+A first comparison fits one amplitude and one time shift per shot
+(\texttt{real\_pershot}).  It leaves most of the signal unexplained even on
+U and V.  The laser's ionization varies along the track by tens of percent
+from channel to channel, and a single amplitude cannot absorb that.  Two
+comparisons follow that do not depend on it.
+
+\paragraph{Hit timing.}
+For every channel with a strong simulated signal, the data's hit time is
+compared with the simulation's.  Collection signals are timed by their peak,
+induction signals by their zero crossing.  The times are aligned by one common
+shift per shot (\texttt{real\_timing}).  Differences between planes are then
+field-response information: the common shift cancels, and the plane spacing
+and the drift are in the simulation.
+
+\begin{table}[H]
+  \centering
+  \caption{Median hit time, data minus simulation, in ticks of 512\,ns, over
+    channels and the $\tfdcjddKept$ shots; plane differences on the bad APA
+    and the control.  Per-shot medians scatter by about half a tick.}
+  \label{tab:timing}
+  \small
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    candidate & U & V & W & W$-$V \\
+    \midrule
+    \Gnom\ (control, anode 2) & $\tmdcjddGnomCtrlU$ & $\tmdcjddGnomCtrlV$ & $\tmdcjddGnomCtrlW$ & $\tmdcjddGnomCtrlWV$ \\
+    \Gnom & $\tmdcjddGnomU$ & $\tmdcjddGnomV$ & $\tmdcjddGnomW$ & $\tmdcjddGnomWV$ \\
+    \Gbad & $\tmdcjddGbadU$ & $\tmdcjddGbadV$ & $\tmdcjddGbadW$ & $\tmdcjddGbadWV$ \\
+    \Pfr{0} & $\tmdcjddPzeroU$ & $\tmdcjddPzeroV$ & $\tmdcjddPzeroW$ & $\tmdcjddPzeroWV$ \\
+    \GbadT & $\tmdcjddGbadTU$ & $\tmdcjddGbadTV$ & $\tmdcjddGbadTW$ & $\tmdcjddGbadTWV$ \\
+    \Pfr{$\vfl$} & $\tmdcjddPfloatU$ & $\tmdcjddPfloatV$ & $\tmdcjddPfloatW$ & $\tmdcjddPfloatWV$ \\
+    \Pbfr{$\vfl$} & $\tmdcjddPbfloatU$ & $\tmdcjddPbfloatV$ & $\tmdcjddPbfloatW$ & $\tmdcjddPbfloatWV$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+On the bad APA, U and V agree with every bad-APA candidate to a fraction of a
+tick.  W separates the candidates cleanly:
+\begin{itemize}
+\item the models with $V_W = 0$ (\Gbad, \Pfr{0}) place W's zero crossing 15--19
+  ticks (8--10\,$\mu$s) late;
+\item the floating models (\GbadT, \Pfr{$\vfl$}, \Pbfr{$\vfl$}) place it within
+  1--2 ticks.
+\end{itemize}
+The real W plane floats.  On the control, plane-to-plane offsets of 1--4 ticks
+remain against \Gnom.  This sets the scale of what the method, or \Gnom,
+does not capture.
+
+\paragraph{Shapes.}
+For each plane, the comparison (\texttt{real\_shape}) fits a lag, then for
+each strong channel a lag within $\pm3$ ticks of the plane's and a free
+amplitude.  It scores the residual fraction within $\pm40$ ticks of each
+simulated hit against the noise floor.  A second score fixes the amplitudes
+instead.  The collection plane's per-channel amplitudes, read against hit
+tick, give the ionization profile along the (non-isochronous) track.  Each
+other plane is then predicted from that profile, which tests the candidate's
+relative plane amplitudes as well as its shapes.
+
+On the bad APA, U and V leave about 20\% and 10--12\%.  The control's planes
+leave 7--21\% against \Gnom, so this is the method's present systematic
+level: the electronics response, diffusion and the control's near-saturation
+tails.  W again discriminates.  With free amplitudes the residual is:
+\begin{itemize}
+\item \GbadT: $\shdcjddGbadTWRes\%$ (noise floor $\shdcjddGbadTWFloor\%$);
+\item \Gbad: $\shdcjddGbadWRes\%$;
+\item \Pfr{$\vfl$}: $\shdcjddPfloatWRes\%$.
+\end{itemize}
+With amplitudes from the ionization profile, \GbadT\ leaves
+$\shdcjddGbadTWProf\%$, and the data's W amplitude is
+$\shdcjddGbadTWAmpr\times$ its prediction.  \Pfr{$\vfl$}\ leaves $\shdcjddPfloatWProf\%$: its W
+signal is too large by about a factor of two (the data are
+$\shdcjddPfloatWAmpr\times$ its prediction).
+
+\GbadT\ describes the real W plane best, in timing, shape and amplitude.  That
+is no surprise, since it was tuned to data.  Our physical floating model gets
+W's timing right but not its amplitude.  This is the target for learning from
+real data: \Lfr{2}{\fr{data}} starting from \Pfr{$\vfl$}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{shape-r32933}
+  \caption{Run 32933: per-shot shape residuals (free amplitude per channel)
+    for each plane and candidate, with the median noise floor (top), and one
+    W channel of the first shot with the candidates' fits (bottom; left: the
+    control on anode~2).}
+  \label{fig:shape-r32933}
+\end{figure}

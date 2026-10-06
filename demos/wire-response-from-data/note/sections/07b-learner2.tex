@@ -1,0 +1,89 @@
+\section{Learner 2: composition weights fitted to the ADC}
+\label{sec:learner2}
+
+Learner~2 fits the FR as a composition (Sec.~\ref{sec:vocab}): for each
+impact bin $k$ a distribution of electron starting positions $w_k(d) \ge 0$,
+shared by every plane and wire, over a basis of \Pbfr{$\vfl$} paths.  Because WCT is linear in
+the field response, the simulated ADC is $\sum_c w_c S_c$, where $S_c$ is the
+WCT simulation (without digitization, scaled to ADC) of a \emph{component}
+response whose paths are zero except those of one bin, filled with the
+physics solve's path for one starting offset.  $\lbtwoNcols$ components ($d$
+every 0.05 pitch in bins 0--0.3, every 0.01 in bins 0.4 and 0.5, where the
+W-landing band is about 0.01 pitch wide) cost $\lbtwoNcols$ WCT runs of the
+$\lbtwoNshots$-shot fit sample.  The learned FR, \Lfr{2}{\fr{T}}, is the
+composition written as a WCT response file.  The weights then follow from
+non-negative least squares on the Gram matrix of the components, with the
+time shift of the data profiled.  Every component obeys the Ramo sum rules and
+cross-plane consistency, so any learned response does too.
+
+\paragraph{Stage B1 (closure).}  Against \adc{\Pfr{$\vfl$}}, which is
+exactly representable, the fit returns a shift of $\lboneShift$ ticks and residuals of U $\lboneRelU$\%, V
+$\lboneRelV$\%, W $\lboneRelW$\% of the signal, the digitization floor.  The
+bins at 0, 0.4 and 0.5 pitch carry weights $\lboneSumA$, $\lboneSumE$ and
+$\lboneSumF$; bins 0.1--0.3, all collected on V with nearly identical
+signals, trade weight among themselves, a degeneracy that does not affect the
+response.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{l2-lbone}
+  \caption{Stage B1, learner 2 (\Lfr{2}{\Pfr{$\vfl$}}): weights over
+    starting position per impact bin, and $\Delta\chi^2$ against the profiled
+    data shift.}
+  \label{fig:l2-lbone}
+\end{figure}
+
+\IfFileExists{figs/l2-lbtwo.tex}{%
+\paragraph{Stages B2$'$ and B2.}  \Lfr{2}{\Xfr{\GbadT}} fits
+\adc{\Xfr{\GbadT}} with residual fractions U $\lbprojRelU$\%, V
+$\lbprojRelV$\%, W $\lbprojRelW$\%: B2$'$ closes.  \Lfr{2}{\GbadT} fits
+\adc{\GbadT} with U $\lbtwoRelU$\%, V $\lbtwoRelV$\%, W $\lbtwoRelW$\%
+(learner~1 at best: W $\scbtwobinRelW$\%).  Its bin weights sum to
+$\lbtwoSumE$ at 0.4 pitch and $\lbtwoSumF$ at 0.5 pitch.  What learner~2
+cannot fit is the part of \GbadT\ that is not the response of any set of
+electrons.
+
+With a common noise level W carries about a per cent of the signal energy,
+so the fit above is decided by U and V; that weighting is physically honest,
+since W's signal-to-noise is poor, but it does not say whether \emph{any}
+composition matches W.  Dividing each plane's $\chi^2$ by its own signal
+energy (``balanced'', \fr{L2bal}) answers that: \fr{L2bal}[\GbadT] still
+misses W by $\lbtwobalRelW$\%, and pays for it with U
+$\lbtwobalRelU$\% and V $\lbtwobalRelV$\%, with bin weights that no longer
+sum to one electron per bin.  No redistribution of electrons reproduces the
+tuned W.  For B2$'$, \fr{L2bal}[\Xfr{\GbadT}]: U $\lbprojbalRelU$\%, V
+$\lbprojbalRelV$\%, W $\lbprojbalRelW$\%.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{l2-lbtwo}
+  \caption{Stage B2, learner 2: \Lfr{2}{\GbadT} from \adc{\GbadT}.}
+  \label{fig:l2-lbtwo}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{paths-l2}
+  \caption{Scoring side: central-wire paths of \GbadT, \Lfr{2}{\GbadT} and
+    the basis \Pbfr{$\vfl$}.}
+  \label{fig:paths-l2}
+\end{figure}
+
+\paragraph{What is identified, and held-out prediction.}  A laser track
+crosses each wire at every impact position, so the ADC constrains mainly the
+response as the tracks sample it, close to the impact-averaged response,
+while the split between neighbouring impact bins is only weakly determined
+(the ``impact position $\leftrightarrow$ response shape'' degeneracy of App.~A
+of the SIREN note).  Learned tables can therefore differ from the truth bin by
+bin while predicting the ADC equally well; the meaningful score is
+prediction.  On $\hotwoNshots$ held-out shots (a disjoint set, including one
+from the second laser run's different angles), \Lfr{2}{\Xfr{\GbadT}}
+predicts \adc{\Xfr{\GbadT}} with residual fractions U $\hoprojRelU$\%, V
+$\hoprojRelV$\%, W $\hoprojRelW$\% (\Pbfr{$\vfl$}: U $\hoprojpriorRelU$\%,
+V $\hoprojpriorRelV$\%, W $\hoprojpriorRelW$\%), and \Lfr{2}{\GbadT}
+predicts \adc{\GbadT} with U $\hotwoRelU$\%, V $\hotwoRelV$\%, W
+$\hotwoRelW$\% (\Pbfr{$\vfl$}: W $\hotwopriorRelW$\%).  Both generalise as well as they fit.
+Separating the impact bins would need shots whose tracks run nearly parallel
+to a wire plane's wires, or point-like deposits ($^{39}$Ar), as App.~A
+anticipates.
+}{}

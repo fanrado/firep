@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Pick laser runs for learning from real data, and draft the data request.
+
+    laser_select.py SUMMARY.csv OUTDIR [--target-frac 0.9] [--near 0.0]
+                    [--max-records 500] [--mb-per-record 137]
+
+Target runs (the bad APA): beams entering its volume in at least
+--target-frac of shots, none entering within the near-port distance used by
+laser_summary.py (fraction <= --near), ranked by how much they add:
+
+- repeated identical shots (averaging, clean shapes);
+- the range of drift distances (separates diffusion from response);
+- the range of angles from the drift direction (signal shapes);
+- number of shots.
+
+Control runs (a nominal APA, for a sim-to-real warm-up on a known FR): the
+runs closest in time to the chosen target runs whose beams miss the target,
+preferring fixed settings with many repeats.
+
+Each request lists the UTC window (TIMESTAMP is the DAQ 62.5 MHz clock since
+the epoch, so trigger records match CSV rows one to one), the shots, a
+suggested subsample (every n-th shot, at most --max-records records) and the
+data volume at --mb-per-record.
+
+Writes OUTDIR/laser-select.md and OUTDIR/laser-select.tex (a LaTeX table).
+"""
+import argparse
+import csv
+import datetime as dt
+from pathlib import Path
+
+CLOCK = 62.5e6
+
+
+def num(r, k):
+    try:
+        return float(r[k])
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def span(s):
+    if not s:
+        return 0.0
+    lo, hi = (float(x) for x in s.split("-"))
+    return hi - lo
+
+
+def window(r, pad_s=60):
+    t0 = dt.datetime.fromtimestamp(int(r["ts_first"]) / CLOCK - pad_s, dt.timezone.utc)
+    t1 = dt.datetime.fromtimestamp(int(r["ts_last"]) / CLOCK + pad_s, dt.timezone.utc)
+    return t0.strftime("%Y-%m-%d %H:%M"), t1.strftime("%H:%M")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("summary")
+    ap.add_argument("outdir")
+    ap.add_argument("--target-frac", type=float, default=0.9)
+    ap.add_argument("--near", type=float, default=0.0)
+    ap.add_argument("--max-records", type=int, default=500)
+    ap.add_argument("--mb-per-record", type=float, default=137.0)
+    ap.add_argument("--controls", type=int, default=2)
+    a = ap.parse_args()
+    out = Path(a.outdir)
+    out.mkdir(parents=True, exist_ok=True)
+    rows = list(csv.DictReader(open(a.summary)))
+
+    targets = [r for r in rows if num(r, "t_frac") >= a.target_frac and num(r, "t_near") <= a.near]
+    for r in targets:
+        thp = max(span(r[f"{p}_thp"]) for p in "UVW")
+        r["why"] = []
+        if num(r, "per_setting") >= 50:
+            r["why"].append(f"{int(num(r, 'per_setting'))} identical shots")
+        if span(r["t_drift"]) >= 100:
+            r["why"].append(f"drift {r['t_drift']} cm")
+        elif r["t_drift"]:
+            r["why"].append(f"drift {r['t_drift']} cm")
+        if thp >= 20:
+            r["why"].append(f"angles {thp:.0f} deg range")
+        elif thp == 0:
+            r["why"].append("isochronous")
+        # repeated identical shots first: averaging and clean shapes matter most early
+        r["score"] = (4.0 * (num(r, "per_setting") >= 50) + span(r["t_drift"]) / 100
+                      + thp / 30 + min(num(r, "shots"), 5000) / 5000)
+    targets.sort(key=lambda r: -r["score"])
+
+    t_times = [int(r["ts_first"]) for r in targets]
+    others = [r for r in rows if num(r, "t_frac") == 0 and num(r, "c_frac") >= a.target_frac]
+    for r in others:
+        gap = min(abs(int(r["ts_first"]) - t) for t in t_times) / CLOCK / 3600 if t_times else 1e9
+        r["gap_h"] = gap
+        r["why"] = [f"nominal APA; {gap:.1f} h from a target run"]
+        if num(r, "per_setting") >= 50:
+            r["why"].append(f"{int(num(r, 'per_setting'))} identical shots")
+        r["score"] = -gap + (1.0 if num(r, "per_setting") >= 50 else 0.0)
+    controls = sorted(others, key=lambda r: -r["score"])[:a.controls]
+
+    def request(r, role):
+        n = int(num(r, "shots"))
+        every = max(1, -(-n // a.max_records))
+        rec = -(-n // every)
+        w0, w1 = window(r)
+        return dict(role=role, file=r["file"], window=f"{w0}--{w1}", shots=n, every=every,
+                    records=rec, gb=rec * a.mb_per_record / 1024, why="; ".join(r["why"]))
+
+    reqs = [request(r, "target") for r in targets] + [request(r, "control") for r in controls]
+    with open(out / "laser-select.md", "w") as fp:
+        fp.write("| role | file | UTC window | shots | every n-th | records | GB | why |\n")
+        fp.write("|---|---|---|---|---|---|---|---|\n")
+        for q in reqs:
+            fp.write(f"| {q['role']} | {q['file']} | {q['window']} | {q['shots']} | {q['every']} "
+                     f"| {q['records']} | {q['gb']:.0f} | {q['why']} |\n")
+        fp.write(f"\nTotal: {sum(q['records'] for q in reqs)} records, "
+                 f"{sum(q['gb'] for q in reqs):.0f} GB at {a.mb_per_record:g} MB/record.\n")
+    lines = ["% generated by laser_select.py; do not edit",
+             "\\begin{tabular}{@{}llrrrp{0.33\\textwidth}@{}}", "\\toprule",
+             "role & file (UTC window) & shots & every & GB & why \\\\", "\\midrule"]
+    for q in reqs:
+        lines.append(f"{q['role']} & {q['file'].replace('_', ' ')} & {q['shots']} & {q['every']} "
+                     f"& {q['gb']:.0f} & {q['why']} \\\\")
+    lines += ["\\bottomrule", "\\end{tabular}"]
+    (out / "laser-select.tex").write_text("\n".join(lines) + "\n")
+    print((out / "laser-select.md").read_text())
+
+
+if __name__ == "__main__":
+    main()

@@ -419,6 +419,331 @@ we'll want:
 2. the frame and sign convention of `LaserDir`, and whether the position is the
    beam's entry point into the argon.
 
+## Sim-to-real: run selection, data request, realities
+
+### What the laser files say (`laser_summary`, `laser_select`)
+
+`scripts/laser_summary.py` summarises every CSV in `inputs/` (55 files, 3
+empty) into `runs/laser/laser-summary.{csv,md,pdf}` (one PDF page per file).
+For each file it reports:
+
+- timing in UTC;
+- which stages move, and the repeated shots per setting;
+- port and direction (azimuth around its circular mean, dip);
+- for the bad APA (anode 0) and the control (anode 2): the fraction of shots
+  entering, median track length, drift distances covered, and distance from
+  the port at entry;
+- per plane, the angle from drift and the fraction of shots within 10° of the
+  wires.
+
+The TIMESTAMP column is the DAQ's 62.5 MHz clock since the epoch: decoded it
+is UTC, one hour before the CET filename time. So **CSV rows match trigger
+records one to one** by timestamp.
+
+- Every non-empty file's beams cross anode 2. Only **five fire into the bad
+  APA** (azimuth ≈ 180°, toward −z), all entering it 130–140 cm from the port,
+  clear of the messy near-port region.
+- No file has tracks within 10° of any plane's wires (closest ≈ 28° to U), so
+  real laser data will not break the impact-bin degeneracy geometrically (see
+  learner 2).
+
+`scripts/laser_select.py` applies the criteria, ranks the runs and drafts the
+request: UTC window ±1 min, every n-th shot to stay under 500 records,
+volume at 137 MB/record (from a PDHD one-record file).
+
+| role | file | UTC window | shots | take | GB | why |
+|---|---|---|---|---|---|---|
+| target | 2024-11-23_19.22.01 | 2024-11-23 18:23–18:25 | 311 | all | 42 | 311 identical, isochronous shots at 107 cm drift: averaging (~18× less noise), clean shapes |
+| target | 2024-12-04_00.07.41 | 2024-12-03 23:08–23:11 | 509 | every 2nd | 34 | near-isochronous, short drift 39–91 cm (little diffusion) |
+| target | 2024-12-04_00.41.40 | 2024-12-03 23:45–00:15 | 8582 | every 18th | 64 | azimuth scan ±20°: angles 41–90° (U), drift 62–303 cm; 45 min, a stability check |
+| target | 2024-12-04_08.29.13 | 2024-12-04 07:34–07:40 | 2605 | every 6th | 58 | dip 16°, widest drift 16–333 cm |
+| target | 2024-12-04_01.28.07 | 2024-12-04 00:31–00:36 | 2004 | every 5th | 54 | same family as 00.41.40, 45 min later (optional) |
+| control | 2024-12-03_23.29.30 | 2024-12-03 22:29–22:31 | 129 | all | 17 | anode 2 only, 129 identical shots, 0.7 h before the Dec 3–4 targets |
+| control | 2024-11-23_18.07.41 | 2024-11-23 17:10–17:13 | 166 | all | 22 | anode 2 only, 166 identical shots, 1.2 h before 19.22.01 |
+
+**Staged plan.**
+
+- **Tier 1** (~115 GB): 19.22.01 + its control 18.07.41; 00.07.41 + its control
+  23.29.30. These are two target/control pairs 11 days apart: each target has a
+  nominal-APA run on the same evening, and the pairs compare time.
+- **Tier 2** (~120–175 GB): 00.41.40, 08.29.13, optionally 01.28.07.
+- Plus, per run: a few random/pulser triggers for noise, and the channel
+  status.
+
+### Realities to handle
+
+1. **W-plane charging.** Data may precede W's equilibrium, or capture it
+   changing. Monitor, per shot, observables sensitive to V_W: on the bad APA,
+   the net W charge per unit track length, W/V amplitude ratios, and the
+   bipolar balance of W. Look for trends within long runs (00.41.40 spans
+   45 min) and between Nov 23 and Dec 3–4. Fit stable periods separately, or
+   with a time-dependent V_W. Need: the cathode/drift HV history and trip log
+   for Nov–Dec 2024. A ramp or trip changes the field W charges in.
+2. **Beam ≠ ideal line.** Near the periscope there are clear non-track regions
+   (mirror/lens imperfections). Cuts:
+   - drop depositions closer than L_min to the port (the bad APA's segments
+     start ≥ 130 cm out, but the control anode's do not);
+   - require a single, continuous track in the predicted corridor on the
+     collection plane (V on the bad APA, W on nominal anodes);
+   - reject halos and split beams by the transverse width of collection hits
+     around the track;
+   - reject shots whose charge profile along the track has gaps or blobs.
+3. **Track position is measured, not assumed.** PDHD has large space-charge
+   distortions (the laser exists partly to measure them), and the CSV
+   direction conventions are unconfirmed. So the depositions fed to the
+   forward model should come from each shot's *measured* track, not from the
+   CSV line. The line from port and direction defines a search corridor; a
+   straight-line fit on the collection plane, with the transverse position
+   from the induction planes, gives the depositions. The offset between the
+   two is itself a check of the CSV conventions and of space charge.
+4. **Intensity and charge.** Laser ionization varies shot to shot and is not
+   MIP-like: fit a dQ/dx per shot (or per track segment) as a nuisance
+   parameter; mask ADC saturation (check the bad APA's V, which now collects
+   on a baseline set for induction); include electron lifetime.
+5. **Time origin.** Profile t0 per shot or run, as in the closed loop, then
+   check it against the laser-trigger timing.
+6. **Noise and noise filtering.** Fit on noise-filtered waveforms (WCT PDHD NF),
+   but check that filtering does not distort the slow, small W signal; else fit
+   raw with a noise model. Real noise enters χ² as a measured spectrum, not a
+   white 3.5 ADC.
+7. **Other activity.** Cosmics crossing the corridor: mask the overlap or
+   drop the shot.
+8. **Diffusion and drift speed.** Free or calibrated parameters; the drift
+   range of the scans constrains them.
+
+### First real file: run 32814 (2024-11-23 laser run)
+
+`np04hd_raw_run032814_0000_dataflow6_datawriter_0_20241123T182422.hdf5`
+(in `/nfs/data/1/bviren/data/pdhd/laser`), checked with
+`scripts/daq_inspect.py`:
+
+- **It is the laser run.** All 39 trigger records have timestamps equal to
+  CSV shots (0-tick difference) and trigger type 0x04000000. Trigger number n
+  = CSV row n − 1.
+- **Records are spread round-robin over 8 dataflow writers:** this file holds
+  every 8th record (triggers 6, 14, …, 310). All 311 shots need the first file
+  of each writer, `run032814_0000_dataflow{0..7}`, about 34 GB.
+- **The bad APA's track is where predicted:** an isochronous line at tick
+  ≈ 2000 across U, V, W. V is unipolar and W bipolar. Anode 2 shows the beam
+  near the periscope with large blob/ringing artifacts; anodes 1 and 3 show
+  only cosmics.
+- **Saturation.** The laser deposits ~100× MIP ionization (W ≈ +1500/−2400 ADC
+  vs ±15 ADC simulated at 5000 e/mm). On the bad APA, ~500 V channels hit
+  16383 (median peak at the rail) and ~270 U channels clip at both rails. W
+  never saturates (raw 1082–13142). Fits must treat clipped samples as
+  censored: mask them, plus a recovery window, since cold electronics ring
+  after saturation. W, the most informative plane, is clean.
+- **Baselines follow the new roles:** on the bad APA, V ≈ 790 ADC (the
+  collection setting) and W ≈ 8230 (induction). WCT's PDHD default assigns
+  plane baselines by index (U, V high; W low), the reverse of anode 0's V/W.
+  The simulation must set anode 0's baselines per plane before comparing with
+  real ADC. This is harmless for the noise-free analog fits so far.
+- The simulated dQ/dx (5000 e/mm) must be raised toward the real laser's for
+  realistic saturation studies; per-shot intensity is a fitted nuisance.
+
+### Run 32814 analysed (all 311 shots)
+
+Recipes: `real_extract` (decode the eight dataflow files; anodes 0 and 2,
+ticks 1500–2700; 2 min, 1.9 GB), `real_shots`, `real_footprint`,
+`real_sim` (WCT of the actual, unmirrored beam with each candidate FR) and
+`real_compare`.
+
+- **Shot to shot:** W intensity varies 41% rms. Saturated channels on the bad
+  APA's V range from 0 to ~700 per shot (median 487); W none. Arrival time
+  jitters by 19.7 ticks rms (~10 µs), confirmed independently on V. So
+  `real_shots` aligns each shot (W cross-correlation, 0.1 tick), scales it to a
+  common W intensity, and averages each sample over shots in which it is not
+  saturated or recovering (weak shots fill in what strong shots clip). 302 of
+  311 shots kept; the 9 rejects have big anode-2 charge (near-port blobs).
+- **Geometry and mapping check out on anode 2:** the real footprint matches the
+  simulated beam channel for channel (U ~480–650, W ~2080–2330).
+- **The bad APA carries signal on every channel during a laser shot**
+  (800/800/960 lit vs a footprint of 303/518/480). Outside the footprint the
+  level steps at fixed channel boundaries, suggesting pickup per group of
+  front-end channels. On W it is linear in the laser intensity (off/on ≈ 0.7
+  for weak and strong shots alike); on U it grows with saturation (0.14 → 0.35).
+  Anode 2 and anodes 1/3 don't show it. Hypotheses: coupling through the
+  floating W plane's disconnected bias network, or something in the bad APA's
+  electronics configuration.
+- **Correction (single-shot views, `scripts/shot_view.py`):** the off-footprint
+  signal is **caused by saturation**, not by the floating W.
+  - In the weakest shots (e.g. trigger 211, nothing saturated) the bad APA is
+    clean: signal only inside the simulated footprint.
+  - In saturating shots, rectangular blocks of baseline shift appear on whole
+    groups of channels from the track time onward, and channels sharing
+    front-end groups with saturated V channels copy their shape. In run
+    32933, W 1600–1900 shows a "track" mirroring the saturated V 800–1100.
+  - The earlier "linear in intensity" result was wrong: that weak sample had
+    only 4 shots.
+  - Only 3 of 302 shots in run 32814 are saturation-free (11 with ≤ 100
+    saturated channels), but each is a ~100× MIP signal, so even a few give a
+    precise average.
+  - Plan: (1) first comparison on unsaturated shots only; (2) for the rest,
+    mask whole front-end groups (from the channel map's FEMB/ASIC columns)
+    containing saturated channels over the affected ticks; (3) look for laser
+    runs at lower intensity.
+- **Not isochronous after all:** the track's arrival tick varies ~50 ticks
+  (~25 µs, ~4 cm in drift) across the bad APA, with a cusp at one z (U ≈ 770,
+  W ≈ 2380). This looks like space charge, so depositions must come from the
+  measured track. W also shows a faint, slow band after its main signal,
+  worth comparing with G-bad-T's stretched 0.5-pitch path.
+- Run 32933 = the 2024-12-04_00.07.41 laser run (trigger 3 = shot #2), same
+  8-writer layout; the track at ticks ~1000–1350; saturates similarly.
+- **Consequence:** the first `real_compare` (raw shot average vs WCT, all
+  candidates) gives 96–100% residual for every FR. That is meaningless until
+  this component is removed or modelled. Next: the WCT PDHD noise filter
+  (coherent-noise subtraction per channel group, with signal protection) on
+  the extracted frames, checking it removes the off-footprint signal without
+  distorting the on-track waveforms. Alternatively, fit a per-group common
+  waveform as a nuisance.
+
+### Saturation veto (`real_veto`, `scripts/sat_veto.py`)
+
+A shot's score is its worst channel's excursion over its headroom to the rail
+it moves toward (16383 − baseline upward, baseline downward); 1 = at a rail.
+Good at cut f means: score < f, a track present (≥ 50 V channels > 100 ADC),
+and the worst channel's peak away from the window edges.
+
+| run | shots | at a rail | good f=0.9 | good f=0.5 | good f=0.3 |
+|---|---|---|---|---|---|
+| 32814 (2024-11-23_19.22.01) | 311 | 308 | 3 | 0 | 0 |
+| 32933 (2024-12-04_00.07.41) | 509 | 352 | 152 | 130 | 92 |
+
+- Run 32814 (the identical isochronous shots) is **invalidated** by a strict
+  veto.
+- Run 32933 keeps **130 good shots at f = 0.5** (126 if anode 2 must pass too).
+  Its scores are bimodal (one cluster at 0.1–0.3, the rest at the rail), and
+  good shots are spread evenly over the azimuth scan and time, i.e. random
+  intensity fluctuation. Shot 450 (the lowest score) shows a clean track: U and
+  V clear, W ±50–80 ADC.
+- Implication for the remaining runs: expect ~25–30% usable shots per run if
+  intensity behaves as in run 32933; the 8582-shot scan (00.41.40) should then
+  yield a few thousand. Worth checking whether any run used attenuation.
+
+### The shifters' run list (`others/pdhd-laser-runs.csv`)
+
+Pasted from a web spreadsheet with a growing gap of empty cells between the
+Goal column and the next block. `scripts/fix_laser_runs.py` repairs it
+(anchoring on the Good?/CIB On-Off fields) into `inputs/pdhd-laser-runs.csv`
+(136 runs, June–December 2024; positions logged only from 32719, 8 Nov).
+`scripts/laser_runs_join.py` matches each laser CSV to its run by date and
+trigger count, with ordered assignment for same-day, same-count groups:
+`runs/laser/laser-runs-joined.csv`. 8 CSVs are unmatched (counts differ).
+
+- **HV is not constant:** 0, 100, 141, 170, 176 (nominal), 200–259 kV. Run
+  32814 was at **141 kV** (~400 V/cm), another reason to drop it. Drift speed
+  and field are per-run quantities from the run list (`config.yaml:
+  real.runs.<run>.hv_kv`), not free parameters. One note says the APA biases
+  were not adjusted at 208 kV, so near-wire fields differ from nominal at
+  non-nominal HV too.
+- **Target runs:** 32933 = 00.07.41 (176 kV); 32934 = 00.41.40 (176 kV, attenuation
+  −4500); 32935 = 01.28.07 (−5000); 32942 = 08.29.13 (−5000). The attenuated runs
+  should saturate less.
+- "Laser artefact test" runs (32769–32796) studied laser-related artifacts:
+  no light into the TPC, no bias on online APA1/APA3, max attenuation. Worth a
+  look against the group shifts we saw.
+- LBLS mirror runs (P1 aimed at mirror module 1 on the downstream field-cage
+  wall): 32866–32873 (259 kV) and 32931/32932 (176 kV). A reflected beam
+  heading back toward −z could cross the bad APA at new angles.
+
+### Measured beams (`real_trackfit`, `scripts/track_fit.py`)
+
+Per good shot, a straight beam is fitted to the V collection peaks and the U
+zero crossings. The prediction is where the line crosses each channel's wire
+segment (from the wires file), converted to drift time. The loss is robust,
+and U hits are associated through the mode of their residuals, so cosmic rays
+cannot capture the fit.
+
+Free parameters: direction, time origin, and the **port offset across the
+beam** (along u × x̂). That offset is the only identifiable port coordinate:
+moving along the beam is absorbed by T0. **U−V offset fixed at 2.1 ticks**
+(`real.trackfit_duv`). That is the value the same fit returns on simulation
+of the fitted beams (`sim_as_real.py`): 2.02 for G-bad, 2.15 for G-bad-T,
+2.01 for P(float). It is the plane spacing at the local drift speed, about
+1.1 µs.
+
+- **History, a lesson.** The first fit pinned the port to the CSV value and
+  let the U−V offset float. It returned 7.8 ± 2.7 ticks, varying from shot to
+  shot, and I briefly read this as a plane timing effect. It was a misplaced
+  beam absorbed as a time offset: simulating those beams gave U lags
+  correlated with the track's slope across the U wires.
+  - The user pointed out that U, V and W share amplifier and ADC chips, so a
+    per-plane time shift has no mechanism. Compare a bipolar zero crossing
+    with a unipolar peak, which gives a physical offset of about 1 µs.
+  - Freeing the port (y, z) at first slid ports metres along the beam
+    (degenerate), and 4 beams missed the anode. This was fixed by moving the
+    port only across the beam.
+- **Result.** The fit closes on simulation to 0.15 mrad. On data, 118 of 130
+  shots give ≥ 10 U hits with a V residual < 5 ticks. The V residual median
+  is 2.0 ticks. The fitted direction differs from the CSV by a **nearly
+  constant 37 mrad (~2.1°)**, a systematic offset in the logged angles.
+  Ports move a median 15 mm across the beam.
+
+### Waveform comparison (`real_timing`, `real_shape`, `real_pershot`)
+
+The candidates are simulated on the fitted beams on anode 0. A control
+simulates G-nom on the same beams continued into anode 2. The control
+inherits the extrapolation, and the veto does not cover anode 2.
+
+- **One amplitude per shot (`real_pershot`) does not work.** The laser's
+  ionization varies by tens of percent along the track, channel to channel.
+  U and V leave 35–55% of the signal.
+- **Hit timing (`real_timing`).** Data minus simulation per channel, using the
+  collection peak and the induction zero crossing, with one common shift per
+  shot. On the bad APA, U and V agree with all bad candidates to ≤ 0.3 tick,
+  with a per-shot scatter of about 0.5 tick.
+
+  | candidate | W−V (ticks) |
+  |---|---|
+  | G-bad-T | −1.0 |
+  | P(float) | −2.2 |
+  | P_b(float) | −2.2 |
+  | P0 | −15.0 |
+  | G-bad | −19.2 |
+  | G-nom | −18.6 |
+
+  **The real W floats.** On the control, G-nom leaves U−V +4.1 and W−V +0.8
+  ticks.
+- **Shape (`real_shape`).** Per-plane lag, per-channel lag (±3 ticks) and
+  free amplitude; residual fraction against the noise floor.
+  - U and V leave about 20% and 10–12% on the bad APA, with all bad
+    candidates alike. The control leaves 7–21% against G-nom. Together these
+    set the method's systematic level: electronics shape, diffusion, and
+    near-saturation tails on anode 2.
+  - W (floor about 34%): G-bad-T 49%, G-nom 61%, P0 67%, G-bad 68%,
+    P(float) 72%, P_b(float) 82%.
+  - With amplitudes predicted from the V ionization profile against hit tick:
+    G-bad-T 54%, with the data at 1.15× its W amplitude. P(float) 89%, with
+    the data at 0.56× its W amplitude (its W is about 2× too big). P_b(float)
+    is at 0.38×.
+- **Conclusion.** G-bad-T best describes real W (it was tuned to data). Our
+  physical floating model has W's timing right but its amplitude about 2×
+  too large. The target for real learning is L2[data] starting from P(float).
+  Candidate physics for the deficit: the equilibrium potential, partial
+  collection on W, and the mesh.
+
+### Pipeline (to build)
+
+raw HDF5 (CIB trigger records) → match records to CSV rows by timestamp →
+frames (`.npz`, xerosere's DAQ readers already produce WCT frame files) →
+noise filter → track finding and selection in the corridor → measured
+depositions → learner 2 with WCT as the forward model (real `ADC[data]`), with
+t0, dQ/dx and diffusion as nuisances → `L2[data]` → held-out prediction on
+other shots and runs, and comparison with G-bad and G-bad-T. Warm up on the
+control anode first: learn the nominal APA's FR from its data and compare with
+G-nom.
+
+**Things to provide.**
+
+- The raw HDF5 files (CIB trigger records) covering the Tier-1 windows, then
+  Tier 2. Run numbers for those times, and whether the laser runs record
+  every shot.
+- Cathode/drift HV history and trip log for Nov–Dec 2024; anything known
+  about when W began floating and how fast it charges.
+- PDHD channel-status masks for those runs.
+- Confirmation of the CSV frame conventions (still assumed: LArSoft axes,
+  position = beam entry).
+
 ## Evaluation of `~/dune/xerosere`
 
 **Sufficient for simulation; no C++ needed so far.** The sandbox mounts it

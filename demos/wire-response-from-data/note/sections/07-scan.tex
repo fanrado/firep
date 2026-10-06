@@ -1,0 +1,132 @@
+\section{Learner 1 with WCT in the loop: fitting $V_W$}
+\label{sec:scan}
+
+Learner~1 varies a few physical parameters of the physics solve, here the W
+potential $V_W$ and the mesh depth, and uses WCT itself as the forward model
+(Sec.~\ref{sec:forward-models}): each trial is a \fr{P} solve (seconds)
+written as a WCT response file, then a WCT simulation of the fit sample.  No
+surrogate is involved, so there is no forward-model closure to establish.
+$\chi^2$ and the residual fraction are as in Sec.~\ref{sec:setup-sim}.
+
+\paragraph{Stage B1 (closure).}  Scanning \Pfr{$V_W$} against
+\adc{\Pfr{$\vfl$}} recovers $V_W = \scboneBest \pm \scboneErr$\,V, against
+the true $\cfgVfloat$\,V (Fig.~\ref{fig:scan-scbone}).  The error is formal:
+it reflects the idealised, noise-free setting.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{scan-scbone}
+  \caption{Stage B1: $\chi^2$ of \Pfr{$V_W$} against \adc{\Pfr{$\vfl$}}
+    (true value dotted), per plane and in total (left), near the minimum with
+    a parabola (middle), and the profiled time shift (right).}
+  \label{fig:scan-scbone}
+\end{figure}
+
+\IfFileExists{figs/scan-scbtwo.tex}{%
+\paragraph{Stage B2.}  Against \adc{\GbadT}, the best \Pfr{$V_W$} has
+$V_W = \scbtwoBest$\,V with the model shifted by $\scbtwoShift$ ticks
+(Fig.~\ref{fig:scan-scbtwo}).
+The profiled shift is the drift-speed offset of Sec.~\ref{sec:simdata}.  The
+fit is not good: relative to the signal itself ($\chi^2$ of a null model),
+the residual is $\scbtwoRelU$\% on U and $\scbtwoRelV$\% on V but
+$\scbtwoRelW$\% on W: on W every model does worse than predicting nothing,
+and the ``best'' value lies where W still collects, an unphysical
+compromise.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{scan-scbtwo}
+  \caption{Stage B2, learner 1: \Pfr{$V_W$} against \adc{\GbadT}.}
+  \label{fig:scan-scbtwo}
+\end{figure}
+}{}
+
+\IfFileExists{figs/scan-scmesh.tex}{%
+\paragraph{Band-averaged tables and the mesh.}  Six point-sampled paths
+misrepresent the bands near 0.4--0.5 pitch where V, W and the mesh share the
+charge, so learner~1 was repeated with \Pbfr{$V_W$}.  This halves the total
+residual but leaves W at $\scbtwobinRelW$\% of its signal (best
+$V_W = \scbtwobinBest$\,V).  Moving the mesh deeper, \Pbfr{$\vfl$; $m$}
+with W at its floating equilibrium for each depth, only makes W worse (best at
+the shallowest, $\scmeshBest$\,mm; W $\scmeshRelW$\%).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.49\textwidth]{scan-scbtwobin}\hfill
+  \includegraphics[width=0.49\textwidth]{scan-scmesh}
+  \caption{Stage B2, learner 1 with band-averaged tables: \Pbfr{$V_W$}
+    (left) and \Pbfr{$\vfl$; $m$} (right) against \adc{\GbadT}.}
+  \label{fig:scan-bin-mesh}
+\end{figure}
+}{}
+
+\IfFileExists{figs/paths-truth.tex}{%
+\paragraph{Why W cannot be fitted (scoring side).}  Comparing the FRs path by
+path (Fig.~\ref{fig:paths-truth}) locates the problem in \GbadT's 0.4- and
+0.5-pitch paths, the two the MCMC renormalised and stretched.  An electron
+that ends on the mesh induces zero net charge on W, yet \GbadT's W path at
+0.5 pitch carries $\ptWFA$\,e with a slow tail still running at the end of
+the window; at 0.4 pitch it carries $\ptWEA$\,e on W and $\ptVEA$\,e on V
+(\Pbfr{$\vfl$}: $\ptWEB$ and $\ptVEB$).  These break the sum rules, so no
+physics solve reaches \GbadT\ on W.  Compared with \Gbad, the tuning scaled
+almost every path by about 2\%, but changed W alone at 0.4 pitch (a small
+negative multiple of the W-collection path) and at 0.5 pitch (a stretched,
+enlarged copy of \Gbad's path, whose own drift line already fails to close;
+see stage B0 below), leaving V and U at those impacts essentially unchanged.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{paths-truth}
+  \caption{Scoring side: central-wire currents for the six impacts on W (top)
+    and V (bottom), \GbadT\ against \Pbfr{$\vfl$} and \Pbfr{0} (shifted by
+    3.6\,$\mu$s for the drift-speed offset).}
+  \label{fig:paths-truth}
+\end{figure}
+}{}
+
+\IfFileExists{figs/proj-prtruth.tex}{%
+\paragraph{Is the tuning a composition?  The projection \Xfr{\GbadT}.}  A
+physical reading of the MCMC tuning is that each tabulated path stands for a
+composition: electrons started around its impact position, some collected on
+V, some on W, some on the mesh, with one distribution of starting positions
+$w_k(d) \ge 0$ per impact bin $k$ shared by every plane and wire.  Fitting
+each bin of \GbadT\ this way on \Pbfr{$\vfl$}'s 51-impact paths ($d$
+within $\pm0.1$ pitch, one global time shift, both sides shaped by the cold
+electronics) defines \Xfr{\GbadT} (Fig.~\ref{fig:proj-prtruth}).  Bins 0--0.3 pitch are compositions: weights
+summing to $\prtruthSumA$--$\prtruthSumD$ with shaped residuals of about a per
+cent (W $\prtruthResWA$--$\prtruthResWD$).  Bins 0.4 and 0.5 are not (W
+residual $\prtruthResWE$ and $\prtruthResWF$ of the signal; weights summing to
+$\prtruthSumE$ and $\prtruthSumF$): there the W paths were rescaled and
+stretched while the V and U paths at the same impacts were left essentially as
+they were, which no set of electrons can produce.  \Xfr{\GbadT} is the
+closest physical FR, and serves as the truth of stage B2$'$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{proj-prtruth}
+  \caption{Scoring side: \Xfr{\GbadT}, the composition fit of \GbadT\ on
+    \Pbfr{$\vfl$} paths.  Weights over starting position per impact bin (top)
+    and the central W (middle) and V (bottom) paths, shaped, before and
+    after.}
+  \label{fig:proj-prtruth}
+\end{figure}
+}{}
+
+\IfFileExists{figs/scan-scbzero.tex}{%
+\paragraph{Stage B0.}  Against \adc{\Gbad}, the best \Pfr{$V_W$} has
+$V_W = \scbzeroBest$\,V and the best \Pbfr{$V_W$} $\scbzerobinBest$\,V,
+with residual fractions U $\scbzeroRelU$\%, V $\scbzeroRelV$\%, W
+$\scbzeroRelW$\% (band-averaged W $\scbzerobinRelW$\%) at a shift of
+$\scbzeroShift$ ticks.  The band-averaged result supports \Gbad\ being
+$V_W = 0$.  The projection \Xfr{\Gbad} on \Pbfr{0} leaves W residuals of
+$\pruntunedResWE$ and $\pruntunedResWF$ at 0.4 and 0.5 pitch: \Gbad's
+0.5-pitch W path does not close (net charge $-0.073$\,e, the drift line
+apparently stopping short of ground), where the physics solve's does.
+}{}
+
+\IfFileExists{figs/scan-scbproj.tex}{%
+\paragraph{Stage B2$'$.}  Against \adc{\Xfr{\GbadT}}, the best
+\Pbfr{$V_W$} has $V_W = \scbprojBest$\,V, with residual fractions U
+$\scbprojRelU$\%, V $\scbprojRelV$\%, W $\scbprojRelW$\%: one voltage
+cannot reproduce a free composition.
+}{}

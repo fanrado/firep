@@ -1,0 +1,90 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\geometry{margin=1in}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\graphicspath{{figs/}}
+
+% Every number quoted here is a macro written by a recipe (../Snakefile) into
+% figs/*.tex, so re-running a workflow updates the prose.  Each file is
+% optional: a section whose numbers do not exist yet is left out.
+\input{names}
+\IfFileExists{figs/setup.tex}{\input{figs/setup}}{}
+\IfFileExists{figs/fr-frgb.tex}{\input{figs/fr-frgb}}{}
+\IfFileExists{figs/laser-coverage.tex}{\input{figs/laser-coverage}}{}
+\IfFileExists{figs/firep-landing.tex}{\input{figs/firep-landing}}{}
+\IfFileExists{figs/fr-frbone.tex}{\input{figs/fr-frbone}}{}
+\IfFileExists{figs/frames-data.tex}{\input{figs/frames-data}}{}
+\IfFileExists{figs/scan-scbone.tex}{\input{figs/scan-scbone}}{}
+\IfFileExists{figs/scan-scbtwo.tex}{\input{figs/scan-scbtwo}}{}
+\IfFileExists{figs/scan-scbtwobin.tex}{\input{figs/scan-scbtwobin}}{}
+\IfFileExists{figs/scan-scmesh.tex}{\input{figs/scan-scmesh}}{}
+\IfFileExists{figs/paths-truth.tex}{\input{figs/paths-truth}}{}
+\IfFileExists{figs/proj-prtruth.tex}{\input{figs/proj-prtruth}}{}
+\IfFileExists{figs/proj-pruntuned.tex}{\input{figs/proj-pruntuned}}{}
+\IfFileExists{figs/scan-scbzero.tex}{\input{figs/scan-scbzero}}{}
+\IfFileExists{figs/scan-scbzerobin.tex}{\input{figs/scan-scbzerobin}}{}
+\IfFileExists{figs/scan-scbproj.tex}{\input{figs/scan-scbproj}}{}
+\IfFileExists{figs/l2-lbone.tex}{\input{figs/l2-lbone}}{}
+\IfFileExists{figs/l2-lbproj.tex}{\input{figs/l2-lbproj}}{}
+\IfFileExists{figs/l2-lbtwo.tex}{\input{figs/l2-lbtwo}}{}
+\IfFileExists{figs/l2-lbtwobal.tex}{\input{figs/l2-lbtwobal}}{}
+\IfFileExists{figs/l2-lbprojbal.tex}{\input{figs/l2-lbprojbal}}{}
+\IfFileExists{figs/paths-l2.tex}{\input{figs/paths-l2}}{}
+\IfFileExists{figs/scan-hotwo.tex}{\input{figs/scan-hotwo}}{}
+\IfFileExists{figs/scan-hotwoprior.tex}{\input{figs/scan-hotwoprior}}{}
+\IfFileExists{figs/scan-hoproj.tex}{\input{figs/scan-hoproj}}{}
+\IfFileExists{figs/scan-hoprojprior.tex}{\input{figs/scan-hoprojprior}}{}
+\IfFileExists{figs/shots-r32814.tex}{\input{figs/shots-r32814}}{}
+\IfFileExists{figs/footprint-r32814.tex}{\input{figs/footprint-r32814}}{}
+\IfFileExists{figs/veto-r32814.tex}{\input{figs/veto-r32814}}{}
+\IfFileExists{figs/veto-r32933.tex}{\input{figs/veto-r32933}}{}
+\IfFileExists{figs/trackfit-r32933.tex}{\input{figs/trackfit-r32933}}{}
+\IfFileExists{figs/timing-r32933.tex}{\input{figs/timing-r32933}}{}
+\IfFileExists{figs/shape-r32933.tex}{\input{figs/shape-r32933}}{}
+\IfFileExists{figs/closure.tex}{\input{figs/closure}}{}
+\IfFileExists{figs/score-vwfloat.tex}{\input{figs/score-vwfloat}}{}
+
+\title{Learning a wire field response from detector data:\\
+  a closed-loop demonstration on ProtoDUNE-HD}
+\author{Brett Viren}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+  Draft skeleton.  One ProtoDUNE-HD APA has a floating collection plane, and
+  its best field-response model is a Garfield calculation tuned to data.  We
+  treat that model as nature, simulate idealized laser data with it, and
+  attempt to recover it from the ADC waveforms starting from a deliberately
+  perturbed physical model.
+\end{abstract}
+
+\tableofcontents
+
+\input{sections/01-intro}
+\input{sections/02-setup}
+\IfFileExists{figs/fr-frgb.tex}{\input{sections/03-badapa}}{}
+\IfFileExists{figs/laser-coverage.tex}{\input{sections/04-laser}}{}
+\IfFileExists{figs/firep-landing.tex}{\input{sections/05-firep}}{}
+\IfFileExists{figs/frames-data.tex}{\input{sections/06-simdata}}{}
+\IfFileExists{figs/scan-scbone.tex}{\input{sections/07-scan}}{}
+\IfFileExists{figs/l2-lbone.tex}{\input{sections/07b-learner2}}{}
+\IfFileExists{figs/closure.tex}{\input{sections/08-forward}}{}
+\IfFileExists{figs/score-vwfloat.tex}{\input{sections/09-results}}{}
+\IfFileExists{figs/laser-select.tex}{\input{sections/10-realdata}}{}
+
+\input{sections/99-bib}
+
+\end{document}

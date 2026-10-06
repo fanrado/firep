@@ -1,0 +1,24 @@
+\section{The laser}
+\label{sec:laser}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{laser-coverage}
+  \caption{Recorded laser shots (dotted, from the port marked by a circle)
+    and the same shots mirrored in $z$ (solid) so that they cross the bad
+    APA (top), and the angles relevant to the response for the mirrored shots
+    (bottom).}
+  \label{fig:laser-coverage}
+\end{figure}
+
+The two runs have $\lzANshots$ and $\lzBNshots$ shots from a port at
+($\lzAPortX$, $\lzAPortY$, $\lzAPortZ$)\,cm in LArSoft coordinates.  As
+recorded, $\lzAHitRaw$\% of shots reach the bad APA's drift volume; mirrored,
+$\lzAHitMoved$\% do, with a median $\lzALenMedcm$\,cm of track in it.
+The periscope sits over anode~2 (online APA2) and can fire into the bad APA;
+these two runs happen to fire away from it, so mirroring their directions
+keeps the real port and the recorded angular range while aiming at the target.
+Each mirrored beam crosses anode~2 first, which gives the control for free.
+The positions and directions are taken from the files' LArSoft columns,
+assuming the direction uses the same axes; the sim-to-real stage will need
+the files' conventions confirmed.

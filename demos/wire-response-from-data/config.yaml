@@ -98,3 +98,25 @@ l2:
     lbone: [-1.5, 1.5, 0.25]
     lbproj: [6.0, 9.0, 0.25]
     lbtwo: [6.0, 9.0, 0.25]
+
+# --- Real data (sim-to-real) -----------------------------------------------------
+real:
+  dir: /nfs/data/1/bviren/data/pdhd/laser
+  veto_cut: 0.5                    # good shot: score < cut, a track, peak off the window edge
+  # U zero crossing minus V peak (ticks) at the same beam, as track_fit.py finds it on simulation
+  # of the fitted beams (sim_as_real.py): 2.02 (G-bad), 2.15 (G-bad-T), 2.01 (P(float)); the plane
+  # spacing.  Fixed in the beam fit, with the port free, so U fixes the beam's position.
+  trackfit_duv: 2.1
+  runs:
+    r32814:                        # the 2024-11-23 laser run (311 identical shots); ABANDONED:
+      hv_kv: 141                   # saturated, and at 141 kV (~400 V/cm), not nominal
+      csv: 2024-11-23_19.22.01
+      files: np04hd_raw_run032814_0000_dataflow*_datawriter_0_*.hdf5
+      anodes: [0, 2]
+      ticks: [1500, 2700]          # window around the isochronous track (tick ~2000)
+    r32933:                        # the 2024-12-03 short-drift laser run (509 shots, scan)
+      hv_kv: 176                   # cathode HV from the run list (nominal field)
+      csv: 2024-12-04_00.07.41
+      files: np04hd_raw_run032933_*_dataflow*_datawriter_0_*.hdf5
+      anodes: [0, 2]
+      ticks: [900, 2100]           # drift 39-91 cm: tracks at ticks ~1100-1850

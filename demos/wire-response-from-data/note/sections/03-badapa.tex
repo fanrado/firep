@@ -1,0 +1,62 @@
+\section{The bad APA, and which test to run}
+\label{sec:badapa}
+
+ProtoDUNE-HD has four APAs, two on each side of a common cathode.  Two
+numbering conventions are in use (Fig.~\ref{fig:apa-numbering}): Wire-Cell
+numbers the anodes 0--3, the offline ``TPC set'' order, while hardware and
+online documents name the APAs 1--4.  They differ by more than an offset:
+WCT anode 1 is online APA3 and WCT anode 2 is online APA2.  The bad APA,
+whose W plane floats, is WCT anode 0, online APA1.  \textbf{Throughout this
+note ``anode $n$'' means WCT anode $n$}; online names are always written
+``online APA$n$''.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{apa-numbering}
+  \caption{ProtoDUNE-HD viewed from above: WCT anode number, online APA name
+    and WCT channel range of each APA, with its drift volume shaded.  Geometry
+    from the WCT wires file; the online names from DUNE's channel-map code
+    (\texttt{PdhdChannelRanges.h}).  The star marks the laser port.}
+  \label{fig:apa-numbering}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{fr-frgb}
+  \caption{\Gnom\ and \GbadT: current on the central wire, averaged over
+    impact position (top), and its running integral (bottom).}
+  \label{fig:fr-frgb}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    & U & V & W \\
+    \midrule
+    net charge, \Gnom\ [e] & \frgbQAU & \frgbQAV & \frgbQAW \\
+    net charge, \GbadT\ [e] & \frgbQBU & \frgbQBV & \frgbQBW \\
+    peak current, \Gnom\ [$10^{-3}$] & \frgbPeakAU & \frgbPeakAV & \frgbPeakAW \\
+    peak current, \GbadT\ [$10^{-3}$] & \frgbPeakBU & \frgbPeakBV & \frgbPeakBW \\
+    \bottomrule
+  \end{tabular}
+  \caption{Median over the central wire's impact positions of the net charge
+    each path induces, and the largest current on any path.}
+  \label{tab:fr-frgb}
+\end{table}
+
+Figure~\ref{fig:fr-frgb} and Table~\ref{tab:fr-frgb} show why option~A of
+Sec.~\ref{sec:aorb} is not a useful test.  Between \Gnom\ and \GbadT\ the
+roles of V and W are exchanged: V's net charge goes from zero to one electron
+and its peak current grows from $\frgbPeakAV$ to $\frgbPeakBV$ (in units of
+$10^{-3}$), while W goes the other way.  The difference is as large as the
+response.  A learner starting from \Gnom\ would start no closer to \GbadT\
+than from zero, whereas the real problem is a correction to a bad-APA model.
+
+The bad-APA models (\Gbad, \GbadT) are Garfield calculations of the default
+PDHD cell with only W changed, to 0\,V~\cite{ning2025}: G, U, V, W and the
+mesh at $-665$, $-370$, 0, 0 and 0\,V, 4.71\,mm pitch and plane spacing,
+150\,$\mu$m wires, electrons started 10\,cm from W at six impact positions.
+\GbadT\ adds renormalisation factors and time stretches per path, fitted by
+MCMC to signal shapes of 8 real tracks.  Sections~\ref{sec:scan}
+and~\ref{sec:learner2} return to what that tuning does.

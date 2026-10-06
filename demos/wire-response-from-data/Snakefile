@@ -12,6 +12,7 @@
 # `score`).  Nothing a fit consumes may depend on those rules except through
 # the data frames.
 
+import glob
 import json
 import os
 import re
@@ -44,8 +45,19 @@ def skeleton(step):
 
 rule note:
     input:
+        glob.glob("note/sections/*.tex"), "note/wrfd.tex", "note/names.tex",
         f"{FIGS}/apa-numbering.pdf",
         f"{FIGS}/setup.tex",
+        f"{FIGS}/laser-select.tex",
+        f"{FIGS}/laser-picks.pdf",
+        f"{FIGS}/shots-r32814.tex",
+        f"{FIGS}/footprint-r32814.tex",
+        f"{FIGS}/veto-r32814.tex",
+        f"{FIGS}/veto-r32933.tex",
+        f"{FIGS}/trackfit-r32933.tex",
+        f"{FIGS}/timing-r32933.tex",
+        f"{FIGS}/shape-r32933.tex",
+        f"{FIGS}/pershot-r32933.tex",
         f"{FIGS}/fr-frgb.tex",
         f"{FIGS}/laser-coverage.tex",
         f"{FIGS}/firep-landing.tex",
@@ -92,6 +104,79 @@ rule setup_macros:
         f"{FIGS}/setup.tex",
     shell:
         "{ENV}; {PY} {input.script} {input.cfg} {input.vfloat} {output}"
+
+
+# Sim-to-real: summarise every laser CSV in inputs/, pick runs, draft the
+# data request.
+LASER_ALL = sorted(glob_wildcards("inputs/angles_pos_cib_data_{stamp}.iols.out.csv").stamp)
+
+
+rule laser_summary:
+    input:
+        csv=expand("inputs/angles_pos_cib_data_{stamp}.iols.out.csv", stamp=LASER_ALL),
+        wires=WIRES,
+        script="scripts/laser_summary.py",
+    output:
+        f"{R}/laser/laser-summary.csv",
+        f"{R}/laser/laser-summary.md",
+        f"{R}/laser/laser-summary.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {input.wires} {R}/laser {input.csv}"
+        " --anode {A} --control {C}"
+
+
+rule laser_select:
+    input:
+        summary=f"{R}/laser/laser-summary.csv",
+        script="scripts/laser_select.py",
+    output:
+        md=f"{R}/laser/laser-select.md",
+        tex=f"{FIGS}/laser-select.tex",
+    shell:
+        "{ENV}; {PY} {input.script} {input.summary} {R}/laser > /dev/null"
+        " && cp {R}/laser/laser-select.tex {output.tex}"
+
+
+# The shifters' laser run list (pasted from a web spreadsheet; repaired) joined
+# to the CSV summary: run number, HV, attenuation and notes per laser file.
+rule laser_runs_fix:
+    input:
+        src="../../others/pdhd-laser-runs.csv",
+        script="scripts/fix_laser_runs.py",
+    output:
+        "inputs/pdhd-laser-runs.csv",
+    shell:
+        "{ENV}; {PY} {input.script} {input.src} {output} > /dev/null"
+
+
+rule laser_runs_join:
+    input:
+        summary=f"{R}/laser/laser-summary.csv",
+        runs="inputs/pdhd-laser-runs.csv",
+        script="scripts/laser_runs_join.py",
+    output:
+        f"{R}/laser/laser-runs-joined.csv",
+    shell:
+        "{ENV}; {PY} {input.script} {input.summary} {input.runs} {output} > /dev/null"
+
+
+# The selected runs' beams as recorded (no mirroring).
+LASER_PICKS = ["2024-11-23_19.22.01", "2024-12-04_00.07.41", "2024-12-04_00.41.40",
+               "2024-12-04_08.29.13", "2024-12-03_23.29.30", "2024-11-23_18.07.41"]
+
+
+rule laser_picks_fig:
+    input:
+        csv=expand("inputs/angles_pos_cib_data_{stamp}.iols.out.csv", stamp=LASER_PICKS),
+        wires=WIRES,
+        script="scripts/laser_coverage.py",
+    output:
+        f"{FIGS}/laser-picks.pdf",
+    params:
+        out=f"{R}/laser/picks",
+    shell:
+        "{ENV}; {PY} {input.script} {input.wires} {params.out} {input.csv}"
+        " --anode {A} --control {C} && cp {params.out}/laser-coverage.pdf {output}"
 
 
 # Sec. 3: WCT anode vs online APA numbering.
@@ -849,6 +934,414 @@ rule hold_test:
         "{ENV}; {PY} {input.script} {input.ref} {FIGS} --tag {wildcards.tag} --anode {A}"
         " --noise {FIT[noise_adc]} --tmax {FIT[tmax_ticks]} --param model -- 0={input.model}"
         " > {log}"
+
+
+# Sim-to-real: decode the raw DAQ files of a laser run into compact per-file
+# frames (selected anodes, tick window) with scripts/daq_inspect.py.
+import glob as _glob
+REAL = config["real"]
+
+
+def real_files(run):
+    pat = os.path.join(REAL["dir"], REAL["runs"][run]["files"])
+    return {Path(p).stem: p for p in sorted(_glob.glob(pat))}
+
+
+from pathlib import Path
+
+
+rule real_extract:
+    wildcard_constraints:
+        stem="np04hd_raw_[^/]*",
+    input:
+        daq=lambda w: real_files(w.run)[w.stem],
+        script="scripts/daq_inspect.py",
+    output:
+        f"{R}/real/{{run}}/{{stem}}.npz",
+    params:
+        anodes=lambda w: ",".join(str(x) for x in REAL["runs"][w.run]["anodes"]),
+        ticks=lambda w: ",".join(str(x) for x in REAL["runs"][w.run]["ticks"]),
+    shell:
+        "{ENV}; XEROSERE_VARIANT=gcc15 source env.sh; {PY} {input.script} extract"
+        " {input.daq} {output} --anodes {params.anodes} --ticks {params.ticks}"
+
+
+rule real_extract_all:
+    input:
+        lambda w: [f"{R}/real/{w.run}/{s}.npz" for s in real_files(w.run)],
+    output:
+        f"{R}/real/{{run}}/extracted.txt",
+    shell:
+        "ls {input} > {output}"
+
+
+# The real run's beam (unmirrored: these runs fire into the bad APA), one
+# shot (all shots of an identical-shot run are the same line).
+rule real_depos:
+    input:
+        csv=lambda w: f"inputs/angles_pos_cib_data_{REAL['runs'][w.run]['csv']}.iols.out.csv",
+        box_t=f"{R}/geom/anode{A}-box.txt",
+        box_c=f"{R}/geom/anode{C}-box.txt",
+        script="scripts/laser_depos.py",
+    output:
+        depos=f"{R}/real/{{run}}/depos.npz",
+        tracks=f"{R}/real/{{run}}/depos-tracks.npz",
+    shell:
+        "{ENV}; box=$({PY} -c \"import numpy as n;"
+        " a=n.loadtxt('{input.box_t}',delimiter=',');b=n.loadtxt('{input.box_c}',delimiter=',');"
+        " print(','.join(f'{{v:.2f}}' for v in [*n.minimum(a[:3],b[:3]),*n.maximum(a[3:],b[3:])]))\");"
+        " {PY} {input.script} {output.depos} {input.csv} --box=$box --flip=1,1,1"
+        " --stride 100000 --step {LASER[step_mm]} --dqdx {LASER[dqdx_per_mm]}"
+        " --tracks {output.tracks}"
+
+
+# Candidate FRs for the bad APA in sim-to-real (here G-bad-T is a candidate,
+# not a hidden truth).
+REAL_FR = {"G-nom": GOOD, "G-bad": UNTUNED, "G-bad-T": BAD,
+           "P0": f"{R}/prior/vw0.json.bz2", "Pfloat": f"{R}/prior/vwfloat.json.bz2",
+           "Pbfloat": f"{R}/prior/vwfloatm4.71b.json.bz2"}
+
+
+rule real_sim:
+    input:
+        depos=f"{R}/real/{{run}}/depos.npz",
+        fr=lambda w: REAL_FR[w.fr],
+    output:
+        f"{R}/real/{{run}}/sim-{{fr}}.npz",
+    log:
+        f"{R}/logs/real_sim-{{run}}-{{fr}}.log",
+    shell:
+        ENV + "; wire-cell -l {log} -L info -V elecGain={config[sim][gain_mV_fC]}"
+        " -A depos={input.depos} -A frames={output} -A fr_bad={input.fr} -A fr_good={GOOD}"
+        f" -A anodes='[{A},{C}]' -A digitize=false -c cfg/sim-laser.jsonnet"
+
+
+# Per-shot stability, shot selection and the average of accepted shots.
+def real_tag(run):
+    return "rs" + "".join(chr(ord("a") + int(c)) for c in run.lstrip("r"))   # letters only
+
+
+rule real_shots:
+    input:
+        files=lambda w: [f"{R}/real/{w.run}/{s}.npz" for s in real_files(w.run)],
+        script="scripts/real_shots.py",
+    output:
+        avg=f"{R}/real/{{run}}/avg.npz",
+        tex=f"{FIGS}/shots-{{run}}.tex",
+        pdf=f"{FIGS}/shots-{{run}}.pdf",
+    log:
+        f"{R}/logs/real_shots-{{run}}.txt",
+    params:
+        tag=lambda w: real_tag(w.run),
+        d=lambda w: f"{R}/real/{w.run}",
+    shell:
+        "{ENV}; {PY} {input.script} {params.d} {input.files} --tag {params.tag}"
+        " --anode {A} --control {C} > {log}"
+        " && mv {params.d}/avg-{params.tag}.npz {output.avg}"
+        " && cp {params.d}/shots-{params.tag}.tex {output.tex}"
+        " && cp {params.d}/shots-{params.tag}.pdf {output.pdf}"
+
+
+# Channel footprint: real shot average vs the simulated beam (G-bad-T on
+# anode 0, G-nom on the others).
+rule real_footprint:
+    input:
+        avg=f"{R}/real/{{run}}/avg.npz",
+        sim=f"{R}/real/{{run}}/sim-G-bad-T.npz",
+        script="scripts/real_footprint.py",
+    output:
+        pdf=f"{FIGS}/footprint-{{run}}.pdf",
+        tex=f"{FIGS}/footprint-{{run}}.tex",
+    log:
+        f"{R}/logs/real_footprint-{{run}}.txt",
+    params:
+        tag=lambda w: "fp" + real_tag(w.run)[2:],
+    shell:
+        "{ENV}; {PY} {input.script} {input.avg} {input.sim} {output.pdf} --tex {output.tex}"
+        " --tag {params.tag} --anodes {A},{C} > {log}"
+
+
+# Saturation veto: score every shot by its worst channel's excursion over its
+# headroom to the ADC rail; tally the shots far from saturation.
+rule real_veto:
+    input:
+        files=lambda w: [f"{R}/real/{w.run}/{s}.npz" for s in real_files(w.run)],
+        script="scripts/sat_veto.py",
+    output:
+        csv=f"{R}/real/{{run}}/veto.csv",
+        tex=f"{FIGS}/veto-{{run}}.tex",
+        pdf=f"{FIGS}/veto-{{run}}.pdf",
+    log:
+        f"{R}/logs/real_veto-{{run}}.txt",
+    params:
+        tag=lambda w: "sv" + real_tag(w.run)[2:],
+        d=lambda w: f"{R}/real/{w.run}",
+    shell:
+        "{ENV}; {PY} {input.script} {params.d} {input.files} --tag {params.tag}"
+        " --run {wildcards.run} --target {A} --control {C} > {log}"
+        " && mv {params.d}/veto-{params.tag}.csv {output.csv}"
+        " && cp {params.d}/veto-{params.tag}.tex {output.tex}"
+        " && cp {params.d}/veto-{params.tag}.pdf {output.pdf}"
+
+
+# Good shots of a run: below the veto cut, with a track, peak off the edges.
+rule real_good:
+    input:
+        f"{R}/real/{{run}}/veto.csv",
+    output:
+        trig=f"{R}/real/{{run}}/good-triggers.txt",
+        rows=f"{R}/real/{{run}}/good-rows.txt",
+    run:
+        import csv as _csv
+        good = [int(r["trigger"]) for r in _csv.DictReader(open(input[0]))
+                if float(r["t_score"]) < REAL["veto_cut"] and int(r["t_trackch"]) >= 50
+                and not int(r["edge"])]
+        open(output.trig, "w").write("\n".join(map(str, good)) + "\n")
+        # trigger n is laser CSV row n - 1
+        open(output.rows, "w").write("\n".join(str(t - 1) for t in good) + "\n")
+
+
+# Depositions of each good shot's own beam (scans: every shot differs).
+rule real_depos_good:
+    input:
+        csv=lambda w: f"inputs/angles_pos_cib_data_{REAL['runs'][w.run]['csv']}.iols.out.csv",
+        rows=f"{R}/real/{{run}}/good-rows.txt",
+        box_t=f"{R}/geom/anode{A}-box.txt",
+        script="scripts/laser_depos.py",
+    output:
+        depos=f"{R}/real/{{run}}/good-depos.npz",
+        tracks=f"{R}/real/{{run}}/good-depos-tracks.npz",
+    shell:
+        "{ENV}; {PY} {input.script} {output.depos} {input.csv} --box=$(cat {input.box_t})"
+        " --flip=1,1,1 --rows {input.rows} --step {LASER[step_mm]} --dqdx {LASER[dqdx_per_mm]}"
+        " --tracks {output.tracks}"
+
+
+rule real_sim_good:
+    input:
+        depos=f"{R}/real/{{run}}/good-depos.npz",
+        fr=lambda w: REAL_FR[w.fr],
+    output:
+        f"{R}/real/{{run}}/good-sim-{{fr}}.npz",
+    log:
+        f"{R}/logs/real_sim_good-{{run}}-{{fr}}.log",
+    shell:
+        ENV + "; wire-cell -l {log} -L info -V elecGain={config[sim][gain_mV_fC]}"
+        " -A depos={input.depos} -A frames={output} -A fr_bad={input.fr} -A fr_good={GOOD}"
+        f" -A anodes='[{A}]' -A digitize=false -c cfg/sim-laser.jsonnet"
+
+
+# Trigger order of the fitted beams (the shots track_fit could fit).
+# Shots whose beam fit is usable: enough U hits to fix the beam's position
+# and a V residual of a few ticks.
+rule real_fit_triggers:
+    input:
+        f"{R}/real/{{run}}/trackfit.csv",
+    output:
+        trig=f"{R}/real/{{run}}/fit-triggers.txt",
+        lines=f"{R}/real/{{run}}/fit-lines.csv",
+    shell:
+        "{ENV}; {PY} -c \"import csv,sys; r=list(csv.DictReader(open('{input}')));"
+        " k=[x for x in r if int(x['nU'])>=10 and float(x['rms'])<5];"
+        " w=csv.DictWriter(open('{output.lines}','w',newline=''),fieldnames=list(r[0])); w.writeheader(); w.writerows(k);"
+        " open('{output.trig}','w').write(chr(10).join(x['trigger'] for x in k)+chr(10));"
+        " print(len(k),'of',len(r),'beam fits kept')\""
+
+
+# Measured beams: each good shot's beam fitted to its V and U hit times.
+rule real_trackfit:
+    input:
+        wires=WIRES,
+        trig=f"{R}/real/{{run}}/good-triggers.txt",
+        csv=lambda w: f"inputs/angles_pos_cib_data_{REAL['runs'][w.run]['csv']}.iols.out.csv",
+        script="scripts/track_fit.py",
+    output:
+        fit=f"{R}/real/{{run}}/trackfit.csv",
+        png=f"{R}/real/{{run}}/trackfit.png",
+    log:
+        f"{R}/logs/real_trackfit-{{run}}.txt",
+    params:
+        d=lambda w: f"{R}/real/{w.run}",
+    shell:
+        "{ENV}; {PY} {input.script} {input.wires} {params.d} {input.trig} {input.csv}"
+        " {output.fit} --anode {A} --u-window 100 --free-port --duv {REAL[trackfit_duv]}"
+        " --png {output.png} > {log}"
+
+
+# Depositions from the fitted beams (same shot order as good-triggers.txt).
+rule real_depos_fit:
+    input:
+        lines=f"{R}/real/{{run}}/fit-lines.csv",
+        box_t=f"{R}/geom/anode{A}-box.txt",
+        script="scripts/laser_depos.py",
+        csv=lambda w: f"inputs/angles_pos_cib_data_{REAL['runs'][w.run]['csv']}.iols.out.csv",
+    output:
+        depos=f"{R}/real/{{run}}/fit-depos.npz",
+        tracks=f"{R}/real/{{run}}/fit-depos-tracks.npz",
+    shell:
+        "{ENV}; {PY} {input.script} {output.depos} {input.csv} --box=$(cat {input.box_t})"
+        " --lines {input.lines} --step {LASER[step_mm]} --dqdx {LASER[dqdx_per_mm]}"
+        " --tracks {output.tracks}"
+
+
+rule real_sim_fit:
+    input:
+        depos=f"{R}/real/{{run}}/fit-depos.npz",
+        fr=lambda w: REAL_FR[w.fr],
+    output:
+        f"{R}/real/{{run}}/fit-sim-{{fr}}.npz",
+    log:
+        f"{R}/logs/real_sim_fit-{{run}}-{{fr}}.log",
+    shell:
+        ENV + "; wire-cell -l {log} -L info -V elecGain={config[sim][gain_mV_fC]}"
+        " -A depos={input.depos} -A frames={output} -A fr_bad={input.fr} -A fr_good={GOOD}"
+        f" -A anodes='[{A}]' -A digitize=false -c cfg/sim-laser.jsonnet"
+
+
+# Shot-by-shot comparison of the good shots with each candidate FR.
+rule real_pershot:
+    input:
+        trig=f"{R}/real/{{run}}/fit-triggers.txt",
+        sims=lambda w: [f"{R}/real/{w.run}/fit-sim-{k}.npz" for k in REAL_FR],
+        script="scripts/real_pershot.py",
+    output:
+        tex=f"{FIGS}/pershot-{{run}}.tex",
+        pdf=f"{FIGS}/pershot-{{run}}.pdf",
+        csv=f"{R}/real/{{run}}/pershot.csv",
+    log:
+        f"{R}/logs/real_pershot-{{run}}.txt",
+    params:
+        tag=lambda w: "ps" + real_tag(w.run)[2:],
+        sims=lambda w: " ".join(f"{k}={R}/real/{w.run}/fit-sim-{k}.npz" for k in REAL_FR),
+        d=lambda w: f"{R}/real/{w.run}",
+    shell:
+        "{ENV}; {PY} {input.script} {params.d} {input.trig} {params.d} --tag {params.tag}"
+        " --anode {A} {params.sims} > {log}"
+        " && cp {params.d}/pershot-{params.tag}.tex {output.tex}"
+        " && cp {params.d}/pershot-{params.tag}.pdf {output.pdf}"
+        " && mv {params.d}/pershot-{params.tag}.csv {output.csv}"
+
+
+rule real_trackfit_macros:
+    input:
+        fits=f"{R}/real/{{run}}/trackfit.csv",
+        kept=f"{R}/real/{{run}}/fit-lines.csv",
+        script="scripts/trackfit_macros.py",
+    output:
+        f"{FIGS}/trackfit-{{run}}.tex",
+    params:
+        tag=lambda w: "tf" + real_tag(w.run)[2:],
+    shell:
+        "{ENV}; {PY} {input.script} {input.fits} {input.kept} {output} --tag {params.tag}"
+        " --duv {REAL[trackfit_duv]}"
+
+
+# The control: the same fitted beams continued into the healthy anode C,
+# simulated with G-nom.
+rule real_depos_fit_ctrl:
+    input:
+        lines=f"{R}/real/{{run}}/fit-lines.csv",
+        box=f"{R}/geom/anode{C}-box.txt",
+        script="scripts/laser_depos.py",
+        csv=lambda w: f"inputs/angles_pos_cib_data_{REAL['runs'][w.run]['csv']}.iols.out.csv",
+    output:
+        depos=f"{R}/real/{{run}}/fit-depos-ctrl.npz",
+        tracks=f"{R}/real/{{run}}/fit-depos-ctrl-tracks.npz",
+    shell:
+        "{ENV}; {PY} {input.script} {output.depos} {input.csv} --box=$(cat {input.box})"
+        " --lines {input.lines} --step {LASER[step_mm]} --dqdx {LASER[dqdx_per_mm]}"
+        " --tracks {output.tracks}"
+
+
+rule real_sim_fit_ctrl:
+    input:
+        depos=f"{R}/real/{{run}}/fit-depos-ctrl.npz",
+    output:
+        f"{R}/real/{{run}}/fit-sim-ctrl-G-nom.npz",
+    log:
+        f"{R}/logs/real_sim_fit_ctrl-{{run}}.log",
+    shell:
+        ENV + "; wire-cell -l {log} -L info -V elecGain={config[sim][gain_mV_fC]}"
+        " -A depos={input.depos} -A frames={output} -A fr_bad={GOOD} -A fr_good={GOOD}"
+        f" -A anodes='[{C}]' -A digitize=false -c cfg/sim-laser.jsonnet"
+
+
+def real_specs(run):
+    d = f"{R}/real/{run}"
+    return (f"G-nom={d}/fit-sim-ctrl-G-nom.npz@{C} "
+            + " ".join(f"{k}={d}/fit-sim-{k}.npz" for k in REAL_FR))
+
+
+# Per-plane hit timing (collection peak, induction zero crossing), data minus
+# simulation, for each candidate and for the control.
+rule real_timing:
+    input:
+        trig=f"{R}/real/{{run}}/fit-triggers.txt",
+        sims=lambda w: [f"{R}/real/{w.run}/fit-sim-{k}.npz" for k in REAL_FR],
+        ctrl=f"{R}/real/{{run}}/fit-sim-ctrl-G-nom.npz",
+        script="scripts/real_timing.py",
+    output:
+        tex=f"{FIGS}/timing-{{run}}.tex",
+        csv=f"{R}/real/{{run}}/timing.csv",
+    log:
+        f"{R}/logs/real_timing-{{run}}.txt",
+    params:
+        tag=lambda w: "tm" + real_tag(w.run)[2:],
+        sims=lambda w: real_specs(w.run),
+        d=lambda w: f"{R}/real/{w.run}",
+    shell:
+        "{ENV}; {PY} {input.script} {params.d} {input.trig} {params.d} --tag {params.tag}"
+        " {params.sims} > {log}"
+        " && cp {params.d}/timing-{params.tag}.tex {output.tex}"
+        " && mv {params.d}/timing-{params.tag}.csv {output.csv}"
+
+
+# Waveform shapes with the laser's ionization profile and per-plane lags as
+# nuisances, for each candidate and for the control.
+rule real_shape:
+    input:
+        trig=f"{R}/real/{{run}}/fit-triggers.txt",
+        sims=lambda w: [f"{R}/real/{w.run}/fit-sim-{k}.npz" for k in REAL_FR],
+        ctrl=f"{R}/real/{{run}}/fit-sim-ctrl-G-nom.npz",
+        script="scripts/real_shape.py",
+    output:
+        tex=f"{FIGS}/shape-{{run}}.tex",
+        pdf=f"{FIGS}/shape-{{run}}.pdf",
+        csv=f"{R}/real/{{run}}/shape.csv",
+    log:
+        f"{R}/logs/real_shape-{{run}}.txt",
+    params:
+        tag=lambda w: "sh" + real_tag(w.run)[2:],
+        sims=lambda w: real_specs(w.run),
+        d=lambda w: f"{R}/real/{w.run}",
+    shell:
+        "{ENV}; {PY} {input.script} {params.d} {input.trig} {params.d} --tag {params.tag}"
+        " --lag 25 {params.sims} > {log}"
+        " && cp {params.d}/shape-{params.tag}.tex {output.tex}"
+        " && cp {params.d}/shape-{params.tag}.pdf {output.pdf}"
+        " && mv {params.d}/shape-{params.tag}.csv {output.csv}"
+
+
+# First comparison: averaged real waveforms vs WCT with each candidate FR.
+rule real_compare:
+    input:
+        avg=f"{R}/real/{{run}}/avg.npz",
+        sims=lambda w: [f"{R}/real/{w.run}/sim-{k}.npz" for k in REAL_FR],
+        script="scripts/real_compare.py",
+    output:
+        tex=f"{FIGS}/real-{{run}}.tex",
+        pdf=f"{FIGS}/real-{{run}}.pdf",
+    log:
+        f"{R}/logs/real_compare-{{run}}.txt",
+    params:
+        tag=lambda w: "rc" + real_tag(w.run)[2:],
+        sims=lambda w: " ".join(f"{k}={R}/real/{w.run}/sim-{k}.npz" for k in REAL_FR),
+        d=lambda w: f"{R}/real/{w.run}",
+    shell:
+        "{ENV}; {PY} {input.script} {input.avg} {params.d} --tag {params.tag} --anode {A}"
+        " {params.sims} > {log}"
+        " && cp {params.d}/real-{params.tag}.tex {output.tex}"
+        " && cp {params.d}/real-{params.tag}.pdf {output.pdf}"
 
 
 # S5: differentiable forward model vs WCT (Garfield good FR on the control).

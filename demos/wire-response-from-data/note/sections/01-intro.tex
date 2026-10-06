@@ -1,0 +1,215 @@
+\section{Introduction}
+\label{sec:intro}
+
+A LArTPC's \emph{field response} (FR) is the current an ionization electron
+induces on each readout wire as it drifts past the wire planes, as a function
+of where it arrives (its \emph{impact position} within a wire pitch) and of
+time.  Every step of reconstruction that turns ADC waveforms back into charge
+depends on it.  It is normally computed, by Garfield or a similar field
+solver, from the nominal electrode geometry and voltages, and the computation
+is only as good as that model of the detector.
+
+ProtoDUNE-HD (PDHD) has a case where the model is known to be wrong in an
+important way.  One of its four anode plane assemblies, the \emph{bad APA},
+has a W plane that is electrically floating instead of biased to collect.  It
+charges up, stops collecting, and acts as an induction plane, while V collects
+instead (Sec.~\ref{sec:badapa}).  Garfield models of this APA exist, including
+one tuned to real data~\cite{ning2025}, but none is known to be right.
+
+Appendix~A of the first technical note on SIREN field
+responses~\cite{sirennote} proposes learning the response \emph{from detector
+data} instead of computing it from a geometry model.  This note tests that
+proposal on the bad APA with an idealized laser as the calibration source.
+
+\subsection{Goals and approach}
+\label{sec:goals}
+
+The ultimate goal is nature's field response of the bad APA, learned from real
+PDHD data as a correction to the best Garfield model.  Before trusting any
+method on real data we need to know what it can and cannot recover, so the
+work starts in a \emph{closed loop} (sim-to-sim):
+
+\begin{enumerate}
+\item Choose an FR to stand in for nature: the \emph{truth}.  Hide it.
+\item Simulate laser data with the truth through the full Wire-Cell Toolkit
+  (WCT)~\cite{wct} chain: ionization, drift, field and electronics response,
+  digitization.  These ADC waveforms are the \emph{pseudo-data}.
+\item Give a \emph{learner} only what it would have in reality: the
+  pseudo-data, the laser tracks, a \emph{prior} (a starting FR, from a
+  physical model) and a forward model that turns any trial FR into ADC.
+\item Compare what it learns with the truth, and see whether it predicts
+  pseudo-data it was not fitted to.
+\end{enumerate}
+
+The second stage (sim-to-real) replaces the pseudo-data by real laser data;
+it has begun with the comparison of the candidate FRs to one laser run
+(Sec.~\ref{sec:realdata}).  The work is organised as recipes (a Snakefile) that
+regenerate every number and figure in this note.
+
+\subsection{Vocabulary}
+\label{sec:vocab}
+
+\begin{description}
+\item[Field response (FR), path, impact.]  WCT tabulates an FR per plane as
+  currents on a central wire for electrons arriving at a set of transverse
+  positions, the \emph{paths}: six per half pitch here (0, 0.1, \dots, 0.5
+  pitch), for each of 21 wire regions.  An \emph{impact bin} is the range of
+  arrival positions a path stands for.  FRs are named as in
+  Sec.~\ref{sec:frs}.
+\item[Truth, prior, pseudo-data.]  The truth is the FR that made the
+  pseudo-data, written \adc{\fr{T}} for truth \fr{T}.  The prior is the FR a
+  learner starts from.  Neither the truth nor anything computed from it may
+  reach a learner.
+\item[Scoring side.]  Any computation that reads the hidden truth: comparing
+  a learned FR with the truth, or deriving a new truth from it
+  (Sec.~\ref{sec:frs}).  Scoring-side results evaluate and explain; they never
+  feed a fit.  Figures from it are labelled so.
+\item[Forward model.]  The map from an FR (and the depositions) to ADC
+  waveforms: WCT, or a differentiable stand-in (Sec.~\ref{sec:forward-models}).
+\item[Learner.]  A parametrisation of the unknown FR plus a way of fitting its
+  parameters to ADC through a forward model.  \emph{Learner~1} varies a few
+  physical parameters of a field calculation (Sec.~\ref{sec:scan});
+  \emph{learner~2} fits a non-negative composition of physical paths
+  (Sec.~\ref{sec:learner2}).
+\item[Closure test.]  A learner applied to pseudo-data whose truth it can
+  represent exactly.  It must recover the truth with residuals at the numerical
+  floor (here, digitization).  A closure test checks the machinery and what is
+  identifiable, not the physics.
+\item[Residual fraction.]  For a fit, $\chi^2$ of the residual divided by
+  $\chi^2$ of a null model (predicting zero), per plane: the fraction of the
+  signal's energy left unexplained.  Above 100\% the model does worse than
+  predicting nothing.
+\item[Held-out prediction.]  The residual fraction of a learned FR on laser
+  shots not used to fit it: the score that matters
+  (Sec.~\ref{sec:learner2}).
+\item[Sum rules.]  Shockley--Ramo: an electron collected on a wire induces a
+  net charge of exactly one electron on it and zero on every other electrode;
+  an electron ending elsewhere induces zero net charge on every wire.  Any
+  physical FR obeys them.
+\item[Composition.]  A physical reading of an impact bin: a distribution of
+  electron starting positions around it, shared by every plane and wire
+  because the same electrons induce all the signals.  A composition of
+  physical paths obeys the sum rules.
+\item[Floating equilibrium.]  The potential a floating W reaches when it no
+  longer collects electrons (Sec.~\ref{sec:firep}).
+\item[Anode numbers.]  WCT anode numbers throughout; online names are written
+  ``online APA$n$'' (Sec.~\ref{sec:badapa}).
+\end{description}
+
+\subsection{Which closed-loop test: A or B}
+\label{sec:aorb}
+
+Two Garfield models of the bad APA and one of a nominal APA were available
+(Sec.~\ref{sec:frs}).  Two tests suggested themselves.
+
+\begin{description}
+\item[A.]  Learn the bad APA's FR starting from the nominal one.  Ruled out
+  (Sec.~\ref{sec:badapa}): V and W swap roles, so the difference is as large
+  as the response itself.  It is not a correction, and the real problem is.
+\item[B.]  Start from a physical model of the bad APA and learn a correction
+  toward a truth of the same kind.  Adopted.  It has the shape of the real
+  problem, where the prior will be the best bad-APA model and nature differs
+  from it by a correction.
+\end{description}
+
+\noindent B has sub-options, distinguished by the truth.  This list grows as
+new ones are tried; FR names are those of Sec.~\ref{sec:frs}.
+
+\begin{center}
+\small
+\begin{tabular}{@{}llp{0.42\textwidth}l@{}}
+\toprule
+stage & truth & question & where \\
+\midrule
+B0 & \Gbad & which physics solve reproduces Garfield's untuned bad
+  APA?  (the solver floor) & Sec.~\ref{sec:scan} \\
+B1 & \Pfr{$\vfl$} & closure: can the learners recover an FR they can
+  represent exactly? & Secs.~\ref{sec:scan},~\ref{sec:learner2} \\
+B2 & \GbadT & can they recover the Garfield model tuned to real data? &
+  Secs.~\ref{sec:scan},~\ref{sec:learner2} \\
+B2$'$ & \Xfr{\GbadT} & as B2, after projecting \GbadT\ onto physical
+  compositions & Secs.~\ref{sec:scan},~\ref{sec:learner2} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Forward models, and what each can learn}
+\label{sec:forward-models}
+
+Learning an FR from ADC needs a forward model: ADC = $F$[FR, depositions].
+Two kinds appear in this work.
+
+\subsubsection{WCT simulation}
+
+WCT drifts each deposition to the anode, smearing it by diffusion, convolves
+the charge arriving in each impact bin with that bin's FR and the
+electronics response, adds noise if asked, and digitizes.  It is the
+simulation real analyses use, so it is the forward model the pseudo-data
+come from.  It is not differentiable, and a run over the fit sample takes
+tens of seconds.  It is, however, \emph{linear in the FR} before
+digitization: the simulation of a sum of FRs is the sum of their
+simulations.  That makes two kinds of learning practical:
+
+\begin{itemize}
+\item \emph{A few nonlinear parameters}, by scanning or by finite differences:
+  each trial FR is computed (e.g.\ by a physics solve with a different W
+  voltage), simulated and compared.  Learner~1 does this
+  (Sec.~\ref{sec:scan}).
+\item \emph{Tens to a hundred linear coefficients} of a basis of FRs: simulate
+  each basis FR once (undigitized), and the ADC of any combination follows by
+  linear algebra, so the fit is a (non-negative) least-squares problem.
+  Learner~2 does this with a basis of physical paths (Sec.~\ref{sec:learner2}).
+\end{itemize}
+
+\noindent What WCT cannot practically do is drive a fit with thousands of free
+parameters, such as the weights of a neural network: that needs gradients.
+
+\subsubsection{SIREN-based physics solves and learners}
+
+The first note represents the drift potential $\Phi$ and the weighting
+potential $\varphi_k$ of each readout plane as continuous functions,
+\begin{equation}
+\Phi(\mathbf{r}) = B_c(\mathbf{r}) + \sigma\,N_\theta(\mathbf{r}),
+\end{equation}
+an analytic part $B_c$ built from exactly harmonic functions (line charges and
+dipoles at the wires, with coefficients $c$) plus a small SIREN~\cite{sitzmann2020}
+$N_\theta$, a neural network with sine activations, as a correction.  Parameters are chosen
+so that Laplace's equation and the electrode voltages hold at sampled points;
+no field data are involved.  The response then follows from physics:
+
+\begin{itemize}
+\item \emph{Traced:} electrons are drifted along $-\nabla\Phi$ with a
+  field-dependent drift velocity, and Shockley--Ramo gives the current on wire
+  $k$, $i_k = q\,\mathbf{v}\cdot\nabla\varphi_k$.  This is how every \fr{P}
+  response in this note is made, by the \texttt{firep} package.  For this
+  geometry the analytic part alone already satisfies the equations to within
+  millivolts, so no network training is needed (Sec.~\ref{sec:firep}).
+\item \emph{Direct:} a network represents the induced charge $Q_k(\mathbf{r},t)$
+  itself and is trained on the transport equation
+  $\partial_t Q_k = \mathbf{v}\cdot\nabla Q_k$, starting from $-q\varphi_k$:
+  a response continuous in impact position, with no tracing.  Not yet used
+  here.
+\end{itemize}
+
+\noindent Because every step of this chain is differentiable, the same
+machinery can learn \emph{against ADC} with gradients, through a
+differentiable copy of the WCT chain:
+\begin{itemize}
+\item at the level of the boundary conditions and the coefficients $c$ (the
+  recommendation of App.~A of the first note): a handful of physically
+  meaningful numbers, every value of which gives a realisable field;
+\item or, for what physics cannot express, at the level of the network weights,
+  constrained by the Laplace residual and the sum rules.
+\end{itemize}
+The data may be simulated ADC (this note, so far) or real detector data (the
+next stage), in which case noise, the time origin, gain and diffusion become
+nuisance parameters.  The differentiable forward model must first reproduce
+WCT to well below the effects being learned; it is not yet built, which is why
+the learners so far use WCT itself.
+
+\subsubsection{How they are combined here}
+
+So far: physics solves (\fr{P}) provide priors and the bases learners fit
+with; WCT is the forward model; learners~1 and~2 fit few parameters or
+linear coefficients, so the WCT route is exact.  The SIREN-through-ADC learner
+is the planned next step for corrections that need more freedom.
