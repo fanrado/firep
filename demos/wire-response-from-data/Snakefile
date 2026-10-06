@@ -57,6 +57,7 @@ rule note:
         f"{FIGS}/trackfit-r32933.tex",
         f"{FIGS}/timing-r32933.tex",
         f"{FIGS}/shape-r32933.tex",
+        f"{FIGS}/image-r32933.png",
         f"{FIGS}/fr-frgb.tex",
         f"{FIGS}/laser-coverage.tex",
         f"{FIGS}/firep-landing.tex",
@@ -1184,6 +1185,8 @@ rule real_depos_fit:
 
 
 rule real_sim_fit:
+    wildcard_constraints:
+        fr="|".join(map(re.escape, REAL_FR)),
     input:
         depos=f"{R}/real/{{run}}/fit-depos.npz",
         fr=lambda w: REAL_FR[w.fr],
@@ -1220,6 +1223,45 @@ rule real_trackfit_sim:
         " {params.d} {input.trig} {input.csv} {output} --anode {A} --u-window 100"
         " --lines {input.lines} > {log}"
         " && rm {params.d}/np04hd_raw_sim.npz"
+
+
+# Full-resolution images of selected shots (config real.runs.RUN.images),
+# data beside simulation, on the bad APA (G-bad-T, P(float)) and the control.
+rule real_images:
+    input:
+        trig=f"{R}/real/{{run}}/fit-triggers.txt",
+        good=f"{R}/real/{{run}}/good-triggers.txt",
+        sims=lambda w: [f"{R}/real/{w.run}/fit-sim-{k}.npz" for k in ("G-bad-T", "Pfloat")]
+                       + [f"{R}/real/{w.run}/good-sim-G-bad-T.npz"],
+        ctrl=f"{R}/real/{{run}}/fit-sim-ctrl-G-nom.npz",
+        script="scripts/shot_images.py",
+    output:
+        directory(f"{R}/real/{{run}}/images"),
+    log:
+        f"{R}/logs/real_images-{{run}}.txt",
+    params:
+        d=lambda w: f"{R}/real/{w.run}",
+        shots=lambda w: " ".join(f"--shot '{t}:{why}'" for t, why in
+                                 REAL["runs"][w.run]["images"].items()),
+    shell:
+        "{ENV}; {PY} {input.script} {params.d} {output} --anode {A}"
+        " --sim G-bad-T={params.d}/fit-sim-G-bad-T.npz:{input.trig}"
+        " --sim P-float={params.d}/fit-sim-Pfloat.npz:{input.trig}"
+        " --sim 'G-bad-T (CSV beam)={params.d}/good-sim-G-bad-T.npz:{input.good}'"
+        " {params.shots} > {log}"
+        " && {PY} {input.script} {params.d} {output} --anode {C}"
+        " --sim G-nom={input.ctrl}:{input.trig} {params.shots} >> {log}"
+
+
+rule real_image_note:
+    input:
+        f"{R}/real/{{run}}/images",
+    output:
+        f"{FIGS}/image-{{run}}.png",
+    params:
+        shot=lambda w: REAL["runs"][w.run].get("note_image", "44"),
+    shell:
+        "cp {input}/shot-{params.shot}-a{A}.png {output}"
 
 
 rule real_trackfit_macros:

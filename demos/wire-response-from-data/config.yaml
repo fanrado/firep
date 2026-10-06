@@ -121,3 +121,13 @@ real:
       files: np04hd_raw_run032933_*_dataflow*_datawriter_0_*.hdf5
       anodes: [0, 2]
       ticks: [900, 2100]           # drift 39-91 cm: tracks at ticks ~1100-1850
+      images:                      # shots to inspect as images (trigger: why), anode 0 and 2
+        146: best U+V fit
+        44: good fit
+        19: worst V fit
+        114: worst U fit
+        477: bad U, V and W fits
+        184: near the saturation cut (score 0.49)
+        194: beam fit failed (residual 14 ticks)
+        25: beam fit without U hits
+        259: worst control (anode 2) W fit

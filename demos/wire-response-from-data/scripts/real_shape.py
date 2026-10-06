@@ -115,7 +115,8 @@ def main():
         al = Aligner(wide=a.wide, local=int(a.lag))
         for i, trig in enumerate(trigs):
             d, sig, t0 = frames.frame(trig, anode)
-            m, _ = al.align(sim_frame(sf, anode, 100 + i)[0], d, t0)
+            m, delay = al.align(sim_frame(sf, anode, 100 + i)[0], d, t0)
+            s = delay - al.D                 # the shot's own shift
             fits = {}
             for P, (lo, hi) in PLANES.items():
                 mm, dd, sg = m[lo:hi], d[lo:hi], sig[lo:hi]

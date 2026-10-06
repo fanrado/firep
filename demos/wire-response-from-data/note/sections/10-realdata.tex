@@ -191,6 +191,29 @@ leaves $\svdcjddPassBothFive$.
   \label{fig:veto-r32933}
 \end{figure}
 
+\subsection{Raw-data conditioning}
+\label{sec:conditioning}
+
+Two steps of production processing are applied to every real frame before any
+comparison (\texttt{rawdata.py}).
+
+\begin{itemize}
+\item \emph{Resampling.}  The PDHD ADCs sample every 512\,ns, while the
+  simulation (and production processing) works at 500\,ns.  Treating the two
+  as equal would look like a time shift that grows by 12\,ns per tick.  As in
+  production, the data are resampled to 500\,ns by the LMN method.  Each
+  channel is padded to a multiple of 125 raw ticks (64\,$\mu$s, exactly 128
+  ticks at 500\,ns) with a linear ramp; its spectrum is zero-padded and
+  transformed back.  This agrees with the wire-cell-python implementation to
+  $10^{-13}$.  All ticks below are 500\,ns.
+\item \emph{Coherent noise.}  Each group of channels that shares front-end
+  electronics loses its per-tick median.  The groups are those of the WCT PDHD
+  noise filter: 40 channels on U and V, 48 on W.  Samples beyond 5$\sigma$
+  (dilated by $\pm10$ ticks) are left out of the median, to protect the
+  signal.  The noise falls by about 30\% on every plane of both anodes.  On W
+  it removes a block-structured noise comparable to the laser's W signal.
+\end{itemize}
+
 \subsection{Measured beams}
 \label{sec:trackfit}
 
@@ -238,9 +261,8 @@ The fitted beams are simulated with each candidate FR on the bad APA, and with
 anode~2, so it inherits any extrapolation error, and the saturation veto
 does not cover anode~2.
 
-A first comparison fits one amplitude and one time shift per shot
-(\texttt{real\_pershot}).  It leaves most of the signal unexplained even on
-U and V.  The laser's ionization varies along the track by tens of percent
+A first comparison fitted one amplitude and one time shift per shot.  It left
+most of the signal unexplained, even on U and V.  The laser's ionization varies along the track by tens of percent
 from channel to channel, and a single amplitude cannot absorb that.  Two
 comparisons follow that do not depend on it.
 
@@ -254,7 +276,7 @@ and the drift are in the simulation.
 
 \begin{table}[H]
   \centering
-  \caption{Median hit time, data minus simulation, in ticks of 512\,ns, over
+  \caption{Median hit time, data minus simulation, in ticks of 500\,ns, over
     channels and the $\tfdcjddKept$ shots; plane differences on the bad APA
     and the control.  Per-shot medians scatter by about half a tick.}
   \label{tab:timing}
@@ -297,7 +319,7 @@ other plane is then predicted from that profile, which tests the candidate's
 relative plane amplitudes as well as its shapes.
 
 On the bad APA, U and V leave about 20\% and 10--12\%.  The control's planes
-leave 7--21\% against \Gnom, so this is the method's present systematic
+leave 5--21\% against \Gnom, so this is the method's present systematic
 level: the electronics response, diffusion and the control's near-saturation
 tails.  W again discriminates.  With free amplitudes the residual is:
 \begin{itemize}
@@ -324,4 +346,45 @@ real data: \Lfr{2}{\fr{data}} starting from \Pfr{$\vfl$}.
     W channel of the first shot with the candidates' fits (bottom; left: the
     control on anode~2).}
   \label{fig:shape-r32933}
+\end{figure}
+
+\subsection{Looking at shots}
+\label{sec:images}
+
+Shots that fit badly are inspected as full-resolution images: one image pixel
+per channel and two per tick, with no resampling of the image
+(\texttt{real\_images}, \texttt{shot\_images.py}).  The data are shown beside
+the aligned, amplitude-scaled simulations (Fig.~\ref{fig:image-r32933}).  The
+images show what drives the bad fits:
+
+\begin{itemize}
+\item \emph{The beam's entry at the APA edge.}  Where the beam enters
+  anode~0, the edge V channel collects charge over a long time.  The first
+  $\sim$20 W channels show a strong negative blob.  Neither is simulated.
+\item \emph{Cosmic rays} crossing the track's corridor; some shots are busy.
+\item \emph{Bends} in the drift-time profile that a straight beam cannot
+  follow.
+\item \emph{A second, broad, laser-like track} offset from the beam in a few
+  shots (a reflection?), which defeats the beam fit.
+\item \emph{Noisy channels}, e.g.\ a ringing U channel on anode~2.
+\end{itemize}
+
+\noindent The first four call for masking (edge region, other tracks), a
+smooth time correction along the beam, and a veto of shots with extra
+tracks.
+
+With these out of the way, W's shape remains, and it is the physics.  The data
+show a positive line, a negative one and a fainter positive one, then a broad,
+sharp-edged negative band.  \GbadT\ has the same sequence with a much weaker
+band.  \Pfr{$\vfl$} has a single narrow negative lobe.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{image-r32933}
+  \caption{Run 32933, shot 44, anode 0: data (left) and the simulation of its
+    fitted beam with \GbadT, \Pfr{$\vfl$} and, for comparison, with the
+    laser CSV's beam (right), each scaled by one amplitude.  Rows are U, V, W;
+    ticks of 500\,ns.  Each plane's colour scale is the 99.9th percentile of
+    the data's $|$ADC$|$.}
+  \label{fig:image-r32933}
 \end{figure}

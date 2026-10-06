@@ -716,6 +716,21 @@ inherits the extrapolation, and the veto does not cover anode 2.
     G-bad-T 54%, with the data at 1.15× its W amplitude. P(float) 89%, with
     the data at 0.56× its W amplitude (its W is about 2× too big). P_b(float)
     is at 0.38×.
+- **After LMN resampling and coherent-noise subtraction (2026-10-06).** The
+  W noise floor falls from 34% to 21%. W residuals: G-bad-T 47%, G-bad 68%,
+  P0 66%, P(float) 72%, P_b(float) 83%. W−V timing: G-bad-T −0.2, P(float)
+  and P_b(float) −1.5, G-bad −19.3, P0 −14.6 ticks (500 ns). The ranking is
+  unchanged.
+- **What the images show** (`real_images`) drives the bad fits:
+  - the beam's entry at the APA edge: V edge-channel flag, W negative blob,
+    not simulated;
+  - cosmic rays in the corridor;
+  - bends in the drift-time profile (shot 477);
+  - a second broad laser-like track (shot 194; a reflection?);
+  - noisy channels.
+
+  Next: mask the edge region and other tracks, add a smooth time correction
+  along the beam, and veto shots with extra tracks.
 - **Conclusion.** G-bad-T best describes real W (it was tuned to data). Our
   physical floating model has W's timing right but its amplitude about 2×
   too large. The target for real learning is L2[data] starting from P(float).
