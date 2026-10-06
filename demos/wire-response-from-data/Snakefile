@@ -57,7 +57,6 @@ rule note:
         f"{FIGS}/trackfit-r32933.tex",
         f"{FIGS}/timing-r32933.tex",
         f"{FIGS}/shape-r32933.tex",
-        f"{FIGS}/pershot-r32933.tex",
         f"{FIGS}/fr-frgb.tex",
         f"{FIGS}/laser-coverage.tex",
         f"{FIGS}/firep-landing.tex",
@@ -1198,28 +1197,29 @@ rule real_sim_fit:
         f" -A anodes='[{A}]' -A digitize=false -c cfg/sim-laser.jsonnet"
 
 
-# Shot-by-shot comparison of the good shots with each candidate FR.
-rule real_pershot:
+# The U-V offset the beam fit expects (real.trackfit_duv): the same fit on
+# simulation of the fitted beams, written in the raw format, starting from
+# the true beams (with the port free as well, the offset is degenerate).
+rule real_trackfit_sim:
     input:
+        sim=f"{R}/real/{{run}}/fit-sim-{{fr}}.npz",
         trig=f"{R}/real/{{run}}/fit-triggers.txt",
-        sims=lambda w: [f"{R}/real/{w.run}/fit-sim-{k}.npz" for k in REAL_FR],
-        script="scripts/real_pershot.py",
+        lines=f"{R}/real/{{run}}/fit-lines.csv",
+        wires=WIRES,
+        csv=lambda w: f"inputs/angles_pos_cib_data_{REAL['runs'][w.run]['csv']}.iols.out.csv",
+        scripts=["scripts/sim_as_real.py", "scripts/track_fit.py"],
     output:
-        tex=f"{FIGS}/pershot-{{run}}.tex",
-        pdf=f"{FIGS}/pershot-{{run}}.pdf",
-        csv=f"{R}/real/{{run}}/pershot.csv",
+        f"{R}/real/{{run}}/simfit-{{fr}}/trackfit.csv",
     log:
-        f"{R}/logs/real_pershot-{{run}}.txt",
+        f"{R}/logs/real_trackfit_sim-{{run}}-{{fr}}.txt",
     params:
-        tag=lambda w: "ps" + real_tag(w.run)[2:],
-        sims=lambda w: " ".join(f"{k}={R}/real/{w.run}/fit-sim-{k}.npz" for k in REAL_FR),
-        d=lambda w: f"{R}/real/{w.run}",
+        d=lambda w: f"{R}/real/{w.run}/simfit-{w.fr}",
     shell:
-        "{ENV}; {PY} {input.script} {params.d} {input.trig} {params.d} --tag {params.tag}"
-        " --anode {A} {params.sims} > {log}"
-        " && cp {params.d}/pershot-{params.tag}.tex {output.tex}"
-        " && cp {params.d}/pershot-{params.tag}.pdf {output.pdf}"
-        " && mv {params.d}/pershot-{params.tag}.csv {output.csv}"
+        "{ENV}; mkdir -p {params.d}; {PY} scripts/sim_as_real.py {input.sim} {input.trig}"
+        " {params.d}/np04hd_raw_sim.npz --anode {A}; {PY} scripts/track_fit.py {input.wires}"
+        " {params.d} {input.trig} {input.csv} {output} --anode {A} --u-window 100"
+        " --lines {input.lines} > {log}"
+        " && rm {params.d}/np04hd_raw_sim.npz"
 
 
 rule real_trackfit_macros:

@@ -722,6 +722,56 @@ inherits the extrapolation, and the veto does not cover anode 2.
   Candidate physics for the deficit: the equilibrium potential, partial
   collection on W, and the mesh.
 
+### Raw-data conditioning (`scripts/rawdata.py`)
+
+- **Sampling.** PDHD ADCs sample every 512 ns; the simulation is at 500 ns.
+  Production first resamples the raw data to 500 ns by the LMN method. The
+  analyses now do the same (`lmn_resample`): pad to a rational size (125 raw
+  ticks = 128 ticks at 500 ns = 64 µs) with a linear ramp, zero-pad the
+  spectrum, and transform back with interpolation normalisation.
+  - It agrees with wire-cell-python's `lmn.interpolate` to 1e-13.
+  - Before this, the simulation was linearly interpolated onto the 512 ns
+    grid. That handled the time scale but smoothed the simulated waveforms
+    slightly. Ignoring the 512 vs 500 difference altogether would look like a
+    time-dependent shift: 2.4% of elapsed time, which is 12 ns per tick.
+  - All ticks of `track_fit` and the comparisons are now 500 ns.
+- **Coherent noise.** The groups are taken from the WCT PDHD noise filter
+  (dunereco `pdhd/chndb-base.jsonnet`): 40-channel U and V groups shifted by
+  +3 channels on anodes 0 and 2, and 48-channel W groups. Each group's
+  per-tick median is subtracted, with samples beyond 5σ (dilated ±10 ticks)
+  protected. The step runs after the resampling, as in production.
+  - Shot 146: noise U 11.1→7.9, V 11.7→8.1, W 8.6→6.4 ADC, with the same on
+    anode 2.
+  - W's block-structured noise disappears, revealing the W track's
+    structure: leading positive, trailing negative, and a broad diffuse
+    negative band behind.
+- **Images** (`shot_images.py`): full-resolution channel × tick images of
+  data and aligned, amplitude-scaled simulation for chosen shots.
+
+### Laser run conditions and quality categories (pending, from David Rivera)
+
+Some runs had **intentionally changing laser conditions**: attenuation,
+energy, and possibly the periscope or mirror scans noted in the run list.
+These should become a-priori inputs to the fit (per-shot intensity class,
+expected saturation, etc.) instead of nuisances found after the fact.
+David will also supply a **gold/silver/... run categorisation**. Because
+few runs hit the bad APA, we may have to accept silver runs there. Anode 2
+(the control) sees more shots, so it can use a stricter category.
+
+### Learning on the control APA too
+
+Plan: fit a correction to the nominal model, L2[data] from G-nom, on the
+healthy anode 2's real data, in parallel with the bad-APA fit (from
+P(float)).
+- It is a control on the method: a correction of G-nom that is consistent
+  with zero, or a small and physical one.
+- It may show real deviations of a nominal APA from G-nom.
+- Anode 2 has more laser shots, so its response may be recovered more
+  precisely.
+- Anode 2 needs its own saturation veto and its own beam fit (on W
+  collection and V/U zero crossings), instead of beams extrapolated from
+  anode 0.
+
 ### Pipeline (to build)
 
 raw HDF5 (CIB trigger records) → match records to CSV rows by timestamp →

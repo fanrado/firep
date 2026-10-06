@@ -2,7 +2,7 @@
 """Per-plane hit timing of real laser shots against WCT simulations.
 
     real_timing.py RUNDIR TRIGGERS.txt OUTDIR --tag TAG NAME=SIM.npz[@ANODE] [...]
-                   [--real-tick 0.512] [--step 1]
+                   [--step 1]
 
 Hit features, as an experimenter would read them: a unipolar (collection)
 signal's peak tick, and a bipolar (induction) signal's zero crossing between
@@ -11,8 +11,8 @@ V on the bad APA (anode 0) and W elsewhere.
 
 Per shot (every --step-th of TRIGGERS.txt; SIM.npz frame events 100, 101,
 ... in TRIGGERS order, simulated with candidate NAME on ANODE, default 0):
-the simulation is converted to ADC and resampled on the real 512 ns grid at
-a nominal offset (found on the first shot, +-800 ticks) and one common
+the real frame is resampled from 512 ns to 500 ns (LMN, as in production);
+the simulation is converted to ADC and placed on that grid at a nominal offset (found on the first shot, +-800 ticks) and one common
 shift per shot (correlation over all planes, +-30 ticks); then per channel
 whose simulated peak exceeds 20% of its plane's largest and whose data
 exceed 8 sigma, the data feature is found within a window around the
@@ -37,7 +37,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from real_pershot import ADC_PER_UNIT, PLANES, real_index, resample, fshift, best_lag  # noqa: E402
+from rawdata import PLANES, RealFrames, Aligner, sim_frame  # noqa: E402
 
 KEYS = {"G-nom": "Gnom", "G-bad": "Gbad", "G-bad-T": "GbadT", "P0": "Pzero",
         "Pfloat": "Pfloat", "Pbfloat": "Pbfloat"}
@@ -71,7 +71,6 @@ def main():
     ap.add_argument("outdir")
     ap.add_argument("sims", nargs="+")
     ap.add_argument("--tag", required=True)
-    ap.add_argument("--real-tick", type=float, default=0.512)
     ap.add_argument("--step", type=int, default=1)
     ap.add_argument("--frac", type=float, default=0.2)
     ap.add_argument("--nsig", type=float, default=8.0)
@@ -79,18 +78,7 @@ def main():
     out = Path(a.outdir)
     out.mkdir(parents=True, exist_ok=True)
     trigs = [int(x) for x in open(a.triggers).read().split()]
-    ridx = real_index(a.rundir)
-    cache = {}
-
-    def real(trig, anode):
-        p = ridx[trig]
-        if p not in cache:
-            cache.clear()
-            cache[p] = np.load(p)
-        f = cache[p]
-        raw = f[f"frame_a{anode}_{trig}"].astype(float)
-        d = raw - np.median(raw, axis=1, keepdims=True)
-        return d, 1.4826 * np.median(np.abs(d), axis=1), int(f["ticks"][0])
+    frames = RealFrames(a.rundir)
 
     rows, summary = [], []
     for spec in a.sims:
@@ -103,20 +91,11 @@ def main():
         kinds = {P: ("peak" if P == ("V" if anode == 0 else "W") else "zero") for P in PLANES}
         sf = dict(np.load(path))
 
-        def sim(i):
-            ch = sf[f"channels_orig{anode}_{100 + i}"]
-            return sf[f"frame_orig{anode}_{100 + i}"][np.argsort(ch)].astype(float) * ADC_PER_UNIT
-
-        T = None
+        al = Aligner(wide=800, local=30)
         allres = {P: [] for P in PLANES}
         for i in range(0, len(trigs), a.step):
-            d, sg, k0 = real(trigs[i], anode)
-            if T is None:
-                s0, _ = best_lag(d, resample(sim(i), d.shape[1], a.real_tick, k0, 0.0), 800, up=1)
-                T = -s0 * a.real_tick
-            m = resample(sim(i), d.shape[1], a.real_tick, k0, T)
-            s, _ = best_lag(d, m, 30, up=1)
-            m = fshift(m, s)
+            d, sg, t0 = frames.frame(trigs[i], anode)
+            m, _ = al.align(sim_frame(sf, anode, 100 + i)[0], d, t0)
             for P, (lo, hi) in PLANES.items():
                 mm, dd = m[lo:hi], d[lo:hi]
                 pk = np.abs(mm).max(1)

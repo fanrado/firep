@@ -2,11 +2,12 @@
 """Fit each laser shot's beam to its measured hit times on the target anode.
 
     track_fit.py WIRES RUNDIR TRIGGERS.txt LASER.csv OUT.csv [--anode 0]
-                 [--drift-speed 1.576] [--real-tick 0.512] [--png OUT.png]
+                 [--drift-speed 1.576] [--png OUT.png]
 
 The laser CSV gives a port and a direction per shot, but the real beam's
 direction differs slightly, and the drift time profile along the track
-differs from the straight-line simulation.  So each shot's beam is fitted:
+differs from the straight-line simulation.  So each shot's beam is fitted
+(on frames resampled from 512 ns to 500 ns, so all ticks here are 500 ns):
 
 - model: a straight line from the shot's port (fixed) with free direction
   (azimuth, dip), a time origin T0, and a U-minus-V time offset (diagnostic:
@@ -50,6 +51,7 @@ from scipy.optimize import least_squares
 
 import laser
 import wires as wmod
+from rawdata import RealFrames, SIM_TICK
 
 
 def segments(store, anode):
@@ -137,12 +139,13 @@ def main():
     ap.add_argument("output")
     ap.add_argument("--anode", type=int, default=0)
     ap.add_argument("--drift-speed", type=float, default=1.576, help="mm/us")
-    ap.add_argument("--real-tick", type=float, default=0.512, help="us")
     ap.add_argument("--png")
     ap.add_argument("--u-window", type=int, default=40, help="ticks")
     ap.add_argument("--duv", type=float, default=None,
                     help="fix the U-minus-V offset (ticks), e.g. as fitted on simulation, "
                          "instead of fitting it per shot")
+    ap.add_argument("--lines", help="take each shot's port and starting direction from this "
+                    "track_fit CSV instead of LASER.csv (e.g. the true beams of a simulation)")
     ap.add_argument("--free-port", action="store_true",
                     help="fit the port's offset across the beam too (the CSV port may be off)")
     a = ap.parse_args()
@@ -153,26 +156,27 @@ def main():
     U = next(v for k, v in segs.items() if plane_of[k] == "U")
     V = next(v for k, v in segs.items() if plane_of[k] == "V")
     c = laser.read_csv(a.laser)
+    lines = None
+    if a.lines:
+        lines = {int(r["trigger"]): (np.array([float(r[k]) for k in ("ox", "oy", "oz")]),
+                                     np.array([float(r[k]) for k in ("ux", "uy", "uz")]))
+                 for r in csv.DictReader(open(a.lines))}
     trigs = [int(x) for x in open(a.triggers).read().split()]
-    idx = {}
-    for p in sorted(glob.glob(f"{a.rundir}/np04hd_raw_*.npz")):
-        for t in np.load(p)["triggers"]:
-            idx[int(t)] = p
-    vdt = a.drift_speed * a.real_tick                       # mm per tick
+    frames = RealFrames(a.rundir)
+    vdt = a.drift_speed * SIM_TICK                          # mm per tick
     rows, example = [], None
-    cache = {}
     for trig in trigs:
-        p = idx[trig]
-        if p not in cache:
-            cache.clear()
-            cache[p] = np.load(p)
-        f = cache[p]
-        k0 = int(f["ticks"][0])
-        raw = f[f"frame_a{a.anode}_{trig}"].astype(float)
-        d = raw - np.median(raw, axis=1, keepdims=True)
-        sig = np.maximum(1.4826 * np.median(np.abs(d), axis=1), 0.5)
-        o = c["origin"][trig - 1]
-        u0 = c["direction"][trig - 1]
+        # 500 ns grid (LMN-resampled, as in production); ticks count from the
+        # frame's first sample, and T0 absorbs the frame's absolute time
+        d, sig, _ = frames.frame(trig, a.anode)
+        k0 = 0
+        if lines is not None:
+            if trig not in lines:
+                continue
+            o, u0 = lines[trig]
+        else:
+            o = c["origin"][trig - 1]
+            u0 = c["direction"][trig - 1]
         az0 = np.arctan2(u0[0], u0[2])
         dip0 = np.arcsin(-u0[1])
 
@@ -203,8 +207,6 @@ def main():
         chV, tV = predict(par, V)
         if len(chV) < 20:
             continue
-        loV = min(ch for ch, _, _ in V[0])
-        prof = np.abs(d[chV - (chV.min() - (chV.min() - loV) if False else 0)]).max(1) if False else None
         best = None
         for T0 in np.arange(-4000, 4000, 4.0):
             tt = tV + T0 - k0

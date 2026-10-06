@@ -103,9 +103,10 @@ l2:
 real:
   dir: /nfs/data/1/bviren/data/pdhd/laser
   veto_cut: 0.5                    # good shot: score < cut, a track, peak off the window edge
-  # U zero crossing minus V peak (ticks) at the same beam, as track_fit.py finds it on simulation
-  # of the fitted beams (sim_as_real.py): 2.02 (G-bad), 2.15 (G-bad-T), 2.01 (P(float)); the plane
-  # spacing.  Fixed in the beam fit, with the port free, so U fixes the beam's position.
+  # U zero crossing minus V peak (500 ns ticks) at the same beam, as track_fit.py finds it on
+  # simulation of the fitted beams (sim_as_real.py; rule real_trackfit_sim, starting from the
+  # true beams): 2.03 (G-bad), 2.17 (G-bad-T), 2.03 (P(float)), spread over shots 0.09; the
+  # plane spacing, ~1.05 us.  Fixed in the beam fit, with the port free, so U fixes the beam.
   trackfit_duv: 2.1
   runs:
     r32814:                        # the 2024-11-23 laser run (311 identical shots); ABANDONED:

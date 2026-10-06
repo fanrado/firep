@@ -2,7 +2,7 @@
 """Waveform-shape comparison of real laser shots with WCT simulations.
 
     real_shape.py RUNDIR TRIGGERS.txt OUTDIR --tag TAG NAME=SIM.npz[@ANODE] [...]
-                  [--real-tick 0.512] [--lag 15] [--jitter 3] [--frac 0.2]
+                  [--lag 15] [--jitter 3] [--frac 0.2]
 
 The per-shot comparison (real_pershot.py) fits one amplitude and one time
 shift per shot and leaves most of the signal unexplained, for two reasons
@@ -17,6 +17,8 @@ This script absorbs both as nuisances and scores what remains: the shape.
 Per shot and candidate (SIM.npz simulated with that candidate on ANODE,
 default 0; frame events 100, 101, ... in TRIGGERS order):
 
+0. the real frame is resampled from 512 ns to 500 ns (LMN, as in
+   production), the simulation's own grid;
 1. coarse alignment: the nominal offset is found once by signed
    channel-wise correlation (+-800 ticks), the shot's shift by correlation
    within +-LAG ticks;
@@ -50,7 +52,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).parent))
-from real_pershot import ADC_PER_UNIT, PLANES, real_index, resample, fshift, best_lag  # noqa: E402
+from rawdata import PLANES, RealFrames, Aligner, sim_frame, best_lag, fshift  # noqa: E402
 
 LETTERS = {"G-nom": "Gnom", "G-bad": "Gbad", "G-bad-T": "GbadT", "P0": "Pzero",
            "Pfloat": "Pfloat", "Pbfloat": "Pbfloat"}
@@ -87,7 +89,6 @@ def main():
     ap.add_argument("outdir")
     ap.add_argument("sims", nargs="+")
     ap.add_argument("--tag", required=True)
-    ap.add_argument("--real-tick", type=float, default=0.512)
     ap.add_argument("--wide", type=int, default=800)
     ap.add_argument("--lag", type=float, default=15.0)
     ap.add_argument("--jitter", type=float, default=3.0)
@@ -98,19 +99,7 @@ def main():
     out = Path(a.outdir)
     out.mkdir(parents=True, exist_ok=True)
     trigs = [int(x) for x in open(a.triggers).read().split()]
-    ridx = real_index(a.rundir)
-    cache = {}
-
-    def real(trig, anode):
-        p = ridx[trig]
-        if p not in cache:
-            cache.clear()
-            cache[p] = np.load(p)
-        f = cache[p]
-        raw = f[f"frame_a{anode}_{trig}"].astype(float)
-        d = raw - np.median(raw, axis=1, keepdims=True)
-        sig = np.maximum(1.4826 * np.median(np.abs(d), axis=1), 0.5)
-        return d, sig, int(f["ticks"][0])
+    frames = RealFrames(a.rundir)
 
     rows, example = [], {}
     for spec in a.sims:
@@ -123,18 +112,10 @@ def main():
         sf = dict(np.load(path))
         coll = collection_plane(name, anode)
 
-        def sim(i):
-            ch = sf[f"channels_orig{anode}_{100 + i}"]
-            return sf[f"frame_orig{anode}_{100 + i}"][np.argsort(ch)].astype(float) * ADC_PER_UNIT
-
-        d0, _, k0 = real(trigs[0], anode)
-        s0, _ = best_lag(d0, resample(sim(0), d0.shape[1], a.real_tick, k0, 0.0), a.wide, up=1)
-        Tnom = -s0 * a.real_tick
+        al = Aligner(wide=a.wide, local=int(a.lag))
         for i, trig in enumerate(trigs):
-            d, sig, k0 = real(trig, anode)
-            m = resample(sim(i), d.shape[1], a.real_tick, k0, Tnom)
-            s, _ = best_lag(d, m, int(a.lag), up=1)
-            m = fshift(m, s)
+            d, sig, t0 = frames.frame(trig, anode)
+            m, _ = al.align(sim_frame(sf, anode, 100 + i)[0], d, t0)
             fits = {}
             for P, (lo, hi) in PLANES.items():
                 mm, dd, sg = m[lo:hi], d[lo:hi], sig[lo:hi]
