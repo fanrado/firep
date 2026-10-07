@@ -58,7 +58,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from rawdata import masked_rows, PLANES, RealFrames, Aligner, sim_frame, best_lag, fshift  # noqa: E402
 
 LETTERS = {"G-nom": "Gnom", "G-bad": "Gbad", "G-bad-T": "GbadT", "P0": "Pzero",
-           "Pfloat": "Pfloat", "Pbfloat": "Pbfloat"}
+           "Pfloat": "Pfloat", "Pbfloat": "Pbfloat", "L2": "Ltwo", "P-nom": "Pnom",
+           "L2-nom": "Ltwonom"}
 
 
 def lag_scan(d, m, lag, up=10):
@@ -117,7 +118,7 @@ def main():
         sf = dict(np.load(path))
         coll = collection_plane(name, anode)
 
-        al = Aligner(wide=a.wide, local=int(a.lag))
+        al = Aligner(wide=a.wide, local=80)   # the laser's arrival jitter reaches ~70 ticks
         for i, trig in enumerate(trigs):
             d, sig, t0 = frames.frame(trig, anode)
             masked = np.zeros(d.shape[0], bool)

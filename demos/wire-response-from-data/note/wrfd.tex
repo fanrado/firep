@@ -54,6 +54,10 @@
 \IfFileExists{figs/shape-r32933.tex}{\input{figs/shape-r32933}}{}
 \IfFileExists{figs/mask-r32933.tex}{\input{figs/mask-r32933}}{}
 \IfFileExists{figs/bend-r32933.tex}{\input{figs/bend-r32933}}{}
+\IfFileExists{figs/l2r-lrbad-r32933.tex}{\input{figs/l2r-lrbad-r32933}}{}
+\IfFileExists{figs/l2r-lrnom-r32933.tex}{\input{figs/l2r-lrnom-r32933}}{}
+\IfFileExists{figs/paths-lrbad-r32933.tex}{\input{figs/paths-lrbad-r32933}}{}
+\IfFileExists{figs/paths-lrnom-r32933.tex}{\input{figs/paths-lrnom-r32933}}{}
 \IfFileExists{figs/closure.tex}{\input{figs/closure}}{}
 \IfFileExists{figs/score-vwfloat.tex}{\input{figs/score-vwfloat}}{}
 
@@ -66,11 +70,18 @@
 \maketitle
 
 \begin{abstract}
-  Draft skeleton.  One ProtoDUNE-HD APA has a floating collection plane, and
-  its best field-response model is a Garfield calculation tuned to data.  We
-  treat that model as nature, simulate idealized laser data with it, and
-  attempt to recover it from the ADC waveforms starting from a deliberately
-  perturbed physical model.
+  One ProtoDUNE-HD APA has a floating W plane, and its best field-response
+  model is a Garfield calculation tuned to data.  In a closed loop we treat
+  that model as nature, simulate idealized laser data with it, and recover
+  it from the ADC waveforms starting from a physical model solved with the
+  SIREN/analytic-basis method.  On real laser data (run 32933), after
+  production-like conditioning, a per-shot fit of the beams and masking of
+  what no field response explains (track ends, overlapping cosmic rays,
+  bends), the hit timing shows that the real W plane floats.  A correction
+  learned from the data on top of the physical floating model comes close to the
+  tuned Garfield model's quality on W, and generalises to held-out shots.
+  The same fit on a nominal APA finds no significant deviation from the
+  nominal model.
 \end{abstract}
 
 \tableofcontents

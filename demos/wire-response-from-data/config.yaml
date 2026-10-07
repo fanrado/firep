@@ -108,6 +108,9 @@ real:
   # true beams): 2.03 (G-bad), 2.17 (G-bad-T), 2.03 (P(float)), spread over shots 0.09; the
   # plane spacing, ~1.05 us.  Fixed in the beam fit, with the port free, so U fixes the beam.
   trackfit_duv: 2.1
+  # learner 2 on real data: regularisation toward the prior composition, lambda chosen on
+  # the held-out (odd) shots; laser tracks constrain the track-averaged response, not each bin
+  l2_lams: 0,0.001,0.003,0.01,0.03,0.1,0.3,1
   runs:
     r32814:                        # the 2024-11-23 laser run (311 identical shots); ABANDONED:
       hv_kv: 141                   # saturated, and at 141 kV (~400 V/cm), not nominal

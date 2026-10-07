@@ -105,7 +105,7 @@ def main():
             if trig not in pos:
                 continue
             x, _ = sim_frame(sf, a.anode, 100 + pos[trig])
-            m, _ = Aligner(wide=800, local=30).align(x, d, t0)
+            m, _ = Aligner(wide=800, local=80).align(x, d, t0)
             amp = (d * m).sum() / max((m * m).sum(), 1e-30)
             cols.append((f"{name} x {amp:.2g}", amp * m))
         # the expected track (from the beam fit, via track_mask.py), per plane

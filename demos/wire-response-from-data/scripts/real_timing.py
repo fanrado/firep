@@ -43,7 +43,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from rawdata import masked_rows, PLANES, RealFrames, Aligner, sim_frame  # noqa: E402
 
 KEYS = {"G-nom": "Gnom", "G-bad": "Gbad", "G-bad-T": "GbadT", "P0": "Pzero",
-        "Pfloat": "Pfloat", "Pbfloat": "Pbfloat"}
+        "Pfloat": "Pfloat", "Pbfloat": "Pbfloat", "L2": "Ltwo", "P-nom": "Pnom",
+           "L2-nom": "Ltwonom"}
 
 
 def feature(w, kind, lo, hi):
@@ -96,7 +97,7 @@ def main():
         kinds = {P: ("peak" if P == ("V" if anode == 0 else "W") else "zero") for P in PLANES}
         sf = dict(np.load(path))
 
-        al = Aligner(wide=800, local=30)
+        al = Aligner(wide=800, local=80)
         allres = {P: [] for P in PLANES}
         for i in range(0, len(trigs), a.step):
             d, sg, t0 = frames.frame(trigs[i], anode)

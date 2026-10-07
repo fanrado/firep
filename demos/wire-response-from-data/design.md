@@ -815,6 +815,47 @@ azimuth-scan groups, whose x ranges differ by 130 mm, show it at the same x.
 - Note appendix A outlines a SIREN space-charge or defect fit (S0 uniform,
   S1 flow, S2 low-order basis, B boundary defects).
 
+### Correction fits on real data (`real_l2_*`, learner 2)
+
+- **Bases:** lrbad is the bad APA, from the firep floating-W solve
+  (vwfloatm4.71b, as P_b(float)); lrnom is the control on anode 2, from
+  **P-nom** = firep vw820m4.71b (W +820 V), which agrees with G-nom to
+  0.8–3% of peak per plane. Each of 50 components is simulated through WCT
+  on the fitted beams (100 WCT runs, about 10 min at -c16).
+- **Data** (`real_l2_data.py`):
+  - aligned to the prior's simulation (±80 ticks: the laser's jitter reaches
+    about 70 ticks; ±30 failed on 16/118 shots) and moved onto its time base;
+  - the ionization profile g(s) from the collection plane is divided out,
+    and channels with g < 0.3 × median are masked (a near-zero g blew up 3
+    shots to 95–99% of χ²);
+  - masks applied, and shots losing > 50% of their channels or with an
+    alignment amplitude < 0.2 skipped;
+  - stored cropped at 9 shifts.
+
+  Result: 104 of 118 shots on the bad APA, 89 on the control. Even shots
+  fit, odd shots held out.
+- **Degeneracy:** unregularised NNLS collapses onto 1–2 components with
+  the same residual, because laser tracks sample all impacts alike. The fit
+  uses χ² + λ s|w − w_prior|², with λ the largest whose held-out χ² is
+  within 1% of the best: 0.01 on the bad APA, 0.03 on the control.
+- **Bad APA results:**
+  - held-out W residual falls from 111% to 75% (U and V unchanged);
+  - shape scoring: L2 W 42% (G-bad-T 37%, P_b(float) 82%; floor 26%);
+  - W amplitude: data are 0.87× its prediction (prior 0.33×);
+  - V 1.2%, the best candidate; W−V −0.3 tick;
+  - bin weights 1.01, 1.21, 1.19, 0.40, 0.72, 0.40: charge is removed near
+    half pitch, close to W, much as the Garfield tuning renormalised the
+    0.4 and 0.5 paths.
+- **Control:** P-nom, G-nom and L2-nom are all at noise in the shape
+  scoring, so there is no significant deviation from the nominal model. In
+  the fit windows L2-nom trades U (76→57%) against V (35→44%) by emptying
+  bins 0.4 and 0.5, which is unphysical.
+- **Lessons:** only the track-averaged response is identified. The fit
+  windows are dominated by per-channel timing jitter on the induction
+  planes (U 56–76% without nuisances, 3% with them). Next: per-channel or
+  along-track time nuisances in learner 2, and data that sample impacts
+  differently (other angles, other periscope, cosmic rays).
+
 ### Laser run conditions and quality categories (pending, from David Rivera)
 
 Some runs had **intentionally changing laser conditions**: attenuation,

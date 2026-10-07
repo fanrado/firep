@@ -42,7 +42,8 @@ work starts in a \emph{closed loop} (sim-to-sim):
 \end{enumerate}
 
 The second stage (sim-to-real) replaces the pseudo-data by real laser data;
-it has begun with the comparison of the candidate FRs to one laser run
+on one laser run it compares the candidate FRs, masks what no FR explains,
+and fits corrections on the bad APA and on a nominal one
 (Sec.~\ref{sec:realdata}).  The work is organised as recipes (a Snakefile) that
 regenerate every number and figure in this note.
 

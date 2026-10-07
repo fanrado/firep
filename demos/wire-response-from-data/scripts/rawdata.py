@@ -187,11 +187,12 @@ class Aligner:
     The simulation's sample i is taken at time i * 0.5 us on the data's clock
     (data sample j at t0 + j * 0.5 us), delayed by D ticks.  D is found once,
     on the first shot, by signed correlation over +-WIDE ticks; each shot then
-    gets its own shift within +-LOCAL ticks (the laser's arrival jitter).
+    gets its own shift within +-LOCAL ticks (the laser's arrival jitter, up to
+    ~70 ticks in run 32933).
     align() returns the simulation on the data grid and the total delay.
     """
 
-    def __init__(self, wide=800, local=30):
+    def __init__(self, wide=800, local=80):
         self.wide, self.local, self.D = wide, local, None
 
     def align(self, x, d, t0, local=None):

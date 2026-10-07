@@ -515,3 +515,133 @@ masked.
     against time.}
   \label{fig:bend-r32933}
 \end{figure}
+
+\subsection{Correction fits on real data}
+\label{sec:realfit}
+
+Learner~2 (Sec.~\ref{sec:learner2}) is now fitted to real shots, in two
+versions (\texttt{real\_l2\_*}):
+\begin{itemize}
+\item \Lfr{2}{\fr{data}} on the bad APA, a composition of the floating-W
+  firep solve's paths (the basis of \Pbfr{$\vfl$});
+\item a control on anode~2, a composition of the paths of the same firep cell
+  with W at its nominal collection bias, +820\,V.  This is \fr{P-nom}, the
+  name reserved in Sec.~\ref{sec:frs}; it agrees with \Gnom\ to 1--3\%
+  of the peak per plane.
+\end{itemize}
+Each basis component is simulated through WCT on the shots' fitted beams.
+
+For each shot, the data are prepared in four steps (\texttt{real\_l2\_data.py}):
+\begin{enumerate}
+\item they are aligned to the prior's simulation and moved onto its time
+  base;
+\item the ionization profile along the track, read from the collection plane
+  against the distance down the beam, is divided out;
+\item the masks of Sec.~\ref{sec:mask} are applied, plus stretches where the
+  profile falls below 0.3 of its median (missing charge);
+\item shots that lose more than half their channels are skipped.
+\end{enumerate}
+
+Even shots are fitted and odd shots held out.  The plane-balanced $\chi^2$
+is regularised toward the prior composition, $\chi^2 + \lambda\,
+|w-w_{\mathrm{prior}}|^2$.  The data barely prefer one composition to another,
+because laser tracks sample every impact position alike.  The rule is
+therefore to take the largest $\lambda$ whose held-out $\chi^2$ is within 1\%
+of the best: $\lambda = \lrbaddcjddFitLambda$ on the bad APA and
+$\lrnomdcjddFitLambda$ on the control.  Unregularised, the weights collapse
+onto one or two components with almost the same residual.
+
+\begin{table}[H]
+  \centering
+  \caption{Learner 2 on real data: residual relative to the signal, per
+    plane, in the fit windows (no per-channel nuisances), for the fitted
+    (even) and held-out (odd) shots.  ``Prior'' is the physical composition
+    (every path weight 1).}
+  \label{tab:realfit}
+  \small
+  \begin{tabular}{@{}llrrrrrr@{}}
+    \toprule
+    & & \multicolumn{3}{c}{fitted shots} & \multicolumn{3}{c}{held-out shots} \\
+    anode & composition & U & V & W & U & V & W \\
+    \midrule
+    0 (bad) & prior \Pfr{$\vfl$} paths & $\lrbaddcjddPriorFitRelU$ & $\lrbaddcjddPriorFitRelV$ & $\lrbaddcjddPriorFitRelW$
+            & $\lrbaddcjddPriorHoldRelU$ & $\lrbaddcjddPriorHoldRelV$ & $\lrbaddcjddPriorHoldRelW$ \\
+            & \Lfr{2}{\fr{data}} & $\lrbaddcjddFitRelU$ & $\lrbaddcjddFitRelV$ & $\lrbaddcjddFitRelW$
+            & $\lrbaddcjddHoldRelU$ & $\lrbaddcjddHoldRelV$ & $\lrbaddcjddHoldRelW$ \\
+    2 (control) & prior \fr{P-nom} paths & $\lrnomdcjddPriorFitRelU$ & $\lrnomdcjddPriorFitRelV$ & $\lrnomdcjddPriorFitRelW$
+            & $\lrnomdcjddPriorHoldRelU$ & $\lrnomdcjddPriorHoldRelV$ & $\lrnomdcjddPriorHoldRelW$ \\
+            & \Lfr{2}{\fr{data}} & $\lrnomdcjddFitRelU$ & $\lrnomdcjddFitRelV$ & $\lrnomdcjddFitRelW$
+            & $\lrnomdcjddHoldRelU$ & $\lrnomdcjddHoldRelV$ & $\lrnomdcjddHoldRelW$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{The bad APA.}
+The correction removes most of W's excess and generalises.  On the held-out
+shots W's residual falls from $\lrbaddcjddPriorHoldRelW\%$ to
+$\lrbaddcjddHoldRelW\%$, and U and V are unchanged.  The learned response,
+re-simulated and scored like the other candidates (with per-channel
+amplitude and lag nuisances; Sec.~\ref{sec:shapes}), gives:
+\begin{itemize}
+\item W residual: $\shdcjddLtwoWRes\%$ (floor $\shdcjddLtwoWFloor\%$),
+  against $\shdcjddGbadTWRes\%$ for \GbadT\ and $\shdcjddPbfloatWRes\%$ for
+  its prior;
+\item W amplitude: the data are $\shdcjddLtwoWAmpr\times$ its prediction,
+  against $\shdcjddPbfloatWAmpr\times$ for the prior;
+\item V: $\shdcjddLtwoVRes\%$, the best of all candidates;
+\item W$-$V timing: $\tmdcjddLtwoWV$ ticks.
+\end{itemize}
+Learned from data, starting from physics and nothing tuned, the correction
+comes close to \GbadT's quality on W.  It does so by removing charge from the
+impact bins near half pitch: the weights per bin are $\lrbaddcjddFitSumA$,
+$\lrbaddcjddFitSumB$, $\lrbaddcjddFitSumC$, $\lrbaddcjddFitSumD$,
+$\lrbaddcjddFitSumE$ and $\lrbaddcjddFitSumF$ for 0--0.5 pitch
+(Fig.~\ref{fig:paths-lrbad}).  Charge arriving near half pitch passes closest
+to the floating W wires.  Its deficit is the data's version of what the
+Garfield tuning did by renormalising the 0.4 and 0.5 pitch paths
+(Sec.~\ref{sec:badapa}), here as a physical composition.  The individual
+learned paths at 0.4 and 0.5 pitch are built from narrow components and are
+not themselves identified (see below).
+
+\paragraph{The control.}
+On anode~2, \fr{P-nom}, \Gnom\ and the learned correction are equally good
+in the scoring with per-channel nuisances: residuals of U
+$\shdcjddPnomCtrlURes\%$, V $\shdcjddPnomCtrlVRes\%$ and W
+$\shdcjddPnomCtrlWRes\%$ for \fr{P-nom}, at the noise floors.  There is no
+significant deviation of the nominal APA from the nominal model.  In the fit
+windows the learned correction trades U ($\lrnomdcjddPriorHoldRelU\% \to
+\lrnomdcjddHoldRelU\%$ held out) against V ($\lrnomdcjddPriorHoldRelV\% \to
+\lrnomdcjddHoldRelV\%$).  It does so by emptying the 0.4 and 0.5 pitch bins
+(Fig.~\ref{fig:paths-lrnom}), which is unphysical.
+
+\noindent The control teaches two things:
+\begin{itemize}
+\item \emph{Only the track-averaged response is identified.}  Laser tracks
+  cross every impact position alike, so the per-bin composition is not
+  constrained; the regularisation keeps it near the physics, not the data.
+\item \emph{The fit windows are dominated by timing.}  Their residual has no
+  per-channel time freedom, and the induction planes' bipolar signals are
+  very sensitive to the 1--2 tick residual jitter of the measured tracks:
+  U leaves 56--76\% there and 3\% with the nuisances.
+\end{itemize}
+Learner~2 therefore needs per-channel (or along-track) time nuisances before
+its per-path content can be trusted.  Until then, its track-level prediction
+is the result: for the bad APA it is robust in both scorings.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{paths-lrbad-r32933}
+  \caption{The bad APA: central-wire currents on W (top) and V (bottom) at the
+    six impact positions, for \GbadT, the correction learned from run 32933
+    and its prior \Pbfr{$\vfl$} (firep currents shifted by 3.75\,$\mu$s to
+    Garfield's time origin).}
+  \label{fig:paths-lrbad}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{paths-lrnom-r32933}
+  \caption{The control (anode 2): as Fig.~\ref{fig:paths-lrbad} for \Gnom,
+    the correction learned from run 32933 and its prior \fr{P-nom}.}
+  \label{fig:paths-lrnom}
+\end{figure}

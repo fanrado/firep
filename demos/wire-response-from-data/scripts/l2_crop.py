@@ -80,6 +80,8 @@ def crop(a):
     w = np.load(a.windows)
     out = {}
     for ev in events(f, a.anode):
+        if f"e{ev}_ch" not in w.files:        # a shot left out of the windows
+            continue
         rel, x = load(f, a.anode, ev)
         x = shift_ticks(x * a.scale, a.shift)
         for ip, v in enumerate(crop_event(rel, x, w[f"e{ev}_ch"], w[f"e{ev}_t0"],

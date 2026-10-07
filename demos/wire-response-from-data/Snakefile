@@ -61,6 +61,10 @@ rule note:
         f"{FIGS}/mask-r32933.tex",
         f"{FIGS}/bend-r32933.tex",
         f"{FIGS}/bend-r32933.pdf",
+        f"{FIGS}/l2r-lrbad-r32933.tex",
+        f"{FIGS}/l2r-lrnom-r32933.tex",
+        f"{FIGS}/paths-lrbad-r32933.tex",
+        f"{FIGS}/paths-lrnom-r32933.tex",
         f"{FIGS}/fr-frgb.tex",
         f"{FIGS}/laser-coverage.tex",
         f"{FIGS}/firep-landing.tex",
@@ -1002,7 +1006,12 @@ rule real_depos:
 # not a hidden truth).
 REAL_FR = {"G-nom": GOOD, "G-bad": UNTUNED, "G-bad-T": BAD,
            "P0": f"{R}/prior/vw0.json.bz2", "Pfloat": f"{R}/prior/vwfloat.json.bz2",
-           "Pbfloat": f"{R}/prior/vwfloatm4.71b.json.bz2"}
+           "Pbfloat": f"{R}/prior/vwfloatm4.71b.json.bz2",
+           "L2": "runs/real/{run}/l2/lrbad/learned.json.bz2"}     # learned from the run itself
+
+
+def real_fr(run, fr, table=None):
+    return (table or REAL_FR)[fr].replace("{run}", run)
 
 
 rule real_sim:
@@ -1192,7 +1201,7 @@ rule real_sim_fit:
         fr="|".join(map(re.escape, REAL_FR)),
     input:
         depos=f"{R}/real/{{run}}/fit-depos.npz",
-        fr=lambda w: REAL_FR[w.fr],
+        fr=lambda w: real_fr(w.run, w.fr),
     output:
         f"{R}/real/{{run}}/fit-sim-{{fr}}.npz",
     log:
@@ -1268,6 +1277,165 @@ rule real_image_note:
         "cp {input}/shot-{params.shot}-a{A}.png {output}"
 
 
+# Correction fits on real data (learner 2).  lrbad: the bad APA, a composition
+# of the floating-W firep solve's paths; lrnom: the control, a composition of
+# the nominal-bias solve's (P-nom).  Data aligned to the prior, ionization
+# profile divided out, masks applied; even shots fit, odd shots held out.
+REAL_L2 = {
+    "lrbad": dict(anode=A, basis=L2["basis"], prior="fit-sim-Pbfloat.npz",
+                  depos="fit-depos.npz", prior_fr=f"{R}/prior/{L2['basis']}.json.bz2"),
+    "lrnom": dict(anode=C, basis="vw820m4.71b", prior="fit-sim-ctrl-P-nom.npz",
+                  depos="fit-depos-ctrl.npz", prior_fr=f"{R}/prior/vw820m4.71b.json.bz2"),
+}
+RL2 = lambda run, tag: f"{R}/real/{run}/l2/{tag}"
+
+
+rule real_l2_data:
+    input:
+        trig=f"{R}/real/{{run}}/fit-triggers.txt",
+        prior=lambda w: f"{R}/real/{w.run}/{REAL_L2[w.tag]['prior']}",
+        mask=f"{R}/real/{{run}}/mask.npz",
+        script="scripts/real_l2_data.py",
+    output:
+        data=f"{R}/real/{{run}}/l2/{{tag}}/data.npz",
+        win=f"{R}/real/{{run}}/l2/{{tag}}/windows.npz",
+        fit=f"{R}/real/{{run}}/l2/{{tag}}/windows-fit.npz",
+        hold=f"{R}/real/{{run}}/l2/{{tag}}/windows-hold.npz",
+        prof=f"{R}/real/{{run}}/l2/{{tag}}/profile.npz",
+    log:
+        f"{R}/logs/real_l2_data-{{run}}-{{tag}}.txt",
+    params:
+        d=lambda w: f"{R}/real/{w.run}",
+        an=lambda w: REAL_L2[w.tag]["anode"],
+        out=lambda w: RL2(w.run, w.tag),
+    shell:
+        "{ENV}; {PY} {input.script} {params.d} {input.trig} {input.prior} {input.mask}"
+        " {params.out} --anode {params.an} > {log}"
+
+
+rule real_l2_component_fr:
+    input:
+        fine=f"{FR_}/resp/response-{{basis}}.npz",
+        cfg=FDRIFT,
+        script="scripts/component_fr.py",
+        helper="scripts/firep_to_wct.py",
+    output:
+        f"{R}/l2r/{{basis}}/fr/c{{k}}_{{j}}.json.bz2",
+    params:
+        d=l2_offset,
+    shell:
+        "{ENV}; {PY} {input.script} {input.fine} {output} --config {input.cfg}"
+        " --bin {wildcards.k} --offset={params.d}"
+
+
+rule real_l2_column:
+    input:
+        depos=lambda w: f"{R}/real/{w.run}/{REAL_L2[w.tag]['depos']}",
+        fr=lambda w: f"{R}/l2r/{REAL_L2[w.tag]['basis']}/fr/c{w.k}_{w.j}.json.bz2",
+        windows=f"{R}/real/{{run}}/l2/{{tag}}/windows.npz",
+        script="scripts/l2_crop.py",
+    output:
+        f"{R}/real/{{run}}/l2/{{tag}}/col/c{{k}}_{{j}}.npz",
+    log:
+        f"{R}/logs/real_l2_column-{{run}}-{{tag}}-c{{k}}_{{j}}.log",
+    params:
+        tmp=lambda w: f"{RL2(w.run, w.tag)}/tmp/c{w.k}_{w.j}.npz",
+        an=lambda w: REAL_L2[w.tag]["anode"],
+        frs=lambda w, input: (f"-A fr_bad={input.fr} -A fr_good={GOOD}"
+                              if REAL_L2[w.tag]["anode"] == 0
+                              else f"-A fr_bad={GOOD} -A fr_good={input.fr}"),
+    shell:
+        "{ENV}; mkdir -p $(dirname {params.tmp}); wire-cell -l {log} -L info"
+        " -V elecGain={config[sim][gain_mV_fC]}"
+        " -A depos={input.depos} -A frames={params.tmp} {params.frs}"
+        " -A anodes='[{params.an}]' -A digitize=false -c cfg/sim-laser.jsonnet"
+        " && {PY} {input.script} crop {params.tmp} {input.windows} {output}"
+        " --anode {params.an} --scale {L2[adc_per_unit]}"
+        " && rm -f {params.tmp}"
+
+
+rule real_l2_columns_json:
+    input:
+        lambda w: [f"{RL2(w.run, w.tag)}/col/c{k}_{j}.npz" for k, j, _ in L2COLS],
+    output:
+        f"{R}/real/{{run}}/l2/{{tag}}/columns.json",
+    run:
+        json.dump([{"bin": k, "offset": d, "path": f"{RL2(wildcards.run, wildcards.tag)}/col/c{k}_{j}.npz"}
+                   for k, j, d in L2COLS], open(output[0], "w"), indent=1)
+
+
+rule real_l2_fit:
+    input:
+        data=f"{R}/real/{{run}}/l2/{{tag}}/data.npz",
+        fit=f"{R}/real/{{run}}/l2/{{tag}}/windows-fit.npz",
+        hold=f"{R}/real/{{run}}/l2/{{tag}}/windows-hold.npz",
+        cols=f"{R}/real/{{run}}/l2/{{tag}}/columns.json",
+        script="scripts/learner2.py",
+    output:
+        weights=f"{R}/real/{{run}}/l2/{{tag}}/weights.json",
+        prior=f"{R}/real/{{run}}/l2/{{tag}}/prior-weights.json",
+        tex=f"{FIGS}/l2r-{{tag}}-{{run}}.tex",
+        pdf=f"{FIGS}/l2r-{{tag}}-{{run}}.pdf",
+    log:
+        f"{R}/logs/real_l2_fit-{{run}}-{{tag}}.txt",
+    params:
+        d=lambda w: RL2(w.run, w.tag),
+        an=lambda w: REAL_L2[w.tag]["anode"],
+        t=lambda w: w.tag + real_tag(w.run)[2:],
+    shell:
+        # the prior as a composition: every bin's own path, weight 1
+        "{ENV}; {PY} -c \"import json; json.dump([[k, 0.0, 1.0] for k in range(6)],"
+        " open('{output.prior}', 'w'))\";"
+        " L2=\"{PY} {input.script} {input.data}\";"
+        " C=\"--columns {input.cols} --noise {FIT[noise_adc]} --anode {params.an} --balance\";"
+        " $L2 {input.fit} {params.d} --tag {params.t}Fit $C --weights-out {output.weights}"
+        " --prior-weights {output.prior} --lams {REAL[l2_lams]} --hold-windows {input.hold} > {log}"
+        " && $L2 {input.hold} {params.d} --tag {params.t}Hold $C --weights-in {output.weights}"
+        " --weights-out {params.d}/w-hold.json >> {log}"
+        " && $L2 {input.fit} {params.d} --tag {params.t}PriorFit $C --weights-in {output.prior}"
+        " --weights-out {params.d}/w-pf.json >> {log}"
+        " && $L2 {input.hold} {params.d} --tag {params.t}PriorHold $C --weights-in {output.prior}"
+        " --weights-out {params.d}/w-ph.json >> {log}"
+        " && cat {params.d}/l2-{params.t}Fit.tex {params.d}/l2-{params.t}Hold.tex"
+        " {params.d}/l2-{params.t}PriorFit.tex {params.d}/l2-{params.t}PriorHold.tex > {output.tex}"
+        " && cp {params.d}/l2-{params.t}Fit.pdf {output.pdf}"
+
+
+rule real_l2_learned_fr:
+    input:
+        fine=lambda w: f"{FR_}/resp/response-{REAL_L2[w.tag]['basis']}.npz",
+        weights=f"{R}/real/{{run}}/l2/{{tag}}/weights.json",
+        cfg=FDRIFT,
+        script="scripts/component_fr.py",
+        helper="scripts/firep_to_wct.py",
+    output:
+        f"{R}/real/{{run}}/l2/{{tag}}/learned.json.bz2",
+    shell:
+        "{ENV}; {PY} {input.script} {input.fine} {output} --config {input.cfg}"
+        " --weights {input.weights}"
+
+
+# The learned responses path by path, beside their priors and Garfield.
+rule real_l2_paths:
+    input:
+        learned=f"{R}/real/{{run}}/l2/{{tag}}/learned.json.bz2",
+        prior=lambda w: REAL_L2[w.tag]["prior_fr"],
+        garfield=lambda w: BAD if w.tag == "lrbad" else GOOD,
+        script="scripts/path_compare.py",
+    output:
+        pdf=f"{FIGS}/paths-{{tag}}-{{run}}.pdf",
+        tex=f"{FIGS}/paths-{{tag}}-{{run}}.tex",
+    params:
+        t=lambda w: "pa" + w.tag[2:] + real_tag(w.run)[2:],
+        g=lambda w: "G-bad-T" if w.tag == "lrbad" else "G-nom",
+        p=lambda w: "P$_b$(float)" if w.tag == "lrbad" else "P-nom",
+        l=lambda w: "L2[data]" if w.tag == "lrbad" else "L2[data] (anode 2)",
+    shell:
+        "{ENV}; {PY} {input.script} {output.pdf} --tex {output.tex} --tag {params.t}"
+        " {input.garfield}:'{params.g}' {input.learned}:'{params.l}':3.75"
+        " {input.prior}:'{params.p}':3.75"
+
+
 rule real_trackfit_macros:
     input:
         fits=f"{R}/real/{{run}}/trackfit.csv",
@@ -1299,22 +1467,29 @@ rule real_depos_fit_ctrl:
         " --tracks {output.tracks}"
 
 
+CTRL_FR = {"G-nom": GOOD, "P-nom": f"{R}/prior/vw820m4.71b.json.bz2",
+           "L2-nom": "runs/real/{run}/l2/lrnom/learned.json.bz2"}
+
+
 rule real_sim_fit_ctrl:
+    wildcard_constraints:
+        fr="|".join(map(re.escape, CTRL_FR)),
     input:
         depos=f"{R}/real/{{run}}/fit-depos-ctrl.npz",
+        fr=lambda w: real_fr(w.run, w.fr, CTRL_FR),
     output:
-        f"{R}/real/{{run}}/fit-sim-ctrl-G-nom.npz",
+        f"{R}/real/{{run}}/fit-sim-ctrl-{{fr}}.npz",
     log:
-        f"{R}/logs/real_sim_fit_ctrl-{{run}}.log",
+        f"{R}/logs/real_sim_fit_ctrl-{{run}}-{{fr}}.log",
     shell:
         ENV + "; wire-cell -l {log} -L info -V elecGain={config[sim][gain_mV_fC]}"
-        " -A depos={input.depos} -A frames={output} -A fr_bad={GOOD} -A fr_good={GOOD}"
+        " -A depos={input.depos} -A frames={output} -A fr_bad={GOOD} -A fr_good={input.fr}"
         f" -A anodes='[{C}]' -A digitize=false -c cfg/sim-laser.jsonnet"
 
 
 def real_specs(run):
     d = f"{R}/real/{run}"
-    return (f"G-nom={d}/fit-sim-ctrl-G-nom.npz@{C} "
+    return (" ".join(f"{k}={d}/fit-sim-ctrl-{k}.npz@{C}" for k in CTRL_FR) + " "
             + " ".join(f"{k}={d}/fit-sim-{k}.npz" for k in REAL_FR))
 
 
@@ -1367,7 +1542,7 @@ rule real_timing:
     input:
         trig=f"{R}/real/{{run}}/fit-triggers.txt",
         sims=lambda w: [f"{R}/real/{w.run}/fit-sim-{k}.npz" for k in REAL_FR],
-        ctrl=f"{R}/real/{{run}}/fit-sim-ctrl-G-nom.npz",
+        ctrl=lambda w: [f"{R}/real/{w.run}/fit-sim-ctrl-{k}.npz" for k in CTRL_FR],
         script="scripts/real_timing.py",
         mask=f"{R}/real/{{run}}/mask.npz",
     output:
@@ -1392,7 +1567,7 @@ rule real_shape:
     input:
         trig=f"{R}/real/{{run}}/fit-triggers.txt",
         sims=lambda w: [f"{R}/real/{w.run}/fit-sim-{k}.npz" for k in REAL_FR],
-        ctrl=f"{R}/real/{{run}}/fit-sim-ctrl-G-nom.npz",
+        ctrl=lambda w: [f"{R}/real/{w.run}/fit-sim-ctrl-{k}.npz" for k in CTRL_FR],
         script="scripts/real_shape.py",
         mask=f"{R}/real/{{run}}/mask.npz",
     output:
