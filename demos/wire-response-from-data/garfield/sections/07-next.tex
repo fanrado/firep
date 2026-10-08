@@ -1,0 +1,34 @@
+\section{Conclusions and next steps}
+\label{sec:next}
+
+X.~Ning's Garfield run and conversion are reproduced exactly, and our deck
+writer lets Garfield run any 2D cell, including phase slices.  Garfield and
+firep agree on the floating W in the aligned cell (\gfVfloat\ and
+$-45.1$\,V).  The MCMC tune is close to what a floating W gives once the
+response is averaged over impact, which is what tracks measure.  Fitting the
+tune form to the phase-slice average at the 3D floating potential recovers
+the MCMC's amplitudes and start time, with no data.  The exception is the
+stretch of the 0.5-pitch tail, which the impact average barely constrains.
+Next:
+\begin{enumerate}
+\item \emph{Step 3.}  Port the MCMC's WCT simulation and $\chi^2$ to our
+  toolkit build.  Read the track files with Python, not ROOT.  Then evaluate
+  the data $\chi^2$ for the MCMC tune, for the tunes fitted here and for
+  physical tables built directly from the continuous responses.  This tests
+  the conclusion against data, and in particular settles the tail stretch.
+\item \emph{Physical tables.}  Write the bin-averaged six-path table of the
+  phase-slice response at the floating potential, for all three planes, in
+  WCT format (as \path{firep_to_wct.py --bin-average} does for firep).  It
+  has the correct impact average by construction and obeys the sum rules.
+  Use it as \GbadT's replacement candidate in the laser and cosmic studies.
+\item \emph{Garfield's own 3D float.}  Bisect $V_W$ with the phase slices
+  in Garfield, as the quasi-3D note did with firep.
+\item \emph{Garfield against firep.}  Compare the dense Garfield tables with
+  firep's continuous responses on the same cell, matching cathode, velocity
+  table and time origin.  We expect the conversion's 37-sample delay to
+  account for most of the ``7-tick'' offset seen in the laser note.
+\item \emph{Track angle.}  The impact average is exact for tracks parallel
+  to the wire plane.  A steep track spreads impacts in time, which weights
+  the split among paths.  A forward fold over the eight tracks' angles would
+  show how much of the per-path freedom the data actually see.
+\end{enumerate}

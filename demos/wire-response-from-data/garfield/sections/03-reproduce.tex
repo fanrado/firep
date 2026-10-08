@@ -1,0 +1,53 @@
+\section{Reproducing the recipe}
+\label{sec:repro}
+
+\paragraph{Step 1.}  We write the Garfield deck from parameters
+(\path{scripts/garfield_run.py}) instead of from X.~Ning's shell scripts, and
+run each impact in its own process.  With the rows in her order, the
+induced currents equal those in her tarball \texttt{dune\_0\_rightv.tar.gz}
+exactly (largest relative difference \gfReproDat), apart from the
+timestamps.
+
+\paragraph{Step 2.}  We cloned wire-cell-python and applied her patch.
+Converting our tarball with the best-fit options reproduces the toolkit's
+\texttt{np04hd-garfield-6paths-mcmc-bestfit} on all \gfReproPaths\ paths,
+to a largest relative difference of \gfReproFr.  We also re-implemented
+the tune (\path{scripts/garfield_tools.py}) and matched the file to
+\gfReproTune.  That is how we found the first of the points below.
+
+\paragraph{What the recipe leaves implicit.}
+\begin{itemize}
+\item \emph{Where the stretch starts.}  \texttt{convert-garfield} prepends
+  the 37-sample delay \emph{before} it applies the tune, so \texttt{st}
+  counts samples of the delayed waveform.  The stretch therefore starts
+  \gfTuneStart\,$\mu$s after launch, not 65\,$\mu$s as the repository's
+  README says.
+\item \emph{The scale \texttt{-n}.}  Garfield's induced charge for one
+  electron collected on the central wire is \gfQmin--\gfQmax\ electron
+  charges, depending on the path.  $1/\texttt{n} = \gfNormInv$, so the scale
+  only removes this factor of about two.  The spread from path to path,
+  about 1.5\%, is Garfield's numerical error.
+\item \emph{Diffusion.}  The decks ask for diffusion, but the gas file
+  defines only a drift velocity, so diffusion is zero.  A run with
+  \texttt{nodiffusion} is identical (difference \gfNoDiff).  Each tabulated
+  path is a single deterministic drift line, not a random walk.
+\item \emph{Numerical precision.}  Listing the same rows in reverse order
+  leaves the physics unchanged.  It changes individual paths by up to
+  \gfRowOrder\%.  We take this as Garfield's numerical floor in this cell.
+\item \emph{\Gbad\ is a different run.}  \Gbad\
+  (\texttt{np04hd-garfield-6paths}), the untuned file the laser note uses as
+  a prior, does not come from this Garfield run.  Its paths arrive about one
+  sample later than ours and differ by up to 40\% on some paths, so the
+  ``global'' differences the laser note found between \Gbad\ and \GbadT\
+  are differences between two Garfield runs.  The untuned conversion of
+  X.~Ning's run is called \GbadR\ here.
+\end{itemize}
+
+\paragraph{Step 3.}  The MCMC needs the WCT simulation of her eight tracks.
+Her configuration targets \texttt{dunesw v09\_91\_03d00}, and the
+\texttt{evt0} configuration needs a fix before it writes the histograms
+the $\chi^2$ reads (README, ``Portability'').  We have not run it yet.  Since
+the tune is a function of the field response alone, Secs.~\ref{sec:averages}
+and~\ref{sec:fit} work at the level of the field response.  They compare the
+tune with what tracks actually measure, the impact-averaged response.
+Porting step~3 is the first item in Sec.~\ref{sec:next}.

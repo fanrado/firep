@@ -2277,3 +2277,7 @@ rule q3d_diagrams:
         py=X(Q3C["gpu_python"]),
     shell:
         "{ENV}; MPLCONFIGDIR=$HOME/tmp/mplcfg {params.py} {input.script} {input.cfg} {Q3FIGS}"
+
+
+# Garfield and the MCMC-tuned bad-APA response (garfield/ note).
+include: "garfield.smk"

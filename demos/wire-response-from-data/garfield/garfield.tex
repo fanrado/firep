@@ -1,0 +1,64 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\geometry{margin=1in}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\graphicspath{{figs/}}
+
+% FR names shared with the laser note.  Numbers are macros written by the
+% recipes (../garfield.smk, rule gf_average).
+\input{../note/names}
+% The untuned conversion of the Garfield run behind G-bad-T.  (G-bad,
+% np04hd-garfield-6paths, is an older and different Garfield run.)
+\newcommand{\GbadR}{\fr{G-bad-R}}
+\IfFileExists{figs/gf.tex}{\input{figs/gf}}{}
+
+\title{Garfield, the MCMC-tuned bad-APA response,\\
+  and neighbourhood averages of continuous responses}
+\author{Brett Viren}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+  The field response Wire-Cell uses for the ProtoDUNE-HD ``bad'' APA,
+  \GbadT, is a Garfield calculation with $V_W = 0$ whose two outermost W
+  paths were rescaled and time-stretched by an MCMC fit to data
+  (X.~Ning).  We reproduce her Garfield run and conversion exactly from her
+  repository.  We also write Garfield cells from our own parameters, so we can
+  run configurations she did not: a floating W, dense impact grids and
+  phase slices that average the crossed U and V wires along W.  Garfield's
+  own floating equilibrium is \gfVfloat\,V, against firep's $-45.1$\,V.  We
+  then ask whether the tune is, in effect, an average of a
+  \emph{continuous} response over the neighbourhood of each Garfield impact.
+  Per path it is not.  For the impact-averaged W response, which is what
+  tracks measure, the tuned table is close to that of a floating W and far
+  from that of $V_W = 0$.  Fitting the tune's own five-parameter form to the
+  phase-slice average at the 3D floating potential recovers the MCMC's
+  amplitudes and stretch start, with no data.  The exception is the
+  stretch of the 0.5-pitch tail, which the impact average barely constrains.
+\end{abstract}
+
+\tableofcontents
+
+\input{sections/01-intro}
+\input{sections/02-recipe}
+\input{sections/03-reproduce}
+\input{sections/04-garfield}
+\input{sections/05-averages}
+\input{sections/06-fit}
+\input{sections/07-next}
+\input{sections/99-bib}
+
+\end{document}

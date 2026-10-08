@@ -1,0 +1,54 @@
+\section{X.~Ning's recipe}
+\label{sec:recipe}
+
+\paragraph{Step 1: Garfield.}  A 2D cell (Garfield units are cm; here mm):
+a cathode plane at $y = 204$\,mm and $-10151$\,V; wire planes G, U, V and W
+at 14.13, 9.42, 4.71 and 0\,mm, biased $-665$, $-370$, 0 and 0\,V; and a solid
+ground plane at $-4.71$\,mm.  The pitch is 4.71\,mm and the wire diameter
+150\,$\mu$m.  Every plane is a finite row of 101 wires, 21 read out and 40
+dummies on each side, all \emph{aligned}: the wires of every plane are
+directly above one another.  One electron per path starts at $y = 100$\,mm at
+six impacts, 0, 0.1, \ldots, 0.5 pitch from the central W wire, in liquid
+argon at 87.7\,K with a drift-velocity table from a global fit.  The induced
+currents are recorded for 0--100\,$\mu$s in 0.1\,$\mu$s steps.
+
+\paragraph{Step 2: conversion and tune.}  \texttt{wirecell-sigproc
+  convert-garfield}, patched to add an option \texttt{-w w1 w2 w3 w4 st},
+turns the Garfield files into a WCT field response.  The options are
+\texttt{-s 1.565*mm/us}, \texttt{-d 37} (prepend 37 samples, 3.7\,$\mu$s) and
+\texttt{-n 0.49549801} (a plain scale).  The tune touches only the W-plane
+paths at 0.4\,$p$ (1.884\,mm) and 0.5\,$p$ (2.355\,mm), on all 21 W wires.
+Path $k$'s current $i(t)$ becomes
+\begin{equation}
+  i'(t) = a_k\, i\bigl(\tau_k(t)\bigr), \qquad
+  \tau_k(t) = \begin{cases} t & t < t_s \\
+    t_s + (t - t_s)/s_k & t \ge t_s, \end{cases}
+  \label{eq:tune}
+\end{equation}
+with $(a_4, a_5, s_4, s_5) = (w_1, w_2, w_3, w_4)$ and $t_s$ the sample
+\texttt{st}.  The amplitude multiplies the whole waveform, and the stretch
+slows only the tail after $t_s$.  The best fit is
+\begin{center}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+$w_1$ & $w_2$ & $w_3$ & $w_4$ & \texttt{st} \\
+\midrule
+$-0.04$ & 2.10 & 1.00 & 2.50 & 650 \\
+\bottomrule
+\end{tabular}
+\end{center}
+So the 0.4-pitch W path, which collects on W at $V_W = 0$, is almost
+removed and its sign is flipped.  The 0.5-pitch path, which goes to the
+ground plane, is doubled and its tail is slowed by 2.5.
+
+\paragraph{Step 3: MCMC.}  Each MCMC step runs the WCT simulation of
+straight tracks matched to eight data tracks (beam and cosmic, three
+events).  The simulated W and V waveforms are aligned and averaged along each
+track, as the data were.  Each track's charge is normalised to the data
+using V, and a $\chi^2$-like product of W-waveform and W-power-spectrum terms
+over seven tracks is formed.  The chain is a Metropolis walk with fixed
+steps, 50 iterations, inside bounds that were narrowed between earlier
+stages.  The repository notes that the product of 14 normalised terms is not
+a calibrated likelihood, so the chain is a stochastic minimiser.  Three of
+the five best-fit values sit on their bounds ($w_3$ low, $w_4$ and
+\texttt{st} high), so the optimum may lie outside the searched box.

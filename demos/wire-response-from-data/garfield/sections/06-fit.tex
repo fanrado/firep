@@ -1,0 +1,69 @@
+\section{Deriving the tune from physics}
+\label{sec:fit}
+
+If tracks measure the impact average, the tune that best represents a
+continuous response is the one whose tuned table has the same impact average.
+We fit X.~Ning's five-parameter form (Eq.~\ref{eq:tune}) to each continuous
+average.  The objective is the squared difference of the shaped region
+averages on W wires $-3$ to 3 over 40--100\,$\mu$s.  $w_1$ and $w_2$ enter
+linearly and are solved for exactly.  $w_3, w_4 \in [0.2, 4]$ (step 0.05)
+and \texttt{st} $\in [550, 750]$ (step 5, delayed samples, as in the
+converter) are scanned (\path{scripts/garfield_average.py}).  As a closure
+test, fitting to the tuned table's own average returns
+$(\gfFitClosureWa, \gfFitClosureWb, \gfFitClosureWc, \gfFitClosureWd,
+\gfFitClosureSt)$ exactly.
+
+\begin{center}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+target & $w_1$ & $w_2$ & $w_3$ & $w_4$ & \texttt{st} & residual & MCMC's \\
+\midrule
+MCMC best fit & $-0.04$ & 2.10 & 1.00 & 2.50 & 650 & --- & --- \\
+2D, $V_W = 0$ & \gfFitDZeroWa & \gfFitDZeroWb & \gfFitDZeroWc & \gfFitDZeroWd & \gfFitDZeroSt & \gfFitDZeroRel\% & \gfFitDZeroMcmc\% \\
+phase slices, $V_W = 0$ & \gfFitSZeroWa & \gfFitSZeroWb & \gfFitSZeroWc & \gfFitSZeroWd & \gfFitSZeroSt & \gfFitSZeroRel\% & \gfFitSZeroMcmc\% \\
+2D, floating & \gfFitDFloatWa & \gfFitDFloatWb & \gfFitDFloatWc & \gfFitDFloatWd & \gfFitDFloatSt & \gfFitDFloatRel\% & \gfFitDFloatMcmc\% \\
+2D at the 3D float & \gfFitDThreeWa & \gfFitDThreeWb & \gfFitDThreeWc & \gfFitDThreeWd & \gfFitDThreeSt & \gfFitDThreeRel\% & \gfFitDThreeMcmc\% \\
+phase slices, \gfVqthree\,V & \gfFitSThreeWa & \gfFitSThreeWb & \gfFitSThreeWc & \gfFitSThreeWd & \gfFitSThreeSt & \gfFitSThreeRel\% & \gfFitSThreeMcmc\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+``Residual'' is the fitted tuned table's relative difference from the
+target.  ``MCMC's'' is the same measure for the MCMC best fit against that
+target.
+
+\paragraph{What matches.}  For every floating target the fit removes the
+0.4-pitch W path ($w_1 \approx 0$), as the MCMC did.  At $V_W = 0$ it keeps
+most of that path, because collection on W is then real.  With the phase
+slices at the 3D float, the fitted amplitude of the 0.5-pitch path ($w_2 =
+\gfFitSThreeWb$), its absence of stretch at 0.4 pitch ($w_3 =
+\gfFitSThreeWc$) and the start of the tail (\texttt{st} = \gfFitSThreeSt)
+are close to the MCMC's (2.10, 1.00, 650).  The aligned 2D floating targets
+want a larger $w_2$, about 3.  So the amplitudes the MCMC found from data are
+what a floating W in the crossed geometry gives, averaged over impact.  The
+phase slices are needed to get $w_2$ right.
+
+\paragraph{What does not.}  The tail stretch of the 0.5-pitch path:
+the fits prefer to \emph{compress} it ($w_4 \approx \gfFitSThreeWd$), while
+the MCMC stretched it by 2.5 at the edge of its bounds.  The impact
+average constrains $w_4$ only weakly.  In the profile
+(Fig.~\ref{fig:fit}, bottom right) the residual moves by a few percent over
+the whole range.  The MCMC's stretched tail keeps the W current positive
+until the end of the 100\,$\mu$s window, which no continuous response does
+(Fig.~\ref{fig:region}).  Either the data hold a slow W tail that is not
+field response, which would be worth checking directly, or the MCMC's
+$w_4$ is poorly determined.  Its bounds were [2.3, 2.5] in the final stage,
+so it could not have found a compression.  Even so, the best-fit physical
+tune comes no closer than about 20\% to any target.  The tune's form,
+a rescaling and stretch of two $V_W = 0$ paths, cannot reproduce the
+floating response exactly.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{gf-fit}
+  \caption{Top: the shaped impact-averaged W response of the central wire
+    and its neighbours for two targets (thick, pale), the tune form fitted
+    to each (thin) and the MCMC best fit (black).  Bottom left: fitted tune
+    parameters against the MCMC's (\texttt{st} divided by 250).  Bottom right:
+    the relative residual against $w_4$, minimised over the other four.}
+  \label{fig:fit}
+\end{figure}

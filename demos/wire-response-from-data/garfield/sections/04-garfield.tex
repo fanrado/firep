@@ -1,0 +1,73 @@
+\section{Garfield on our own cells}
+\label{sec:garfield}
+
+\path{scripts/garfield_run.py} writes the cell from parameters: the W
+potential, a shift of any plane along $x$, the ground-plane and cathode
+positions, the start height and any list of impacts.  It runs each impact in
+its own Garfield process and collects the induced currents on the 21 readout
+wires of U, V and W into one table.  The units are electrons per $\mu$s at
+Garfield's scale, about two per electron (Sec.~\ref{sec:repro}).  All results
+below are multiplied by \texttt{-n}, so a collected electron is close
+to $-1$.
+
+\subsection{The floating W in Garfield}
+
+A floating W charges until it collects nothing, so its equilibrium is the
+least negative $V_W$ at which no electron lands on W
+(\path{scripts/garfield_vfloat.py}; same definition as the quasi-3D
+note).  Only impacts near half pitch can reach W.  Bisecting with impacts
+every 0.005\,mm from 1.6\,mm to $p/2$ gives
+\begin{center}
+\begin{tabular}{@{}lc@{}}
+\toprule
+model (aligned 2D unless stated) & floating $V_W$ [V] \\
+\midrule
+Garfield, 2D cell of Sec.~\ref{sec:recipe} & \gfVfloat \\
+firep, analytic 2D cell~\cite{quasi3d} & $-45.1$ \\
+firep, full 3D (crossed U and V)~\cite{quasi3d} & \gfVqthree \\
+\bottomrule
+\end{tabular}
+\end{center}
+The two 2D solvers agree to a fraction of a volt, although their cathodes
+differ slightly (Garfield 204\,mm and $-10151$\,V, firep 204.71\,mm and
+$-10235.5$\,V; the drift fields agree to 0.5\%) and firep's cell is periodic
+while Garfield's is 101 wires wide.  The 3D value is the one used below for
+the ``3D float''.
+
+\subsection{Dense impact grids}
+
+The six tabulated impacts are 0.471\,mm apart.  We also run every 0.005\,mm
+(0.001\,$p$; 472 impacts from 0 to $p/2$) at $V_W = 0$, at Garfield's
+floating equilibrium and at the 3D one.  Figure~\ref{fig:landing} shows the
+net charge on the nearest V and W wires against impact.  At $V_W = 0$ W
+collects for impacts \gfDZeroWFrom--\gfDZeroWTo\,$p$, in agreement with
+firep's 0.360--0.461\,$p$~\cite{subpitch}.  Electrons beyond that go to the
+ground plane.  Below that they go to V.  At either floating potential nothing
+lands on W.
+
+\subsection{Phase slices}
+
+In the detector U and V cross W at $\pm35.7^\circ$.  Along a W wire the U
+and V wires pass over it at every phase.  The quasi-3D note models this as
+a family of 2D \emph{phase slices}.  Each is the aligned cell with U and V
+shifted by the offsets $(\delta_U, \delta_V)$ they have at one height on one W
+wire.  It showed that averaging the slices reproduces a full 3D solve to a
+few percent~\cite{quasi3d}.  Over many W wires and the wire length the
+offsets fill the torus $[0, p)^2$ uniformly, so the average along W is the
+average over a regular grid of offsets.  \path{scripts/garfield_slices.py}
+runs Garfield on $8 \times 8$ slices.  Each slice has impacts every 0.02\,mm
+across the whole W pitch, since a shifted slice has no mirror symmetry.  It
+bins every plane's currents by the impact relative to that plane's own
+wires and averages over slices.  The result has the layout of the 2D tables,
+so the same averaging code applies.  G stays aligned with W, as in the
+quasi-3D note.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{gf-landing}
+  \caption{Net charge on the nearest V (left) and W (right) wire against
+    the impact relative to that wire, scaled by \texttt{-n}.  A value near
+    $-1$ means the electron is collected there.  Squares are X.~Ning's six
+    paths.  Phase slices are averaged along W.}
+  \label{fig:landing}
+\end{figure}

@@ -1,0 +1,87 @@
+\section{The tune against neighbourhood averages}
+\label{sec:averages}
+
+A six-path table stands for a response that is continuous in impact.  WCT
+interpolates linearly between paths, so for electrons spread evenly in impact
+each path carries the weight of a hat function: 0.1\,$p$ inside and
+0.05\,$p$ at 0 and 0.5\,$p$~\cite{subpitch}.  A track crossing a wire region
+therefore measures the \emph{impact average}, $\sum_k w_k\, i_k(t)$, which
+is WCT's \texttt{wire\_region\_average}.  The MCMC fits simulated tracks to
+data, so that average is what it constrains.  How the average is split among
+the six paths is a convention.  This gives two natural ways to compare the
+tune with physics:
+\begin{description}
+\item[path by path] each tuned path against the continuous response averaged
+  over a window 0.1\,$p$ wide around the same impact (Fig.~\ref{fig:paths});
+\item[impact average] the tuned table's region average against the exact
+  average of the continuous response over the pitch (Fig.~\ref{fig:region}).
+\end{description}
+The continuous responses are the dense tables of Sec.~\ref{sec:garfield}:
+aligned 2D at $V_W = 0$, at Garfield's floating equilibrium (\gfVfloat\,V)
+and at the 3D one (\gfVqthree\,V), and phase slices averaged along W at
+$V_W = 0$ and at \gfVqthree\,V.
+
+\paragraph{Path by path.}  The 0.4-pitch path at $V_W = 0$ collects on W,
+and the tune removes it ($w_1 = -0.04$).  At a floating potential no impact
+collects on W.  The window average is a small bipolar induction signal,
+which agrees with the tune in that it is nearly nothing on the scale of the
+collection signal.  The 0.5-pitch path goes to the ground plane in every
+model.  Its doubled amplitude has no single-window counterpart: the 2D
+floating average is close to the untuned path, and in the phase slices the
+path changes shape rather than size.  Per path, then, the tune is not a
+window average.  We do not expect it to be, because the data cannot see the
+split among paths.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{gf-paths}
+  \caption{The tuned W paths at 0.4 and 0.5 pitch (central wire; raw above,
+    2\,$\mu$s shaper below) against the untuned paths and against box
+    averages, 0.1\,$p$ wide, of the continuous floating responses.  Time is
+    from launch, before the conversion's 37-sample delay.}
+  \label{fig:paths}
+\end{figure}
+
+\paragraph{Impact average.}  Here the tune and the floating W agree
+(Fig.~\ref{fig:region}).  The untuned table's W response is dominated by
+the collection dip from the 0.4-pitch path, and the tune removes it.  The
+floating W has no such dip, because nothing collects on W.  The bipolar
+induction signal before 63\,$\mu$s is the same in the tuned table and in
+every floating average.  After that the tuned table is almost flat with a
+slow positive tail (from the stretched 0.5-pitch path).  The floating
+averages instead show a small dip and a bump around 65--72\,$\mu$s, from
+electrons passing W on their way to the ground plane.  Shaped, on W wires
+$-3$ to 3 and 40--100\,$\mu$s, the relative difference from the tuned table
+is:
+\begin{center}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+continuous response & vs tuned & vs untuned \\
+\midrule
+untuned six-path table              & \gfRegionUntuned\% & --- \\
+2D, $V_W = 0$                       & \gfRegionDZero\%  & \gfRegionUDZero\% \\
+phase slices, $V_W = 0$             & \gfRegionSZero\%  & \gfRegionUSZero\% \\
+2D, floating (\gfVfloat\,V)         & \gfRegionDFloat\% & \gfRegionUDFloat\% \\
+2D at the 3D float (\gfVqthree\,V)  & \gfRegionDThree\% & \gfRegionUDThree\% \\
+phase slices, \gfVqthree\,V         & \gfRegionSThree\% & \gfRegionUSThree\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+At $V_W = 0$ the continuous responses resemble the untuned table, and their
+difference from the tuned one is several times the tuned signal.  At a
+floating potential they are closer to the tuned table than to the untuned
+one, and the phase slices are closest.  Two other changes come with the
+floating W.  The tune leaves V alone, but the impact-averaged charge
+collected by the nearest V wire rises from \gfDZeroQV\ (2D, $V_W = 0$) to
+\gfDFloatQV\ (2D floating) and \gfSThreeQV\ (phase slices).  The MCMC
+normalised each track's charge to the data using V, which absorbs most of
+this into the per-track scale.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{gf-region}
+  \caption{Impact-averaged W response (WCT's region average) of the central
+    wire (top) and of its neighbours (bottom), raw and shaped.  The tuned
+    table (black) is close to the floating averages, not to $V_W = 0$.}
+  \label{fig:region}
+\end{figure}

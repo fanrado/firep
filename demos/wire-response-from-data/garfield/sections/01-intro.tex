@@ -1,0 +1,32 @@
+\section{Introduction}
+\label{sec:intro}
+
+The laser note~\cite{wrfd} takes \GbadT\ as the truth for the bad APA (WCT
+anode 0).  It is a Garfield field response with the W plane at 0\,V whose
+two outermost W paths, at 0.4 and 0.5 pitch, were changed by an MCMC fit to
+cosmic and beam tracks in run 28548.  The sub-pitch note~\cite{subpitch}
+argued that the tune makes up for structure the six-path table cannot hold.
+The W plane floats, and where an electron lands (V, W or the mesh) changes
+between the tabulated impacts.  The quasi-3D note~\cite{quasi3d} found that
+the floating W sits near $-52$\,V once the crossing of U and V over W is
+included, and that it then collects nothing.
+
+X.~Ning has now published the recipe for \GbadT\ in a repository
+(\texttt{wirecell-field-sim}, sub-directory \texttt{PDHD-APA1})~\cite{ningrepo}:
+the Garfield decks, the patched converter with the tune, the MCMC driver and
+the data.  This note has three aims.
+\begin{enumerate}
+\item Reproduce her work from the repository, step by step
+  (Sec.~\ref{sec:repro}).
+\item Run Garfield on cells of our own choosing: other W potentials,
+  finer impact grids, and phase slices that bring in the crossed U and V
+  planes (Sec.~\ref{sec:garfield}).
+\item Test whether the tune is, in effect, an average of a continuous field
+  response over the neighbourhood of each Garfield impact.  If so,
+  physics fixes the tune and it needs no data fit
+  (Secs.~\ref{sec:averages} and~\ref{sec:fit}).
+\end{enumerate}
+
+The recipes are in \path{garfield.smk} (rules \texttt{gf\_*}).  Garfield runs
+from the \texttt{garfield-sl7.sif} image.  At about 2\,s per electron and 48
+in parallel, a dense impact scan of the 2D cell takes under a minute.
