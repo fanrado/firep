@@ -65,6 +65,9 @@ rule note:
         f"{FIGS}/trackfit-a2-r32933.tex",
         f"{FIGS}/timing-a2-r32933.tex",
         f"{FIGS}/shape-a2-r32933.tex",
+        f"{FIGS}/er-a0-r32933.tex", f"{FIGS}/er-a2-r32933.tex",
+        f"{FIGS}/gain-a0-r32933.tex", f"{FIGS}/gain-a2-r32933.tex",
+        f"{FIGS}/continuity-r32933.tex", f"{FIGS}/continuity-r32933.pdf",
         f"{FIGS}/bend-r32933.tex",
         f"{FIGS}/bend-r32933.pdf",
         f"{FIGS}/l2r-lrbad-r32933.tex",
@@ -1692,6 +1695,107 @@ rule real_trackfit_macros_a2:
     shell:
         "{ENV}; {PY} {input.script} {input.fits} {input.kept} {output} --tag {params.tag}"
         " --duv 0 --induction U,V --good {input.good}"
+
+
+# Electronics response vs field response.
+FEMB_GROUPS = X("$XEROSERE_TOP/reference/dunereco/dunereco/DUNEWireCell/pdhd/"
+                "femb-negpulse-groups-shifted_v2.jsonnet")
+ER_SIDE = {   # per side: anode, triggers, mask, candidate simulations (file stem: name)
+    "a0": dict(anode=A, trig="fit-triggers.txt", mask="mask.npz", gain_ref="G-bad-T",
+               sims={"Pbfloat": "fit-sim-Pbfloat.npz", "G-bad-T": "fit-sim-G-bad-T.npz",
+                     "L2T": "fit-sim-L2T.npz"}),
+    "a2": dict(anode=C, trig="fit-triggers-a2.txt", mask="mask-a2.npz", gain_ref="P-nom",
+               sims={"G-nom": "fit-sim-a2-G-nom.npz", "P-nom": "fit-sim-a2-P-nom.npz"}),
+}
+
+
+# The shaping time per plane: the simulation re-shaped by the ratio of
+# cold-electronics responses, scored with per-channel nuisances.
+rule real_er:
+    input:
+        trig=lambda w: f"{R}/real/{w.run}/{ER_SIDE[w.side]['trig']}",
+        mask=lambda w: f"{R}/real/{w.run}/{ER_SIDE[w.side]['mask']}",
+        sims=lambda w: [f"{R}/real/{w.run}/{f}" for f in ER_SIDE[w.side]["sims"].values()],
+        script="scripts/real_er.py",
+    output:
+        tex=f"{FIGS}/er-{{side}}-{{run}}.tex",
+        pdf=f"{FIGS}/er-{{side}}-{{run}}.pdf",
+    log:
+        f"{R}/logs/real_er-{{side}}-{{run}}.txt",
+    wildcard_constraints:
+        side="a0|a2",
+    params:
+        tag=lambda w: "er" + w.side[1].replace("0", "b").replace("2", "c") + real_tag(w.run)[2:],
+        an=lambda w: ER_SIDE[w.side]["anode"],
+        sims=lambda w: " ".join(f"{k}={R}/real/{w.run}/{f}" for k, f in ER_SIDE[w.side]["sims"].items()),
+        o=lambda w: f"{R}/real/{w.run}/er",
+        step=lambda w: 2 if w.side == "a0" else 6,
+    shell:
+        "{ENV}; {PY} {input.script} {R}/real/{wildcards.run} {input.trig} {params.o} --tag {params.tag}"
+        " --anode {params.an} --mask {input.mask} --step {params.step} {params.sims} > {log}"
+        " && cp {params.o}/er-{params.tag}.tex {output.tex} && cp {params.o}/er-{params.tag}.pdf {output.pdf}"
+
+
+# Per-channel amplitudes over many shots: channel gain vs plane-wide field response.
+rule real_gain:
+    input:
+        trig=lambda w: f"{R}/real/{w.run}/{ER_SIDE[w.side]['trig']}",
+        mask=lambda w: f"{R}/real/{w.run}/{ER_SIDE[w.side]['mask']}",
+        sim=lambda w: f"{R}/real/{w.run}/{ER_SIDE[w.side]['sims'][ER_SIDE[w.side]['gain_ref']]}",
+        groups=FEMB_GROUPS,
+        script="scripts/real_gain.py",
+    output:
+        tex=f"{FIGS}/gain-{{side}}-{{run}}.tex",
+        pdf=f"{FIGS}/gain-{{side}}-{{run}}.pdf",
+    log:
+        f"{R}/logs/real_gain-{{side}}-{{run}}.txt",
+    wildcard_constraints:
+        side="a0|a2",
+    params:
+        tag=lambda w: "ga" + w.side[1].replace("0", "b").replace("2", "c") + real_tag(w.run)[2:],
+        an=lambda w: ER_SIDE[w.side]["anode"],
+        o=lambda w: f"{R}/real/{w.run}/gain",
+    shell:
+        "{ENV}; {PY} {input.script} {R}/real/{wildcards.run} {input.trig} {input.sim} {input.mask}"
+        " {input.groups} {params.o} --tag {params.tag} --anode {params.an} > {log}"
+        " && cp {params.o}/gain-{params.tag}.tex {output.tex} && cp {params.o}/gain-{params.tag}.pdf {output.pdf}"
+
+
+# Charge continuity across the APA boundary: the bad APA's V collection fraction.
+CONT_MODELS = {"Pbfloat": ("fit-sim-Pbfloat.npz", f"{R}/prior/vwfloatm4.71b.json.bz2"),
+               "G-bad-T": ("fit-sim-G-bad-T.npz", BAD), "G-bad": ("fit-sim-G-bad.npz", UNTUNED),
+               "L2T": ("fit-sim-L2T.npz", "runs/real/{run}/l2/lrbad/learned-tn.json.bz2")}
+
+
+rule real_continuity:
+    input:
+        t0=f"{R}/real/{{run}}/fit-triggers.txt",
+        l0=f"{R}/real/{{run}}/fit-lines.csv",
+        m0=f"{R}/real/{{run}}/mask.npz",
+        sims0=lambda w: [f"{R}/real/{w.run}/{v[0]}" for v in CONT_MODELS.values()],
+        frs0=lambda w: [v[1].replace("{run}", w.run) for v in CONT_MODELS.values()],
+        t2=f"{R}/real/{{run}}/fit-triggers-a2.txt",
+        l2=f"{R}/real/{{run}}/fit-lines-a2.csv",
+        m2=f"{R}/real/{{run}}/mask-a2.npz",
+        s2=f"{R}/real/{{run}}/fit-sim-a2-P-nom.npz",
+        f2=f"{R}/prior/vw820m4.71b.json.bz2",
+        script="scripts/real_continuity.py",
+    output:
+        tex=f"{FIGS}/continuity-{{run}}.tex",
+        pdf=f"{FIGS}/continuity-{{run}}.pdf",
+    log:
+        f"{R}/logs/real_continuity-{{run}}.txt",
+    params:
+        tag=lambda w: "ct" + real_tag(w.run)[2:],
+        models=lambda w: " ".join(f"--model0 {k} {R}/real/{w.run}/{v[0]} {v[1].replace('{run}', w.run)}"
+                                  for k, v in CONT_MODELS.items()),
+        o=lambda w: f"{R}/real/{w.run}/cont",
+    shell:
+        "{ENV}; {PY} {input.script} {R}/real/{wildcards.run} {params.o} --tag {params.tag}"
+        " --a0 {input.t0} {input.l0} {input.m0} {params.models}"
+        " --a2 {input.t2} {input.l2} {input.m2} {input.s2} {input.f2} > {log}"
+        " && cp {params.o}/continuity-{params.tag}.tex {output.tex}"
+        " && cp {params.o}/continuity-{params.tag}.pdf {output.pdf}"
 
 
 rule real_trackfit_macros:

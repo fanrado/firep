@@ -917,6 +917,42 @@ azimuth-scan groups, whose x ranges differ by 130 mm, show it at the same x.
 - **Removed:** the old extrapolated-beam control rules
   (`real_depos_fit_ctrl`, `real_sim_fit_ctrl`).
 
+### Electronics response vs field response (`real_er`, `real_gain`, `real_continuity`)
+
+There is no per-channel pulser calibration; the simulation uses a nominal
+14 mV/fC and 2.2 µs everywhere. Three data-driven separations:
+
+1. **Shaping time per plane** (`real_er.py`): the simulation is re-shaped by
+   the ratio of cold-electronics spectra, ER(τ)/ER(2.2), regularised, and
+   scored with per-channel nuisances.
+   - Best τ: control W 2.03–2.13, U 2.29–2.34, V 2.02–2.14 µs; bad APA
+     V 2.17 (L2T), U 2.08–2.18 µs.
+   - Residual changes are < 0.15% over 2.0–2.4 µs, so the scan is shallow
+     (±0.15 µs). There is no common shift, so the plane shape differences
+     are not electronics.
+2. **Per-channel gain** (`real_gain.py`): amplitude per channel relative to
+   the collection-plane profile, over all shots.
+   - The collection channels' spread is 2.2% (repeatable 0.98), which
+     bounds the gain spread.
+   - Induction plane factors vs P-nom are U 1.011 and V 1.040 (vs G-nom 1.05
+     and 1.08). They are model dependent, hence FR.
+   - Induction channel scatter (5–9%) repeats from shot to shot: sub-pitch
+     impact dependence sampled by the repeated scan paths (or wire
+     positions), not gain.
+   - The front-end-group test (64-channel groups mixing U/V/W) is
+     inconclusive: the laser covers too few groups.
+3. **Charge continuity across the APA boundary** (`real_continuity.py`):
+   signed collection integrals (sum rule) on anode 2's W and the bad APA's V,
+   extrapolated in z to the gap (z_b = 2312, from 150–600 mm).
+   - **f_V = 0.875 ± 0.004**, independent of the normalising model (four
+     agree to 0.006). It assumes equal collection-plane gains (same settings).
+   - Models: P_b(float) 0.788, L2T 0.795, G-bad-T 0.694, G-bad 0.698. All
+     send too much charge past V (to W or the mesh).
+   - This is consistent with W being 2× weaker in the data than in P(float).
+   - It is the absolute constraint the learner lacked (it was normalised to
+     the prior's V). **Next: add f_V as a constraint** (a sum-rule prior) in
+     the correction fit, e.g. Σ_k w_k f_k = f_V.
+
 ### Laser run conditions and quality categories (pending, from David Rivera)
 
 Some runs had **intentionally changing laser conditions**: attenuation,

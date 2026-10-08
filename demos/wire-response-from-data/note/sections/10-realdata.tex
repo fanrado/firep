@@ -757,3 +757,116 @@ amplitude difference above.  The control thus confirms both lessons:
     text) and its prior \fr{P-nom}.}
   \label{fig:paths-lrnom}
 \end{figure}
+
+\subsection{Electronics or field response?}
+\label{sec:er}
+
+Every simulation here convolves the field response with one electronics
+response: the cold-electronics shaper at its nominal 2.2\,$\mu$s and
+14\,mV/fC, the same for every channel.  No per-channel pulser calibration
+is at hand.  So whatever differs between data and simulation could belong
+to the electronics as well as to the field.  The two are separated here in
+three ways, each using a property one of them has and the other lacks.
+
+\paragraph{The shaping time, plane by plane.}
+The electronics is common to all planes; the field response is not.  A
+collection plane's field response is a short unipolar spike, so its pulse
+shape is mostly the shaper's.  Each simulated shot is re-shaped from 2.2
+to $\tau$ by the ratio of the two cold-electronics spectra, with no new
+simulation, and scored with the per-channel nuisances (\texttt{real\_er}).
+On the control, the best shaping times are:
+\begin{itemize}
+\item W (collection): $\ercdcjddGnomWBest$ ($\ercdcjddPnomWBest$)\,$\mu$s
+  for \Gnom\ (\fr{P-nom});
+\item U: $\ercdcjddGnomUBest$ ($\ercdcjddPnomUBest$)\,$\mu$s;
+\item V: $\ercdcjddGnomVBest$ ($\ercdcjddPnomVBest$)\,$\mu$s.
+\end{itemize}
+On the bad APA, V (collection) prefers $\erbdcjddLtwotVBest$\,$\mu$s with the
+learned response and U prefers $\erbdcjddLtwotUBest$\,$\mu$s.  Every
+preference is within about 0.15\,$\mu$s of nominal, and the residuals
+change by under 0.15\% of the signal across 2.0--2.4\,$\mu$s.  The bad APA's
+W, weak and dominated by its field response, scatters (1.6--2.6\,$\mu$s
+depending on the model) and is not used.  The data show no common shift of
+the shaper, so the plane-to-plane shape differences are not electronics.
+The scan is shallow, though: it constrains the shaping time to roughly
+$\pm0.15\,\mu$s, not better.
+
+\paragraph{Channel gain against plane-wide response.}
+An electronics gain belongs to a channel; a field response belongs to a
+plane.  Over many shots, each channel's best-fit amplitude is divided by
+the ionization profile read from the collection plane at the same point of
+the track (\texttt{real\_gain}).  This gives, channel by channel, the
+amplitude relative to collection, data over model.  On the control
+(\fr{P-nom} as model, $\gacdcjddWN$ W channels):
+\begin{itemize}
+\item the collection plane's channels scatter by $\gacdcjddWSpread$ about
+  their neighbours, and the pattern repeats between even and odd shots
+  (correlation $\gacdcjddWCorr$).  This bounds the per-channel gain spread
+  at about 2\%;
+\item the induction planes stand above collection by a plane-wide factor
+  of U $\gacdcjddURatio$ and V $\gacdcjddVRatio$ for \fr{P-nom}; for \Gnom\
+  the factors are larger (about 1.05 and 1.08).  A gain would not depend on
+  the model, so the plane-level difference is field-response information:
+  \fr{P-nom} describes the nominal induction amplitudes better than \Gnom;
+\item their channels scatter more ($\gacdcjddUSpread$, $\gacdcjddVSpread$),
+  repeatably ($\gacdcjddUCorr$, $\gacdcjddVCorr$).  The scan repeats a few
+  beam paths, so each wire is crossed at the same sub-pitch position shot
+  after shot.  This repeated pattern is the induction response's dependence
+  on impact position (or the wires' true positions), not electronics: the
+  collection plane, insensitive to impact position, shows only 2\%.
+\end{itemize}
+A test with the 64-channel front-end groups, whose U, V and W channels
+share ASICs, would separate a gain from a field response directly.  The
+laser covers too few groups on two planes at once for it to be conclusive.
+
+\paragraph{Charge continuity across the APA boundary.}
+The laser beam runs from anode~2 into the bad APA across the gap between
+them, so its ionization per millimetre is continuous there.  By the sum
+rule, the signed integral of a collection signal is the net collected
+charge, whatever the shape of the field response.  On each side, the
+collected charge relative to the simulation (with its own collection
+plane: W on anode~2, V on the bad APA) is extrapolated to the boundary by a
+straight line in $z$, using 150--600\,mm from the gap, beyond the masked
+track ends (\texttt{real\_continuity}).  Both collection planes are read
+with collection settings, so their gains should match.  Their ratio,
+corrected by each model's own collection fraction, is the bad APA's V
+collection fraction:
+\[
+  f_V = \ctdcjddFV \pm \ctdcjddFVerr\ \text{(stat.)}
+\]
+over $\ctdcjddN$ shots fitted on both anodes, with a shot-to-shot spread of
+$\ctdcjddFVshotspread$.  The result does not depend on which model
+normalises the bad APA: the four tried agree to $\ctdcjddFVmodelspread$.
+This sum-rule measurement no electronics shape can mimic; it assumes only
+that the two collection planes' gains are equal, to the few-percent level
+of the channel spread.
+
+\noindent The models collect less:
+\begin{itemize}
+\item \Pbfr{$\vfl$}: $\ctdcjddFmodelPbfloat$;
+\item the learned correction: $\ctdcjddFmodelLT$;
+\item \GbadT: $\ctdcjddFmodelGbadT$ (\Gbad\ $\ctdcjddFmodelGbad$).
+\end{itemize}
+The remainder of the charge ends on the floating W and on the grounded
+mesh behind it.  In the data about one electron in eight misses V; in the
+physical floating model about one in five, and in the tuned Garfield model
+nearly one in three.  This fits the waveforms: the data's W signal is about
+half what \Pfr{$\vfl$} predicts (Sec.~\ref{sec:shapes}), and fewer electrons
+passing close to W means both a smaller W signal and more charge on V.  The
+learned correction moved charge away from the impact positions near W,
+which is the right direction.  But it was normalised to the prior's V
+signal and so could not see the absolute collection.  The continuity
+measurement now supplies that missing constraint, for the next correction
+fit.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{continuity-r32933}
+  \caption{Charge continuity across the APA boundary, run 32933.  Left: one
+    shot's collected charge (data over simulation, signed integrals) on
+    anode~2's W and the bad APA's V against $z$, with the straight lines
+    extrapolated to the gap.  Right: the bad APA's V collection fraction per
+    shot, normalised to each of four models (dashed: the models' own
+    fractions).}
+  \label{fig:continuity}
+\end{figure}
