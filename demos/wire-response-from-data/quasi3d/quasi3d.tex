@@ -1,0 +1,72 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\geometry{margin=1in}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\graphicspath{{figs/}}
+
+% FR names shared with the laser note.  Numbers are macros written by the
+% recipes (../Snakefile, rules q3d_plots and q3d_frplots).
+\input{../note/names}
+\IfFileExists{figs/q3d.tex}{\input{figs/q3d}}{}
+\IfFileExists{figs/q3d-diag.tex}{\input{figs/q3d-diag}}{}
+\IfFileExists{figs/q3d-fr.tex}{\input{figs/q3d-fr}}{}
+\IfFileExists{figs/w3d.tex}{\input{figs/w3d}}{}
+\IfFileExists{figs/q3v.tex}{\input{figs/q3v}}{}
+\IfFileExists{figs/q3v-why.tex}{\input{figs/q3v-why}}{}
+
+\title{Quasi-3D field response of crossed wire planes:\\
+  phase slices and crossed periodic rows for ProtoDUNE-HD}
+\author{Brett Viren}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+  The 2D field-response model puts every wire plane's wires directly above one
+  another.  In the detector, U and V cross W at $\pm35.7^\circ$, so an
+  electron's position relative to each plane's wires changes along the W wire.
+  We solve two quasi-3D models of the PDHD wire stack: a family of 2D
+  \emph{phase slices}, in which U and V keep their pitch but are shifted to
+  their local positions at each height along W; and a 3D \emph{crossed} model
+  in which each plane is an exactly harmonic periodic row in its own rotated
+  frame.  With nominal biases both collect every electron on W, as in 2D,
+  though some on a neighbouring W wire.  With W floating they change it qualitatively.  The
+  collected fractions are set by an electron's position relative to the U
+  and V wires, not the W wire.  U collects about \qdBadFloatCrossedU\% of
+  electrons.  The mesh collects \qdBadFloatCrossedMesh\% instead of
+  \qdBadFloatAlignedMesh\%.  Averaged along W, the mixture is nearly the same
+  at every W impact position.  The floating equilibrium moves from
+  \qdVfloatAligned\ to \qdVfloatCrossed\,V.  The phase slices agree with the
+  crossed model throughout, so the 2D machinery can produce quasi-3D field
+  responses.  We do this and average them along W.  For the bad APA the
+  responses change substantially.  Even for the good APA the averaged
+  responses differ from the aligned ones by 11--19\% after shaping.  A full
+  3D solver, with the along-wire charge variation built into its analytic
+  basis, confirms this and shows that the phase slices reproduce the 3D
+  responses to within a few percent when averaged along U, V or W.
+\end{abstract}
+
+\tableofcontents
+
+\input{sections/01-intro}
+\input{sections/02-models}
+\input{sections/03-landing}
+\IfFileExists{figs/q3d-fr.tex}{\input{sections/04-response}}{}
+\input{sections/06-full3d}
+\IfFileExists{figs/q3v.tex}{\input{sections/08-vfloat}}{}
+\input{sections/05-discussion}
+\input{sections/99-bib}
+
+\end{document}

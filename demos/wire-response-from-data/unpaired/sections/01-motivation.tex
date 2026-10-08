@@ -1,0 +1,48 @@
+\section{Why drop the pairing}
+\label{sec:motivation}
+
+The laser note~\cite{wrfd} fits the bad APA's field response (FR) shot by
+shot.  It builds each shot's ionization $\lambda_i$, simulates it with a
+candidate response $\theta$, and compares the result $m(\theta;\lambda_i)$
+with the recorded waveforms $d_i$ of the same shot:
+\begin{equation}
+  \hat\theta = \arg\min_\theta \sum_i
+    \big\| d_i - m(\theta;\lambda_i) \big\|^2_{\Sigma}.
+  \label{eq:paired}
+\end{equation}
+This is a \emph{paired} fit.  Its power comes from knowing $\lambda_i$, and so
+does its weakness: anything wrong in $\lambda_i$ appears as a residual that
+the fit attributes to $\theta$.  On the real laser data, $\lambda_i$ has
+proven hard to know:
+\begin{itemize}
+\item the ionization is about 100 times a MIP's.  Most shots saturate the
+  bad APA's V plane, and saturation spreads baseline shifts across front-end
+  groups.  In run 32933, 130 of 509 shots survive a saturation veto;
+\item the intensity varies by tens of percent along a track and from shot to
+  shot, so one amplitude per shot does not fit;
+\item the logged beam direction is off by a nearly constant 37\,mrad, and the
+  port position across the beam must be fitted;
+\item the drift-time profile bends at a fixed drift coordinate (space charge
+  or a field-cage defect), so the line is not a line;
+\item only five laser files fire into the bad APA, none within 10$^\circ$ of
+  any plane's wires, so laser geometry cannot separate impact positions;
+\item cosmic rays cross the beam corridor and must be masked.
+\end{itemize}
+Every item is a way the paired prediction differs from the event, for reasons
+that have nothing to do with the response.
+
+Cosmic muons have none of the laser's intensity problems.  They are close to
+minimum ionizing, plentiful at a surface detector, spread over the whole
+APA, and arrive at all angles at all times.  Their drawback is the reverse
+of the laser's: nobody knows $\lambda_i$ in advance.  A simulated muon will
+not match a recorded muon.
+
+So the question is: \textbf{can $\theta$ be fitted by comparing a simulated
+\emph{population} with a recorded \emph{population}, with no event-to-event
+correspondence?}  The rest of this note sketches how.
+Section~\ref{sec:pairing} states the problem and the range between paired and
+unpaired.  Section~\ref{sec:muons} looks at what a muon gives on the bad APA.
+Section~\ref{sec:templates} proposes the main construction,
+Sec.~\ref{sec:distribution} the more general distribution-matching
+alternatives, Sec.~\ref{sec:degeneracies} what can go wrong, and
+Sec.~\ref{sec:plan} a staged plan that reuses the laser study's machinery.

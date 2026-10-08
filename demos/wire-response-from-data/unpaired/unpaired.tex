@@ -1,0 +1,57 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\geometry{margin=1in}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\graphicspath{{figs/}}
+
+% FR names shared with the laser note (../note, Sec. 2.3).
+\input{../note/names}
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\todo}[1]{\textbf{[#1]}}
+
+\title{Fitting a field response without paired data:\\
+  cosmic muons on the ProtoDUNE-HD bad APA}
+\author{Brett Viren}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+  Exploratory draft.  The laser study fits a field response by simulating
+  each laser shot and comparing it with the same shot in the data.  That
+  pairing is what makes laser data hard to use.  This note asks how to fit the
+  response when no simulated event corresponds to any recorded one, so that
+  cosmic muons can be the source.  It sets out a range of options from
+  fully paired to fully unpaired.  It proposes a central construction:
+  forward-folded, charge-normalised waveform templates, conditioned on track
+  geometry measured on the collection plane.  It lists the degeneracies this
+  opens and the controls that close them.  Downward cosmic muons on the bad
+  APA's vertical W wires also give what the laser could not: tracks at a
+  fixed impact position.
+\end{abstract}
+
+\tableofcontents
+
+\input{sections/01-motivation}
+\input{sections/02-pairing}
+\input{sections/03-muons}
+\input{sections/04-templates}
+\input{sections/05-distribution}
+\input{sections/06-degeneracies}
+\input{sections/07-plan}
+\input{sections/99-bib}
+
+\end{document}

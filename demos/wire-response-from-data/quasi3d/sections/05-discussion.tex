@@ -1,0 +1,74 @@
+\section{What this changes}
+\label{sec:discussion}
+
+\paragraph{For a nominal APA the landing is unchanged, the response perhaps
+not.}  Phase slices and crossed planes both collect every electron on W.
+But in 3D, \qdMovedCrossed\% of them end on a W wire other than the nearest
+at the response plane.  The slice-averaged induction responses also differ
+from the aligned ones by \qfrGoodUDiff--\qfrGoodVDiff\% after shaping (Sec.~\ref{sec:response}).
+Full 3D weighting potentials confirm this (Sec.~\ref{sec:full3d}).  The aligned 2D
+response is biased for every APA, not only the bad one.
+
+\paragraph{For the bad APA the 2D model gets the landing wrong in kind.}
+\begin{itemize}
+\item \emph{Which wire decides.}  V and mesh landing are set by the position
+  relative to the V wires, and U landing by the position relative to U.  A
+  W-indexed response (what Wire-Cell simulates and deconvolves) should
+  therefore see, at every W impact, a near-constant mixture of V-collected,
+  mesh-collected and U-collected paths.  It should not see bands in $u$.
+\item \emph{U collects.}  About \qdBadFloatCrossedU\% of electrons end on U
+  wires in both quasi-3D models.  So the bad APA's U signal has a unipolar
+  component the 2D model lacks.  This is a prediction to test on data: the
+  net charge on U for MIP tracks on anode 0, against anode 2, where it should
+  be zero.  It may bear on the laser note's finding that \GbadT's U peak is
+  70\% above \Gnom's.
+\item \emph{The mesh takes less.}  \qdBadFloatCrossedMesh\% instead of
+  \qdBadFloatAlignedMesh\% at the respective floating equilibria, and the
+  equilibrium moves from \qdVfloatAligned\ to \qdVfloatCrossed\,V.  The
+  arithmetic of the sub-pitch note (six samples give the mesh 10\% at the
+  floating equilibrium against 18.7\%, matching $f_6 \approx 2.1$) used the
+  2D numbers.  It needs redoing with these, and with whatever the mesh's real
+  position is.
+\end{itemize}
+
+\paragraph{Phase slices are a practical route.}  The slices agree with the
+crossed model to a fraction of a percent in every landing fraction, at every
+$V_W$, and on the maps.  They need nothing but the 2D solver, with lattice
+offsets.  So the existing 2D field-response chain (drift and weighting solves,
+Ramo currents, \texttt{firep\_to\_wct}) can produce quasi-3D responses
+directly.  Section~\ref{sec:response} does this.  The full 3D solver of
+Sec.~\ref{sec:full3d} shows the slice average reproduces the 3D responses to
+a few percent, so the slices are a validated shortcut.
+
+\paragraph{Caveats.}
+\begin{itemize}
+\item G's phase relative to W is assumed (aligned).  Since U landing is
+  G's shadow missing, a G offset would matter even in the aligned model.
+  This should be checked against the APA drawings.
+\item The mesh is a plane at a fixed potential, at a position that is not
+  confirmed.
+\item The slices ignore $\partial_z$ and the stretch of the U/V lattice across
+  $x$.  The crossed model ignores along-wire charge variation.  The two agree,
+  which bounds both approximations for the landing.
+\item The PDHD handedness of U and V relative to firep's frame only swaps
+  their roles in the figures.
+\end{itemize}
+
+\paragraph{Next.}
+\begin{enumerate}
+\item Test the good-APA response differences on nominal-APA data (anode 2
+  laser and muons).
+\item Feed the slice-averaged responses (Sec.~\ref{sec:response}) to WCT, in
+  place of \Pfr{$\vfl$}, in the laser note's closed-loop and real-data
+  comparisons.  Does the bad APA's real W and U data prefer them?
+\item Redo the floating-equilibrium and mesh-depth scans with the slice
+  model.
+\item Test the U net-charge prediction on cosmic muons (the unpaired note's
+  minimal reconstruction suffices).
+\end{enumerate}
+
+\paragraph{Reproducing.}  From \texttt{demos/wire-response-from-data}:
+\texttt{snakemake -c64 q3d\_note} (landing maps, scans, floating equilibria
+and slice responses on 64 cores take tens of minutes; the SIREN check needs a
+GPU torch, \texttt{config.yaml:quasi3d.gpu\_python}).  Code:
+\texttt{src/firep/crossed.py}, \texttt{scripts/quasi3d*.py}.

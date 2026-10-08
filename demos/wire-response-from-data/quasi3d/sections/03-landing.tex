@@ -1,0 +1,194 @@
+\section{Where electrons land}
+\label{sec:landing}
+
+\subsection{Along one W wire}
+
+Figure~\ref{fig:maps} is the firep landing plot with the extra coordinate:
+the landing electrode against impact $u$ across W wire 0 and height $z$
+along it.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{q3d-maps}
+  \caption{Landing electrode against impact across W wire 0 ($u$) and height
+    along it ($z$), for the three models (columns) and three configurations
+    (rows).  Floating: each model at its own floating equilibrium.  Thin white
+    lines: the Garfield impact positions.}
+  \label{fig:maps}
+\end{figure}
+
+\begin{description}
+\item[Good APA.]  All three models collect every electron on W.  The phase
+  slices and crossed planes put \qdGoodCrossedV\% on V, isolated electrons
+  that land on a V wire, against none in the aligned model.  For the
+  nominal configuration the 2D model is confirmed.
+\item[Bad APA, aligned 2D.]  Bands in $u$ alone, as in the laser note.
+\item[Bad APA, slices and crossed.]  The bands become diagonal stripes.  The
+  boundaries between V-, W- and mesh-landing follow the V wire direction
+  across the $(u, z)$ plane.  A narrow stripe along the U direction lands on
+  U, which never happens in the aligned model.  The two quasi-3D models agree
+  closely.  The slices' stair steps are their $z$ sampling, and their slopes
+  differ slightly because a slice keeps U and V at pitch $p$ across $x$.
+\end{description}
+
+\noindent The U landing is the G plane's shadow, missing.  The aligned 2D
+model shows it directly when G alone is shifted across U.  With G a quarter
+or half pitch off, U collects \qdShiftZeroGhalfU\% at $V_W = 0$ and
+\qdShiftFloatGhalfU\% at the crossed floating potential, close to the
+quasi-3D values.  The same shift also rearranges V, W and mesh landing in
+the aligned model (at $V_W = 0$ and half a pitch: V \qdShiftZeroGhalfV\%,
+W \qdShiftZeroGhalfW\%, mesh \qdShiftZeroGhalfMesh\%).  So even the 2D
+model's landing map depends on a relative phase it fixes by assumption.  In the aligned
+model the G wires sit directly above the U wires, so the field lines that
+would end on a U wire start behind a G wire and end there or on G.  In 3D the
+vertical G wires cross the slanted U wires, and that shadow no longer
+protects U.  With nominal biases U is transparent regardless.  With W at 0 or
+floating, the potentials around V change and U's transparency margin is
+lost.  Field lines directly above a U wire end on it.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{q3d-wires}
+  \caption{Crossed model, W floating: the same map on the eight W wires.  Each
+    sees the U/V crossing pattern at a different phase.}
+  \label{fig:wires}
+\end{figure}
+
+\subsection{What decides the landing}
+
+Figure~\ref{fig:phases} shows the landing probability against the start
+position relative to two planes' wires at once.  V landing and mesh
+landing depend on the position relative to the V wires.  The position
+relative to W enters only as a step at the W wire, where electrons go to
+one side or the other of it.  U landing depends only on the position relative
+to the U wires: electrons within about $\pm0.07$ pitch of the line above a U
+wire.  So in the bad APA the collection pattern is set by U and V, and the W
+impact position, the coordinate the W response is indexed by, hardly matters.
+This confirms the second premise of the sub-pitch note~\cite{subpitch}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{q3d-phases}
+  \caption{Crossed model, random starts: probability of landing on V, the
+    mesh and U against the start position relative to two planes' wires.
+    Top: $V_W = 0$; bottom: floating.}
+  \label{fig:phases}
+\end{figure}
+
+\subsection{Averaged along a wire direction: the 2D landing models}
+
+Averaging over $z$ and over W wires at fixed W impact $u$ gives the landing
+model a 2D, W-indexed description should use
+(Fig.~\ref{fig:average}).  For the floating W the two quasi-3D models give
+an almost flat mixture: at every W impact, about \qdBadFloatCrossedV\% on V,
+\qdBadFloatCrossedMesh\% on the mesh and \qdBadFloatCrossedU\% on U.  The
+aligned model instead puts all its mesh landing (\qdBadFloatAlignedMesh\%)
+in the outer tenth of the pitch.  At $V_W = 0$ the W landing keeps a mild
+dependence on $u$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{q3d-average}
+  \caption{Landing fractions against W impact, averaged along W and over
+    W wires.}
+  \label{fig:average}
+\end{figure}
+
+The same can be done for the other two planes.  Figures~\ref{fig:averageu}
+and~\ref{fig:averagev} plot the landing fractions against the start impact
+across the U wires and across the V wires, averaged along those wires.  These
+are the landing models a U- or V-indexed description should use.  In the
+crossed model each electron is binned by its 3D position relative to the
+plane's wires; over a start grid several pitches wide in both directions,
+that averages along them.  In the phase slices the impact is measured
+\emph{in the slice}, where U and V keep their pitch across $x$ and are
+shifted by $\delta_P(m, z)$.  Binning slices by the 3D position instead
+splits the U band into two spurious lobes, because the slice's U lattice
+departs from the 3D one away from the W wire.  In the aligned model the U and
+V wires are over the W wire, so their impact is the W impact, and its panels
+repeat Fig.~\ref{fig:average}.
+\begin{itemize}
+\item \emph{Across U}: the U landing found in Sec.~\ref{sec:landing} is a
+  band within about $\pm0.07$ pitch of the U wire.  There U collects up to
+  half of the electrons (W floating) and V the rest.  Elsewhere the mixture is
+  flat, as across W.
+\item \emph{Across V}: this is the coordinate that decides.  V collects
+  nearly everything over the middle of the V cell, and the mesh (and, at
+  $V_W = 0$, W) takes the edges, $|u_V| \gtrsim 0.35$, in bands about
+  0.1 pitch wide.  This is the banded structure the aligned model has against
+  the W impact, with smoother edges.  In 3D it belongs to the V coordinate
+  (Sec.~\ref{sec:landing}, Fig.~\ref{fig:phases}).
+\item The phase slices and the crossed model agree across U and V as they do
+  across W.  The crossed model's U band is a little narrower and taller, as
+  in the full-3D charges of Sec.~\ref{sec:full3d}.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{q3d-average-u}
+  \caption{Landing fractions against the impact across the U wires, averaged
+    along U.}
+  \label{fig:averageu}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{q3d-average-v}
+  \caption{Landing fractions against the impact across the V wires, averaged
+    along V.}
+  \label{fig:averagev}
+\end{figure}
+
+\begin{center}
+\small
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+configuration & model & V & W & mesh & U & G \\
+\midrule
+bad, $V_W=0$ & aligned & \qdBadZeroAlignedV & \qdBadZeroAlignedW & \qdBadZeroAlignedMesh & \qdBadZeroAlignedU & \qdBadZeroAlignedG \\
+             & slices  & \qdBadZeroSliceV & \qdBadZeroSliceW & \qdBadZeroSliceMesh & \qdBadZeroSliceU & \qdBadZeroSliceG \\
+             & crossed & \qdBadZeroCrossedV & \qdBadZeroCrossedW & \qdBadZeroCrossedMesh & \qdBadZeroCrossedU & \qdBadZeroCrossedG \\
+bad, floating & aligned ($\qdVfloatAligned$\,V) & \qdBadFloatAlignedV & \qdBadFloatAlignedW & \qdBadFloatAlignedMesh & \qdBadFloatAlignedU & \qdBadFloatAlignedG \\
+             & slices ($\qdVfloatSlice$\,V)  & \qdBadFloatSliceV & \qdBadFloatSliceW & \qdBadFloatSliceMesh & \qdBadFloatSliceU & \qdBadFloatSliceG \\
+             & crossed ($\qdVfloatCrossed$\,V) & \qdBadFloatCrossedV & \qdBadFloatCrossedW & \qdBadFloatCrossedMesh & \qdBadFloatCrossedU & \qdBadFloatCrossedG \\
+good         & aligned & \qdGoodAlignedV & \qdGoodAlignedW & \qdGoodAlignedMesh & \qdGoodAlignedU & \qdGoodAlignedG \\
+             & slices  & \qdGoodSliceV & \qdGoodSliceW & \qdGoodSliceMesh & \qdGoodSliceU & \qdGoodSliceG \\
+             & crossed & \qdGoodCrossedV & \qdGoodCrossedW & \qdGoodCrossedMesh & \qdGoodCrossedU & \qdGoodCrossedG \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent Landing fractions in percent.
+
+\subsection{Against $V_W$}
+
+Figure~\ref{fig:scan} repeats the right panel of the firep landing plot for
+the three models.  The floating equilibrium, the least negative $V_W$ at
+which W collects nothing, is \qdVfloatAligned\,V aligned,
+\qdVfloatSlice\,V for the slices and \qdVfloatCrossed\,V crossed.  The mesh
+fraction peaks near the equilibrium in every model, but lower in the
+quasi-3D ones.  U's share grows steadily as W is made more negative.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{q3d-scan}
+  \caption{Fractions landing on V, W, the mesh and U against $V_W$ for the
+    three models; vertical lines mark each model's floating equilibrium.}
+  \label{fig:scan}
+\end{figure}
+
+\subsection{Transit times}
+
+In the aligned model, transit time is a single curve per landing class
+against $u$.  In 3D it is spread by the position along W
+(Fig.~\ref{fig:time}).  Mesh-bound electrons arrive 10--15\,$\mu$s after
+V-collected ones in both.  U-bound electrons arrive first, since U is
+the plane nearest the response plane.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{q3d-time}
+  \caption{Transit time from $y = 100$\,mm against W impact by landing
+    class: crossed model (cloud over $z$ and wires), aligned model
+    (outlined points).}
+  \label{fig:time}
+\end{figure}

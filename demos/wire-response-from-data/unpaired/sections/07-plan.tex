@@ -1,0 +1,99 @@
+\section{A staged plan}
+\label{sec:plan}
+
+Follow the laser study's discipline: sim-to-sim first, with a hidden truth,
+then real data on a control, then the bad APA.  The new element is that the
+pseudo-data and the model are \emph{independent} simulated populations
+(different seeds, and deliberately different generators in later stages),
+so that no stage secretly pairs them.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lp{0.38\textwidth}p{0.42\textwidth}@{}}
+\toprule
+stage & pseudo-data $\to$ model & tests \\
+\midrule
+U0 & \Pfr{$\vfl$}, seed A $\to$ firep basis, seed B
+   & closure; template statistics; NNLS on templates \\
+U1 & as U0, with noise overlay and the real reconstruction chain
+   & forward folding of selection and alignment \\
+U2 & physical projection of \GbadT\ (B2$'$) $\to$ composition basis
+   & learner~2 on templates; impact bins from wire-parallel patches \\
+U3 & U2 with a generator mismatch (flux, momentum spectrum, delta rays)
+   & robustness: does $\theta$ move? \\
+U4 & real anode 2 (and 1, 3) $\to$ \Gnom
+   & null test on data \\
+U5 & real anode 0 $\to$ bad-APA basis
+   & the measurement; $V_W(t)$ in time slices \\
+U6 & U5 result $\to$ laser shots
+   & held-out prediction across sources \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+U2 compares directly with the laser note's learner~2 table.  The question is
+whether wire-parallel muon patches recover the impact-bin weights that the
+laser could only constrain in their impact average.
+
+\subsection{What exists and what is new}
+
+Reused from the laser study: the bad-APA firep cell and priors
+(\texttt{firep/bad-apa-drift.yaml}, \texttt{firep\_to\_wct.py}), component
+responses (\texttt{component\_fr.py}), the NNLS fitter
+(\texttt{learner2.py}), the beam fit as the template for segment fitting
+(\texttt{track\_fit.py}), raw-data conditioning (\texttt{rawdata.py}), and
+the WCT simulation configuration (\texttt{cfg/}).
+
+New:
+\begin{itemize}
+\item a muon segment generator writing WCT depo files: a flat line
+  generator first (or WCT's own track depo source), Geant4 depos later for
+  delta rays;
+\item patch finding, selection and alignment on V (and U), the same code for
+  data and simulation;
+\item template building (Eq.~\eqref{eq:template}) with a bootstrap covariance;
+\item a spill-in study: induced fraction in a window from charge placed
+  outside it, per plane, to set guard sizes (Sec.~\ref{sec:muons-spill});
+\item the template fit: NNLS over components, and WCT in the loop for
+  learner~1;
+\item noise overlay from real readouts;
+\item later, a data/simulation patch classifier as a diagnostic.
+\end{itemize}
+
+\subsection{Related practice}
+
+Averaging muon waveforms in bins of track angle and comparing them with
+simulation is an established way to validate, and in places tune, wire
+responses in LArTPCs.  MicroBooNE~\cite{ubsp2} and ICARUS~\cite{icarus-shape}
+have done this \todo{verify both references and what exactly each fitted}.
+What is proposed here goes further in three ways: a physically constrained
+response basis (firep compositions and boundary conditions) rather than
+ad hoc shape corrections; forward folding of the whole selection; and
+wire-parallel patches to resolve impact dependence.
+
+\subsection{Decisions and open questions}
+
+Settled:
+\begin{itemize}
+\item \emph{Minimal reconstruction only}
+  (Sec.~\ref{sec:muons-reco}).  No signal processing, no 3D imaging, no
+  flash matching: each of these deconvolves or otherwise assumes a response.
+\item \emph{Cosmic data exist} before, after and interleaved with the 2024
+  laser runs.  Interleaved cosmics are the first choice: same bad-APA state,
+  same HV, and a direct muon-versus-laser comparison over the same hours.
+\item \emph{Drift distance is a per-patch fit parameter}, not a selection
+  (Sec.~\ref{sec:muons-t0}).
+\item \emph{Wire positions} are taken as uniform and parallel to well under
+  a pitch; residual sag is a smooth nuisance (Sec.~\ref{sec:muons-wires}).
+\end{itemize}
+Open:
+\begin{enumerate}
+\item The specified tolerance on wire endpoint placement, and any
+  measurement of U/V sag on the PDHD APAs.
+\item The diffusion model to use for the per-patch width-to-distance
+  relation, and whether cathode crossers in the interleaved cosmics are
+  numerous enough to calibrate it.
+\item How the sub-pitch structure of the bad APA's response (the companion
+  note~\cite{subpitch}) changes what the templates should be indexed by.
+\end{enumerate}

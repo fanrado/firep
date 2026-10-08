@@ -1,0 +1,118 @@
+\section{What six samples get wrong}
+\label{sec:consequences}
+
+\subsection{Landing fractions}
+
+Weight each tabulated path by its hat function (Sec.~\ref{sec:wct}), and
+count the fraction of electrons that the simulation and the signal processing
+effectively send to each electrode.  Compare with firep's 942-launch truth:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccc@{\qquad}ccc@{}}
+\toprule
+& \multicolumn{3}{c}{$V_W = 0$} & \multicolumn{3}{c}{floating, $\approx -46$\,V} \\
+& V & W & mesh & V & W & mesh \\
+\midrule
+firep, 942 launches & 71.5\% & 20.4\% & 7.6\% & 80.9\% & 0 & 18.7\% \\
+six point samples   & 70\%   & 20\%   & 10\%  & 90\%   & 0 & 10\% \\
+six bin averages    & \multicolumn{3}{c}{exact} & \multicolumn{3}{c}{exact} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent (Point samples with the 0-pitch path nudged off the stagnation
+line, as in the laser note.  The remaining 0.4\% lands on the grid G.)
+
+At $V_W = 0$, Garfield's samples happen to land in proportion to the true
+bands.  At the floating equilibrium they do not.  The V/mesh boundary at
+0.406$p$ lies just past the 0.4 sample, so five samples land on V and only
+the 0.5 sample, with half weight, lands on the mesh.  The six-sample
+representation then has \emph{half} the mesh-collected electrons it should.
+
+\subsection{The MCMC factors}
+
+Compare this with what the MCMC tuning did to the $V_W = 0$ paths
+(the laser note; X.~Ning's slides~\cite{ning2025}):
+\begin{itemize}
+\item the 0.4-pitch path (W-collected at $V_W = 0$) scaled by $f_5 \approx
+  0.01$, i.e.\ removed.  A floating W collects nothing;
+\item the 0.5-pitch path (mesh-collected) scaled by $f_6 \approx 2.1$.  The
+  floating equilibrium needs $18.7\%/10\% \approx 1.9$ times the mesh
+  fraction that this one sample can carry.
+\end{itemize}
+The arithmetic matches.  It suggests that the tuning moved weight from the
+W-collection sample to the only mesh sample available, because the
+basis had nowhere else to put it.  It is not proof: the tuned factors were
+applied to W's currents only, the 0.5 path was also stretched by about 1.9
+in time, and the floating potential and mesh depth are firep estimates.  But
+it makes the premise worth testing directly (Sec.~\ref{sec:confirm}).
+
+\subsection{Bin averaging, and diffusion}
+
+The laser note's \texttt{firep\_to\_wct.py --bin-average} replaces each
+point sample with the average of a 51-impact firep solve over its Voronoi
+cell: $[0, 0.05p]$, $[0.05p, 0.15p]$, \ldots, $[0.45p, 0.5p]$.  Because the
+simulation's hat weights equal those cell widths, the impact-averaged
+response is then \emph{exact}, whatever the structure within cells.  What
+remains wrong is only how the response varies inside a cell.  For example,
+at the floating equilibrium the 0.4 cell is about 56\% V-collected and 44\%
+mesh-collected, and the table gives that blend at every point in the cell.
+
+Transverse diffusion blurs structure within a cell.  With WCT's common
+default $D_T = 12$\,cm$^2$/s \todo{PDHD measured value?} and 1.58\,mm/$\mu$s:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+drift $L$ & 0.1\,m & 0.5\,m & 1\,m & 2\,m & 3.5\,m \\
+\midrule
+$\sigma_T$ (mm) & 0.39 & 0.87 & 1.23 & 1.75 & 2.31 \\
+$\sigma_T / p$ & 0.08 & 0.19 & 0.26 & 0.37 & 0.49 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The mesh band at the floating equilibrium is $0.19p$ (0.88\,mm)
+wide.  Beyond about half a metre of drift, a deposit's cloud is wider than
+the band.  Two conclusions follow.
+\begin{itemize}
+\item Diffusion does \emph{not} fix point sampling.  However the charge is
+  spread over impact bins, the integrated weights are the hat weights, and
+  the mesh fraction stays at 10\%.
+\item Diffusion \emph{does} make bin averaging nearly exact.  Structure inside
+  a 0.1$p$ cell is averaged away once $\sigma_T \gtrsim 0.1p$, i.e.\ beyond
+  roughly 20\,cm of drift.  Charge deposited closer to the anode, and the
+  very sharpest features, are the exceptions.
+\end{itemize}
+So the cheapest correct-on-average simulation already exists: bin-averaged
+six-path tables.  Whether it is good enough is a quantitative question, set
+by the comparison in Sec.~\ref{sec:confirm-sim}.  The laser note found
+bin-averaged tables halve the W residual against \GbadT\ relative to point
+sampling, which is consistent.
+
+\subsection{Signal processing}
+
+The averaged response used for deconvolution inherits the same weights.
+Built from point samples at the floating equilibrium, its V response
+integrates to 0.90 of an electron instead of 0.81, and its W response
+misses half of the mesh-collected (bipolar) contribution.  Built from bin
+averages, it is right on average.  Three things remain beyond any choice of
+table:
+\begin{itemize}
+\item \emph{Charge loss.}  About 19\% of the ionization (in the 2D model)
+  ends on the mesh and is never collected.  Charge measured on the bad
+  APA's V is low by that fraction on average.  The fraction varies with
+  impact position, so tracks at a fixed impact can lose all or none of it.
+  Calorimetry on this APA needs that correction, and it is a property of
+  the field, not of the electronics.
+\item \emph{Impact-dependent bias.}  Deconvolution with the impact-averaged
+  response is exact only for tracks that sample all impacts.  On the bad APA,
+  a track that stays at one impact sees a response that differs from the
+  average in kind, not degree.
+\item \emph{Normalisation conventions.}  \GbadT\ is normalised to ``one
+  electron collected on V''.  Whether that absorbs the mesh loss into the
+  response or leaves it to calorimetry needs to be stated explicitly, because
+  the two are not equivalent once the loss depends on impact.
+\end{itemize}

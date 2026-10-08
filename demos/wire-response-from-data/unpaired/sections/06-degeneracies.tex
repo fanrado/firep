@@ -1,0 +1,67 @@
+\section{What an unpaired fit can confuse, and the controls}
+\label{sec:degeneracies}
+
+In a paired fit, a wrong $\lambda_i$ produces residuals at a location you
+can point to.  In an unpaired fit, a wrong population model produces a
+template shift that looks like a response change.  These are the
+candidates, with what separates each from the response:
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.25\textwidth}p{0.33\textwidth}p{0.34\textwidth}@{}}
+\toprule
+confused with $\theta$ & how & separated by \\
+\midrule
+electronics shaping and gain & same convolution; same scale
+  & pulser calibration, held fixed; $Q$-normalisation \\
+diffusion, drift speed & broaden or shift pulses
+  & drift-distance bins: diffusion grows as $\sqrt{L}$, the response does not \\
+space charge & bends and moves tracks; changes local angles
+  & local patches use measured, not nominal, positions; bend regions masked \\
+spill-in at patch edges & charge outside the window induces into it
+  (worse with fluctuations or delta rays just outside)
+  & guard regions; per-wire V charge in the prediction (Sec.~\ref{sec:muons-spill}) \\
+delta rays, scattering & extra or displaced charge
+  & local cuts on V; stability as cuts tighten \\
+noise and coherent-noise filtering & bias or distort small W signals
+  & overlay on real noise; same filter on both sides \\
+channel-to-channel gain & per-channel scale
+  & per-channel calibration; templates averaged over many channels \\
+$V_W$ drifting in time & a mixture of responses
+  & time slices; fit $V_W(t)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Controls}
+
+\begin{description}
+\item[Nominal APAs as a null test.]  Run the identical chain on anodes 1--3
+  with \Gnom\ as the model.  The fit must find no correction.  Whatever it
+  finds there is the method's systematic floor, measured on real data.  This
+  plays the role of the laser study's anode-2 control, with far more data.
+\item[The coplanar anode 2.]  Anodes 0 and 2 share a drift volume.  The muon
+  population, drift field and electron lifetime are common, and space charge
+  is similar.  The difference between their templates, in the same bins,
+  depends mainly on the difference between their responses.  A fit of
+  anode~0 \emph{relative to} anode~2's fitted response removes most of the
+  population model.
+\item[Crossing tracks.]  A muon crossing from anode~2's region into
+  anode~0's is a natural pair: one $\lambda$ seen by two responses.  This
+  is L1 across APAs.  Fewer tracks qualify, but they test the method sharply.
+\item[Sum rules left free.]  As in the SIREN note's App.~A~\cite{sirennote}:
+  a fitted response that violates the Ramo sum rules signals that $\theta$
+  has absorbed something that is not field.
+\item[Across sources.]  A response fitted on muons must predict the laser
+  shots it never saw (the masked, unsaturated ones), and the reverse.  This
+  is the held-out criterion that matters most.
+\end{description}
+
+\subsection{Circularity}
+
+The standard reconstruction is excluded because it deconvolves a response
+(Sec.~\ref{sec:muons-reco}).  The minimal chain still reads V (and U for
+direction), through hit times, widths and charges.  These are robust to the W response, and the fit
+does not touch V's normalisation much.  The fixed-point iteration of
+Sec.~\ref{sec:templates-linear} makes the dependence explicit.  The check is
+that the result does not depend on the starting $\theta$.

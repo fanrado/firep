@@ -1,0 +1,59 @@
+\subsection{Why the floating W is so far below 0\,V}
+\label{sec:vfloat-why}
+
+W sits between V and the mesh, both at 0\,V, yet it floats at about
+$-45$\,V (2D) or $-52$\,V (3D).  The reason is that the space between V and
+the mesh is not at 0\,V.  V's wires are thin (0.075\,mm radius on a 4.71\,mm
+pitch), so they screen the drift field only partly.  With W at 0\,V, the
+potential midway between V wires is \qyGapVZero\,V, not 0.  Below V it rises
+toward the mesh, and at the height of the W plane, between W wires, it is
+\qyGapWZero\,V (aligned 2D; Fig.~\ref{fig:vprofile}).
+\begin{itemize}
+\item \emph{At $V_W = 0$, W sits about 20\,V above its surroundings.}  Its
+  wires carry positive charge (W row line-charge coefficient \qyLineWZero,
+  against \qyLineVZero\ for the collecting V), so drift-field lines end on
+  them.  Electrons follow those lines, and W collects about 20\% of them.
+\item \emph{A floating W cannot stay there.}  Every collected electron makes
+  it more negative.  Collection stops when the wires no longer attract
+  field lines, which is when their potential has fallen to about the
+  potential the field already has at their location.
+\item \emph{At the floating equilibrium W is almost uncharged.}  The wires sit
+  at \qyVwFloat\,V, against \qyGapWFloat\,V between them, with line charge
+  \qyLineWFloat\ instead of \qyLineWZero.  A neutral conductor simply takes
+  the local potential.  The residual small negative charge is needed because
+  a neutral wire in a field still gets a dipole: it would catch electrons on
+  its upstream side.
+\end{itemize}
+So the floating potential is roughly the potential the leaked drift field
+gives to the W plane's location.  The 0\,V of V and the mesh are only its
+boundary conditions.  The same picture explains the trends of
+Sec.~\ref{sec:vfloat}.
+\begin{itemize}
+\item \emph{A deeper mesh makes $V_W$ more negative.}  The leaked field ramps
+  up to 0\,V at the mesh, so a mesh farther below W leaves the W plane
+  farther from 0\,V.
+\item \emph{3D is more negative than 2D.}  The transverse-average potential
+  at the W plane is \qyAvgWAlignedFloat\,V in aligned 2D at its equilibrium
+  and \qyAvgWFullFloat\,V in full 3D at its equilibrium (\qyVwFullFloat\,V).
+  In the aligned cell, the electrons that pass V are funnelled through the
+  aligned gaps and arrive between the W wires.  In 3D they arrive at every W
+  impact, including right over the wires, so W must repel flux arriving
+  head-on and must sit further below its surroundings.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{q3v-profile}
+  \caption{Potential against height near the anode planes, with W at 0\,V
+    (left) and floating (right): midway between wires and the transverse
+    average in aligned 2D, and the transverse average in full 3D.  Points
+    mark the W wire potential.}
+  \label{fig:vprofile}
+\end{figure}
+
+\paragraph{A caveat.}  ``Collects nothing'' is the equilibrium only if W has
+no leakage path to ground.  With leakage, W settles where its collection
+current balances the leakage current, somewhat less negative than these
+values.  The W-collection curves of Fig.~\ref{fig:vfloat} show how much
+collection each potential implies, and so what leakage a given $V_W$
+would need.

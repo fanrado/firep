@@ -1,0 +1,45 @@
+\section{The floating W potential in four models}
+\label{sec:vfloat}
+
+A floating W plane charges until it collects no more electrons.  Its
+equilibrium potential is therefore the least negative $V_W$ at which no
+electron lands on W, and it depends on the field model.  We find it by
+bisection (to 0.25\,V) in four models: aligned 2D, phase slices, crossed 3D
+with uniform rows (\texttt{firep.crossed}), and full 3D with modulated rows
+(\texttt{firep.wires3d}).  Each model uses one fixed sample of electrons from
+$y = 100$\,mm at every $V_W$:
+\begin{itemize}
+\item aligned 2D: \qvAlignedN\ across a pitch;
+\item phase slices: 96 slices (8 W wires $\times$ 12 heights);
+\item the 3D models: \qvFullN\ at random positions over 8 W wires and one
+  period along them.
+\end{itemize}
+``No electron'' means none in the sample, so the threshold is resolved to one
+electron in $\sim 10^4$ (\texttt{scripts/quasi3d\_vfloat.py}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{q3v}
+  \caption{Left: fraction of electrons landing on W against $V_W$ (mesh
+    4.71\,mm below W).  Dotted horizontal lines mark one electron in each
+    sample.  Right: floating equilibrium against the mesh depth.}
+  \label{fig:vfloat}
+\end{figure}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+mesh depth [mm] & 4.71 & 6 & 8 & 10 & 12 & 15 \\
+\midrule
+aligned 2D     & \qvAlignedMeshA & \qvAlignedMeshB & \qvAlignedMeshC & \qvAlignedMeshD & \qvAlignedMeshE & \qvAlignedMeshF \\
+phase slices   & \qvSliceMeshA & \qvSliceMeshB & \qvSliceMeshC & \qvSliceMeshD & \qvSliceMeshE & \qvSliceMeshF \\
+crossed, uniform rows & \qvCrossedMeshA & \qvCrossedMeshB & \qvCrossedMeshC & \qvCrossedMeshD & \qvCrossedMeshE & \qvCrossedMeshF \\
+full 3D        & \qvFullMeshA & \qvFullMeshB & \qvFullMeshC & \qvFullMeshD & \qvFullMeshE & \qvFullMeshF \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent Floating equilibrium $V_W$ in volts.
+
+\IfFileExists{sections/08b-vfloat-text.tex}{\input{sections/08b-vfloat-text}}{}
+\IfFileExists{figs/q3v-why.tex}{\input{sections/08c-vfloat-why}}{}

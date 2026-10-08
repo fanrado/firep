@@ -1,0 +1,66 @@
+\section{A second premise: the cell is three-dimensional}
+\label{sec:threed}
+
+The Garfield cell, and firep's copy of it, is two-dimensional with all wires
+\emph{aligned}: G, U, V and W wires sit at the same transverse positions with
+the same pitch.  That is why an electron at exactly $x = 0$ meets a
+stagnation line above the stacked wires, and why one coordinate, ``the''
+impact position, decides everything.  In the detector the planes cross:
+W wires are vertical, and U and V are at $\pm 35.7^\circ$.  So an electron's
+position relative to the V wires, $u_V$, and relative to the W wires, $u_W$,
+are independent coordinates.
+
+On a nominal APA this hardly matters.  U and V are transparent, every
+electron reaches W, and each plane's induction depends mostly on the
+electron's position relative to that plane's own wires.  That is why
+per-plane 2D responses, each indexed by its own plane's impact position,
+work.
+
+On the bad APA, V is \emph{not} transparent.  Whether an electron is
+collected by V depends mainly on where it meets the V plane: on $u_V$, with
+W's field behind modifying it.  At the floating equilibrium W collects
+nothing, so every electron that passes V goes to the mesh, between the W
+wires.  In this picture:
+\begin{itemize}
+\item V's response, indexed by $u_V$, has the banded structure of
+  Sec.~\ref{sec:premise}: collection in a central band, induction outside;
+\item W's response, indexed by $u_W$, is a \emph{mixture} at every impact
+  position: about 81\% ``passed nearby on the way to V'' and 19\%
+  ``passed between W wires to the mesh''.  The mesh fraction no longer
+  depends on $u_W$;
+\item the 2D aligned model instead puts all of W's mesh-type signal at
+  $u_W \in [0.41p, 0.5p]$, because there $u_V = u_W$.
+\end{itemize}
+These predictions differ.  Both have the same total (the fraction is set by
+V's transparency), so tracks that cross many impacts in both coordinates (all
+the laser's) cannot tell them apart.  Tracks that hold one coordinate
+fixed can.  A vertical cosmic muon holds $u_W$ fixed and sweeps $u_V$.  A
+muon parallel to the V wires holds $u_V$ fixed.
+
+This is a hypothesis from reasoning, not from a calculation.  Two things make
+it worth checking.  First, WCT already indexes each plane's response by that
+plane's own impact.  Fed a 2D aligned response, it therefore lets an
+electron be ``collected on V'' in V's table and ``mesh-bound'' in W's at the
+same time.  Cross-plane consistency per electron is lost, though for
+impact-averaging tracks it is restored on average.  Second, the floating
+equilibrium itself is a 3D quantity.  In 3D the electrons passing V arrive
+at all $u_W$, not only between W wires, so W may have to sit at a different
+potential before it stops collecting.  The 2D $-46$\,V may not carry over.
+
+\emph{Update:} the quasi-3D note~\cite{quasi3d} has now done this, with phase
+slices and with a crossed-plane 3D field.  V and mesh landing are indeed set by
+the position relative to the V wires.  Averaged along W, the W-indexed mixture
+is nearly flat in W impact.  U also collects about 6\%, because the G
+plane's shadow over U does not survive the crossing.  The floating
+equilibrium moves to about $-52$\,V.  The rest of this section is kept as
+written.
+
+A cheap first check stays in 2D.  Offset the W wires by $\delta$ relative to
+G, U and V in the firep cell, and see whether the V/mesh split depends on
+$\delta$.  If the V transparency barely changes with $\delta$, the picture
+above holds.  The full answer needs a 3D solve of the crossed-wire cell.
+Since the V and W pitches along $z$ (5.80 and 4.71\,mm) are not commensurate,
+it is not strictly periodic, but a cell spanning several wires with
+approximate periodicity, or a local solve, would do.  firep's 3D machinery
+is so far single-layer (pixels).  A crossed-plane solve is new work, or a
+job for an external 3D field solver.

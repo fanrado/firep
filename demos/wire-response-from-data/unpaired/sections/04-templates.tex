@@ -1,0 +1,132 @@
+\section{Forward-folded conditional templates (L2)}
+\label{sec:templates}
+
+\subsection{The construction}
+
+\begin{enumerate}
+\item \emph{Reconstruct and select patches} in the data with a fixed chain
+  $\mathcal{S}$.  It uses only the collection plane V, plus U where it is
+  needed for 3D direction (Sec.~\ref{sec:muons}).  Each patch $p$ gets
+  observables $\phi_p$ and a collected charge $Q_p$ (V charge per unit track
+  length).  The chain works on noise-filtered ADC and does no deconvolution,
+  since deconvolution would use a response (Sec.~\ref{sec:muons-reco}).
+\item \emph{Align.}  Express each patch's waveforms on plane $P$ relative to
+  the track: channel offset $\Delta w$ from the wire the segment crosses,
+  and time $\tau = t - t_V$ relative to the V hit time at that crossing,
+  resampled onto a sub-tick grid.
+\item \emph{Bin} patches by $\phi$: per target plane, the angle from drift
+  in the (drift, pitch) plane, the angle from the wire direction, the
+  measured V pulse width as a proxy for drift distance
+  (Sec.~\ref{sec:muons-t0}), and for nearly wire-parallel patches the
+  measured impact position (Sec.~\ref{sec:templates-impact}).
+\item \emph{Form templates}, a ratio of sums (not a mean of ratios, which is
+  biased at low $Q$):
+  \begin{equation}
+    T_b(\Delta w, \tau) = \frac{\sum_{p\in b} d_p(\Delta w, \tau)}
+                               {\sum_{p\in b} Q_p}.
+    \label{eq:template}
+  \end{equation}
+  Dividing by collected charge removes Landau fluctuations, recombination,
+  electron lifetime and gain variations that are common to all planes.
+\item \emph{Simulate} a population of muon segments through WCT with
+  candidate $\theta$, overlaid on real noise (patches of real readouts with
+  no activity), and pass it through the \emph{same} $\mathcal{S}$, alignment and
+  binning, to get $T_b(\theta)$.
+\item \emph{Fit}
+  \begin{equation}
+    \chi^2(\theta,\psi) = \sum_b
+      \big(T_b^{\mathrm{data}} - T_b(\theta,\psi)\big)^{\!\top}
+      C_b^{-1}
+      \big(T_b^{\mathrm{data}} - T_b(\theta,\psi)\big)
+      + \mathcal{P}(\theta),
+    \label{eq:template-chi2}
+  \end{equation}
+  with $C_b$ the covariance of $T_b^{\mathrm{data}}$ from a bootstrap over
+  readouts, plus the simulation's own statistical covariance.
+\end{enumerate}
+
+Nothing links a simulated patch to a recorded one.  Everything the chain does
+to the data, it does to the simulation.  Its biases (alignment jitter, angle
+resolution, the straightness cut's momentum bias, residual delta rays) enter
+both sides through the same procedure.  This is \emph{forward folding}: the
+simulation is folded through the detector and the analysis, rather than the
+data being unfolded.  The cancellation is only as good as the simulation's
+model of these effects; it does not hold if the simulation lacks one of them.
+
+\subsection{Linearity, and learner 2 again}
+\label{sec:templates-linear}
+
+If the selection, $\phi$ and $Q$ do not depend on $\theta$, then
+Eq.~\eqref{eq:template} is linear in the simulated waveforms, and so in the
+response.  For a response $\sum_c w_c R_c$, the model template is
+\begin{equation}
+  T_b(w) = \sum_c w_c\, T_{b,c},
+  \label{eq:template-linear}
+\end{equation}
+with $T_{b,c}$ the template of the simulated population made with component
+$c$ alone.  Fitting $w \geq 0$ is then the NNLS problem of the laser note's
+learner~2, with the same components and constraints (weights shared by all
+planes, sum rules per component).  The columns are templates instead of
+per-shot frames.  One simulation per component serves every fit.
+
+The assumption fails to the extent that V itself depends on $\theta$.  The
+selection reads V, and in learner~2 the composition weights act on all planes.
+But V collects nearly all the charge in every physical composition, so its
+dependence on $w$ is weak.  A fixed-point iteration handles the rest:
+select and normalise with $\theta_k$, solve Eq.~\eqref{eq:template-linear}
+for $\theta_{k+1}$, repeat.  For learner~1's few physical parameters ($V_W$,
+mesh position) the linear form is unnecessary: WCT in the loop on a fixed
+simulated population, as in the laser scans.
+
+\subsection{Independence from the muon generator}
+\label{sec:templates-flux}
+
+Within a bin, $T_b$ depends on the generator only through the distribution
+of $\phi$ inside the bin.  If bins are narrow enough that the waveform varies
+little within them, the cosmic flux model drops out.  Otherwise the simulation
+is reweighted to the data's $\phi$ distribution within each bin.  So the
+simulated population need not be a realistic cosmic flux.  Two choices:
+\begin{itemize}
+\item \emph{a flat generator}: straight muon segments, uniform in position
+  and in the angles of interest, with Geant4-level energy loss and delta rays.
+  It gives the most coverage per CPU second and is reweighted to the data;
+\item \emph{a data-driven generator}: re-simulate the data's own
+  reconstructed segments, then reconstruct the simulation again and bin it by
+  its own reconstructed $\phi$.  The $\phi$ distribution matches by
+  construction, and the procedure stays forward-folded.
+\end{itemize}
+
+\subsection{Impact position}
+\label{sec:templates-impact}
+
+For most patches the impact position runs across the cell, and
+$T_b$ sees the response averaged over impact, as the laser does.  For patches
+within a few degrees of the W wire direction (Sec.~\ref{sec:muons}), the
+impact position $x_0$ is fixed and there are two ways to use it.
+\begin{itemize}
+\item \emph{Measure and bin it.}  The U+V line fit gives $\hat x_0$ modulo
+  the pitch.  Bin W templates by $\hat x_0$.  The simulation applies the same
+  fit, so the impact resolution is folded in and the templates resolve the
+  impact dependence up to that resolution.  The 0.4--0.5 pitch region, where
+  the separatrices between V-, W- and mesh-collection lie and where the
+  tuned truth \GbadT\ departs from physics, is exactly where this matters.
+\item \emph{Use second moments.}  Without $\hat x_0$, the patches of a bin
+  are a mixture over $x_0$ uniform in the cell.  Their mean gives
+  $\langle R\rangle$, and their covariance (noise subtracted) gives
+  $\langle R R^\top\rangle - \langle R\rangle\langle R\rangle^\top$.
+  This is the $^{39}$Ar marginalisation of the SIREN note's
+  App.~A~\cite{sirennote}, applied to muon patches.  The covariance is
+  quadratic in the response, so the fit is no longer NNLS.
+\end{itemize}
+Steep vertical tracks with little drift component put all their charge on
+one W wire at once.  They are the limiting case and deserve their own bins.
+
+\subsection{Statistics}
+
+The bad APA's W signal from a MIP is small: the laser note's simulation gives
+$-6$ to $+15$\,ADC on a crossed channel at 5000\,e/mm.  A template averaged over
+$N$ patches has noise $\sigma_n/\sqrt{N}$, so $10^4$ patches per bin take a
+few-ADC noise to a few hundredths of an ADC.  The muon supply is large, so
+statistics are unlikely to limit the fit; the model of everything else
+will.  The bin count is the design choice: enough bins to resolve the angle
+and impact dependence, few enough to keep $C_b$ estimable.

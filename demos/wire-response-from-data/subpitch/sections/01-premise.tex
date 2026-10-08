@@ -1,0 +1,72 @@
+\section{The premise}
+\label{sec:premise}
+
+A wire field response is tabulated as current waveforms for electrons
+starting at a set of \emph{impact positions} across the pitch, at the
+response plane 10\,cm from the last wires.  The Garfield files used by
+Wire-Cell have six per half pitch: 0, 0.1, \ldots, 0.5 pitch from a wire,
+mirrored to fill the other half.  Using six samples assumes that the
+response varies smoothly between them: that an electron starting at 0.35 pitch
+behaves roughly like a blend of those at 0.3 and 0.4.  For a nominal APA this
+holds.  Every electron is collected by W, and the induction on U, V and W
+changes gradually with the starting point.  Nobody states the assumption,
+because nothing has broken it.
+
+The bad APA breaks it.  With W floating, an electron ends on V, W or the mesh
+depending on where it starts.  Figure~\ref{fig:landing} (from the laser
+note~\cite{wrfd}) shows where each outcome begins and ends.  Folded onto
+$0 \le |x| \le p/2$:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+$V_W$ & lands on V & then \\
+\midrule
+0\,V & $0$--$0.360\,p$ & W $0.360$--$0.461\,p$, mesh $0.462$--$0.5\,p$ \\
+$\approx -46$\,V (floating equilibrium) & $0$--$0.406\,p$ & mesh $0.407$--$0.5\,p$ \\
+$-100$\,V & $0$--$0.461\,p$ & mesh $0.462$--$0.5\,p$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent (firep, analytic basis, mesh 4.71\,mm below W, 942 launches per
+pitch; \path{runs/firep/landing/firep-landing.json}.  Every boundary lies
+\emph{between} Garfield samples.)  Across each boundary the response
+changes in kind, not degree.  The V waveform is unipolar on one side and
+bipolar on the other.  The W waveform switches between bipolar and
+unipolar.  The electron's transit time may also change sharply, since a
+trajectory near a boundary passes close to a stagnation point.
+
+So the premise of this note is:
+
+\begin{quote}
+  \emph{The floating W plane gives the field response qualitatively different
+  structure on scales smaller than the 0.1-pitch sampling.  The six-sample
+  tabulation, and the simulation and signal processing built on it, then
+  misrepresent the detector.  The MCMC-tuned \GbadT\ is, at least in part,
+  an attempt to make up for that.}
+\end{quote}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{firep-landing}
+  \caption{Where electrons land against impact position (left) and the
+    fractions on V, W and the mesh (right), against $V_W$.  Dotted lines are
+    the six Garfield impact positions.  From the laser note.}
+  \label{fig:landing}
+\end{figure}
+
+\subsection{What the sum rules do and do not forbid}
+
+A response averaged over an impact range that straddles a boundary is
+partly a collection waveform and partly an induction waveform.  That does not
+violate the Ramo sum rules.  The sum rules are linear, so a mixture of real
+electron paths with weights summing to one carries net charge on each
+electrode equal to the fraction collected there, and the fractions sum to
+one electron.  The laser note's composition test found that \GbadT's 0.4- and
+0.5-pitch paths fail in a different way.  Their net charges do not add up to
+one electron, and their W currents were rescaled and stretched while V and U
+at the same impacts were not.  No set of electrons gives that.  A correct
+sub-pitch treatment should produce mixed responses that \emph{do} satisfy
+the sum rules, and that is one test of it.

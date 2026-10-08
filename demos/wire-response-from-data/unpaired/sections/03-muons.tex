@@ -1,0 +1,218 @@
+\section{Cosmic muons on the bad APA}
+\label{sec:muons}
+
+\subsection{Work in patches, not tracks}
+
+A track's waveform on one wire depends only on the charge within the
+response's reach: about ten wires either side (a few centimetres) and the
+response's duration.  So the unit of comparison is a \emph{patch}: a short
+track segment, together with a window of channels and ticks around it on each
+plane.  A track that bends or showers elsewhere can still supply clean
+patches.  Selection becomes local:
+\begin{itemize}
+\item \emph{straight over the patch.}  Multiple scattering in liquid argon
+  ($X_0 \approx 14$\,cm) over $\ell = 10$\,cm gives
+  $\theta_0 \approx (13.6\,\mathrm{MeV}/p)\sqrt{\ell/X_0} \approx 11$\,mrad at
+  $p = 1$\,GeV, and a lateral displacement of about
+  $\ell\theta_0/\sqrt{3} \approx 0.7$\,mm, small beside the 4.71\,mm pitch.
+  So the straightness cut costs little, and its momentum bias is mild;
+\item \emph{isolated}: no other activity within the patch on any plane;
+\item \emph{no delta rays}: no wire on the collection plane with charge well
+  above the patch's truncated median, and no excess transverse width;
+\item \emph{clean region}: away from the APA frame, the gap between anodes
+  0 and 2, dead or noisy channels, and saturation.  MIPs saturate nothing;
+  that removes the laser's dominant problem outright.
+\end{itemize}
+
+\subsection{Spill-in at patch edges}
+\label{sec:muons-spill}
+
+A patch is a window of channels and ticks, but the charge that induces signal
+in it is not confined to the segment under the window.  The induction response
+of one electron reaches several wires either side, and on the bad APA's W it
+lasts tens of microseconds (the slow, mesh-bound paths).  So ionization just
+beyond the ends of the segment, and just before or after it in drift time,
+induces into the window.  Call this \emph{spill-in}.
+\begin{itemize}
+\item \emph{The benign case.}  The track continues past the window, straight
+  and at the same $dQ/dx$.  Spill-in is then a fixed, predictable part of
+  what a patch of that geometry contains.  The template is the response to
+  the \emph{track}, sampled in the window, not to the segment alone.
+\item \emph{The bad case.}  Just outside the window the ionization fluctuates
+  high (the Landau tail of a few-millimetre step), or a delta ray leaves.  The
+  extra charge is never seen inside the window on the collection plane, yet
+  its induction lands in the window on U and W.  The patch is then
+  contaminated in exactly the planes the fit is about, and the cuts on the
+  patch itself do not see it.
+\end{itemize}
+How large this is depends on the response's reach.  It should be measured,
+not assumed: simulate patches with a localized charge excess placed at
+increasing distance outside the window, and record the induced fraction in
+the window per plane.  That curve sets the guard sizes below.
+
+Ways to control it, roughly in order of cost:
+\begin{enumerate}
+\item \emph{Guard regions.}  Select on a longer segment than the one fitted.
+  Apply the straightness, isolation, $dQ/dx$-uniformity and delta-ray cuts
+  over the window plus a guard of wires (and ticks) on each side at least as
+  wide as the response's reach.  Use only patches whose guards are also
+  clean, and keep the guards away from track ends.  This costs statistics
+  but keeps the template definition simple.
+\item \emph{Measured charge as input.}  The forward model is linear in the
+  charge.  So instead of normalizing a patch by one total $Q$, predict it from
+  the charge on each collection wire over the window and its guards:
+  $\hat d = \sum_w Q_w\, R_\theta(\Delta w, \tau)$, with $Q_w$ from the V hit
+  integrals.  A Landau fluctuation or a delta ray just outside the window,
+  if collected on V, is then in the prediction, not the residual.  This
+  moves the method toward self-pairing (L1) over a wider region, but $Q_w$
+  comes from collection integrals, which are robust to the W response.  The
+  templates become charge-weighted sums, and they remain linear in the
+  response components (Sec.~\ref{sec:templates-linear}).
+\item \emph{Edge weighting.}  Fit only the central channels and ticks of
+  each patch, or weight them by how far they are from the window edge in
+  units of the response's reach.  Spill-in falls off toward the centre.
+\item \emph{Forward folding.}  The simulation reproduces spill-in if it has
+  the right energy-loss fluctuations and delta-ray spectrum (Geant4 depos,
+  not a uniform line) and applies the same guard cuts.  The residual
+  mismodelling is a systematic.  Vary the guard size and the cut thresholds,
+  and require the fitted response to be stable.
+\item \emph{Fit tracks, not patches.}  Fit a whole clean track as one
+  object, with per-wire charges from V.  Spill-in between neighbouring
+  segments is then internal to the model, and only the track ends remain as
+  edges.  This is the most complete and the most expensive option, and it is
+  closest to the laser fit.
+\end{enumerate}
+Options 1 and 4 belong in the first implementation.  Option 2 is the natural
+upgrade, since it costs only the V charges the minimal reconstruction already
+measures.  Note that spill-in is not symmetric with its mirror,
+\emph{spill-out}: the window's own charge inducing outside it.  Spill-out
+loses nothing, because the window is defined as the channels and ticks
+compared.
+
+\subsection{What the planes give, with minimal reconstruction}
+\label{sec:muons-reco}
+
+The standard reconstruction chain begins with signal processing, which
+deconvolves the detector response: field response convolved with
+electronics response.  A chain that starts there uses the FR to measure the
+FR.  The forward FR (nature's, or the simulation's) and the inverse FR (the
+deconvolution's) cancel sensitively, so the coupling between them cannot be
+trusted.  Everything downstream (3D imaging, clustering, charge--light flash
+matching) inherits it.  So the chain here is deliberately minimal and works
+on noise-filtered ADC:
+\begin{itemize}
+\item hits on V, the collecting plane on the bad APA: unipolar peaks, with
+  peak time, integral and width;
+\item hits on U: bipolar zero crossings, as in the laser beam fit;
+\item a straight-line fit per patch to the V and U hits.  This gives the
+  segment's 3D direction and position, with the U--V offset fixed by the
+  plane spacing (2.1 ticks), as in the laser study;
+\item W is not used in reconstruction.  It is only predicted.
+\end{itemize}
+Even these hit times and integrals depend on the response a little.  Peak
+position and zero crossings move with its shape.  But the dependence is weak
+and smooth, and forward folding includes it: the same hit finder runs on
+simulation made with each candidate $\theta$.  The bad APA's U response is
+uncertain too (its peak in \GbadT\ is 70\% above \Gnom's), so U can be a
+target as well as an input.  The laser study's lesson about timing carries
+over unchanged.  U, V and W share amplifier and ADC chips, so there is no
+per-plane time offset.
+
+\subsection{Angles, and a fixed impact position}
+
+Two angles per plane shape a patch's waveform: the angle of the track from
+the drift direction in the (drift, pitch) plane, and the angle of the track
+from the wire direction.  The laser covered a limited range of both, and
+none of its beams came within 10$^\circ$ of any plane's wires.
+
+Cosmic muons are mostly downward-going, and the bad APA's W wires are
+vertical.  A muon moving in the plane of $y$ and the drift direction $x$
+keeps a constant $z$, so it stays at \emph{one W impact position} over its
+length.  It does not stay at one V impact position, since the V wires are
+slanted.  On the bad APA that matters, because whether an electron reaches V
+may depend on its V impact as much as its W impact (the companion
+note~\cite{subpitch}).  Such tracks are common, not rare.  This is the geometry the laser
+study found it needs (its learner~2 section) to separate impact bins.
+Laser tracks cross every impact position, so they constrain only the
+response averaged over the impact positions they sample.
+
+The impact position of such a patch is not known in advance, but it can be
+measured.  A vertical track crosses many U and V wires, and a line fitted
+through $N$ crossings fixes its $z$ to roughly
+$p/\sqrt{12N}$, about 0.3\,mm for $N=20$ at $p = 4.71$\,mm, if the wire
+positions are that well known.  Section~\ref{sec:templates-impact} uses this.
+A limiting case is a vertical track with no drift component: all its charge
+reaches one W wire at once, at one impact position.  Its W waveform is
+$Q\cdot R_W(\text{impact}, t)$ convolved only with diffusion and the
+electronics, the cleanest single-path measurement the detector offers.
+
+\subsection{Things the muon does not give}
+
+\begin{description}
+\item[Absolute time.]  See Sec.~\ref{sec:muons-t0}.
+\item[Momentum.]  Enters only through scattering and delta rays, both
+  handled by selection.
+\item[Rate per readout.]  At the surface there are several muons per readout
+  window.  Isolation of patches matters more than isolation of events.
+  \todo{quantify for PDHD: rate per APA per readout and usable patches per
+  hour}
+\end{description}
+
+\subsection{Drift distance as a fitted parameter}
+\label{sec:muons-t0}
+
+A cosmic's $t_0$ is unknown, so the drift distance $L$ of each patch is
+unknown.  $L$ sets the diffusion width (and the electron lifetime loss, which
+$Q$-normalisation removes).  The usual ways to fix it all have problems:
+\begin{itemize}
+\item \emph{3D imaging plus charge--light flash matching} works well but sits
+  at the end of the long chain, after signal processing;
+\item \emph{cathode crossers} peg the maximum drift time, and \emph{anode
+  crossers} the minimum.  Both use a small minority of muons and bias the
+  direction distribution.  Anode crossers have a further problem.  Their
+  ionization starts inside the region between the response plane (where FR
+  paths start, 10\,cm from W) and the wires.  So that part of the track does
+  not see the full FR.
+\end{itemize}
+So $L_p$ is a parameter of each patch.  What constrains it is the
+patch's own V pulse width.  Longitudinal diffusion grows as $\sqrt{L}$, on top
+of the intrinsic width of the response and electronics.  In the template
+method (Sec.~\ref{sec:templates}) this is one more forward-folded
+observable.  Bin by the measured V width, simulate muons over the full drift
+range, and apply the same width estimator.  The distribution of $L$ within a
+width bin is then folded in, and the diffusion constants become global
+parameters of the fit.  In a self-paired fit (L1) $L_p$ is profiled per
+patch.  Cathode crossers then calibrate the width--distance relation;
+their direction bias does not matter for that.
+
+\subsection{Wire positions}
+\label{sec:muons-wires}
+
+The impact-position measurement assumes the wire geometry to a fraction of
+a pitch.  Wire endpoints are placed on the APA frame to better than about a
+millimetre.  U and V wires, under finite tension, may sag coherently.  A
+single wire displaced by more than a pitch would short to its neighbour,
+which would be obvious.  Every simulation, signal-processing and
+reconstruction chain to date assumes uniformly spaced, parallel wires and
+works, which bounds the real deviations from below anything those chains
+notice.  Over a patch, coherent sag shifts neighbouring wires together, so it
+shifts the impact estimate by a smooth, position-dependent offset.  That
+offset can be fitted as a coarse nuisance map.  The impact-position
+dependence of the W signal (Sec.~\ref{sec:templates-impact}) itself
+measures it, through the phase of the modulation against $z$.
+
+\subsection{What the laser cannot do and muons can}
+
+\begin{itemize}
+\item \emph{Monitor $V_W$ over time.}  Cosmic data accumulate continuously,
+  so the floating plane's charging can be followed by fitting $\theta$ in time
+  slices, including through HV changes and trips.  The laser runs are a few
+  hours in total.
+\item \emph{Map position dependence.}  Fits in regions of the APA test
+  whether the bad APA's response is uniform.
+\item \emph{A differential measurement in one drift volume.}  Anodes 0 and 2
+  sit side by side and face the same cathode.  Their muon populations, drift
+  fields and (roughly) space charge are the same, so comparing them cancels
+  much of what an unpaired fit must otherwise model
+  (Sec.~\ref{sec:degeneracies}).
+\end{itemize}

@@ -1,0 +1,112 @@
+\section{Field responses of the phase slices, averaged along W}
+\label{sec:response}
+
+Each phase slice is a 2D problem, so firep's response chain applies to it
+unchanged (\path{scripts/quasi3d_fr.py}):
+\begin{itemize}
+\item the drift solve;
+\item three 21-wire weighting solves, with U and V shifted as in the drift
+  solve;
+\item Shockley--Ramo currents over a full pitch of 41 impacts starting at
+  $y = 100$\,mm.
+\end{itemize}
+We use 64 slices: 8 W wires and 8 heights along each.  Every plane's
+response is then re-indexed by the electron's start relative to \emph{that
+plane's} wires, with offset 0 the nearest wire of that plane.  It is binned
+in 20 impact bins and averaged over slices.  The result is a per-plane,
+impact-binned 2D response, the form Wire-Cell uses.  The unshifted slice is
+the aligned 2D model and serves as the reference.  The Ramo charge and field
+forms agree to about 1\% in every slice.
+
+\subsection{Net charge}
+
+Figure~\ref{fig:frcharge} shows the net induced charge on each plane's
+nearest wire against the impact relative to that plane.  It is the Ramo
+book-keeping of the landing of Sec.~\ref{sec:landing}.
+\begin{itemize}
+\item \emph{Bad APA, U.}  The aligned model has no U collection.  The slices
+  collect up to 0.38\,e within $\pm0.1$ pitch of a U wire, and
+  \qfrBadFloatUQSlice\,e averaged over impact (floating W).
+\item \emph{Bad APA, V.}  Aligned: 1 or 0 by impact band.  Slices: about 0.9
+  across the middle of the cell, falling smoothly at the edges.  The
+  impact-averaged V charge is \qfrBadFloatVQSlice\,e against
+  \qfrBadFloatVQAligned\,e (floating).
+\item \emph{Bad APA, W floating.}  No net charge in either model, as it
+  should be.  At $V_W = 0$, aligned W collection is 1 in two narrow bands.
+  The slices spread it to 0.1--0.15\,e at every W impact.
+\item \emph{Good APA, W.}  The slices move charge to the neighbouring W wire
+  near the cell edge.  An electron starting 0.45 pitch from a W wire is
+  collected by its neighbour roughly half the time.  The crossed 3D model
+  shows the same effect, somewhat weaker.  With nominal biases,
+  \qdMovedCrossed\% of electrons from random starts at the response plane end
+  on a W wire other than the nearest (\qdMovedEdge\% of those starting in the
+  outer tenth of the pitch), against \qdMovedAligned\% in the aligned model.
+  The sum over wires stays one electron.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{q3d-fr-charge}
+  \caption{Net induced charge on the nearest wire of each plane against the
+    impact relative to that plane: aligned 2D (points) and phase slices
+    averaged along W (line).}
+  \label{fig:frcharge}
+\end{figure}
+
+\subsection{Shapes}
+
+Figures~\ref{fig:frfloat}--\ref{fig:frgood} compare the impact-averaged
+responses, the quantity a track crossing many impacts sees and that signal
+processing deconvolves.  As a single number, the RMS difference after a
+2\,$\mu$s cold-electronics shaper, relative to the aligned response, on the
+nearest wire:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & U & V & W \\
+\midrule
+bad APA, $V_W = 0$ & \qfrBadZeroUDiff\% & \qfrBadZeroVDiff\% & \qfrBadZeroWDiff\% \\
+bad APA, floating  & \qfrBadFloatUDiff\% & \qfrBadFloatVDiff\% & \qfrBadFloatWDiff\% \\
+good APA, nominal  & \qfrGoodUDiff\% & \qfrGoodVDiff\% & \qfrGoodWDiff\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{q3d-fr-badfloat}
+  \caption{Bad APA, W floating: impact-averaged responses of the nearest and
+    next wire, raw and shaped.}
+  \label{fig:frfloat}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{q3d-fr-badzero}
+  \caption{As Fig.~\ref{fig:frfloat}, bad APA at $V_W = 0$.}
+  \label{fig:frzero}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{q3d-fr-good}
+  \caption{As Fig.~\ref{fig:frfloat}, good APA with nominal biases.}
+  \label{fig:frgood}
+\end{figure}
+
+\noindent For the bad APA the floating W's response changes most.  The
+aligned model's late, deep negative lobe (mesh-bound electrons in the outer
+band) shrinks, because in the slices mesh landing is spread over all W
+impacts and is less frequent.  U gains a unipolar component.
+
+The good APA is the surprise.  Its landing is unchanged (all on W), yet its
+impact-averaged induction responses differ from the aligned model's by
+\qfrGoodUDiff--\qfrGoodVDiff\% after shaping, with larger bipolar lobes on
+V, and its W collection response moves partly to the neighbour wire.  The
+aligned model is not an average over crossing patterns.  It is one special
+pattern, the most symmetric one, in which every plane's wires funnel
+electrons along the same lines.  This conclusion first rested on the slice
+approximation for the currents (2D weighting potentials per slice).
+Section~\ref{sec:full3d} confirms it with full 3D weighting potentials.

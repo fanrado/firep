@@ -1,0 +1,35 @@
+\section{The question}
+\label{sec:intro}
+
+Field responses for wire planes are computed in 2D.  One cross-section,
+perpendicular to the wires of the plane being modelled, is used for every
+plane, and in it all planes' wires sit at the same transverse positions.  For
+a nominal APA this is harmless.  U and V are transparent, every electron
+reaches W, and each plane's induction depends mostly on the electron's
+position relative to that plane's own wires.
+
+The bad APA is different.  With its W plane floating, V collects most
+electrons, and the 2D model's landing map (which electrode an electron ends
+on, against its starting position) has sharp boundaries inside one pitch
+(the laser note~\cite{wrfd}, Fig.~firep-landing; the sub-pitch
+note~\cite{subpitch}).  In the 2D model, one coordinate decides that map.
+In the detector the U and V wires cross W at $\pm35.7^\circ$, so an
+electron's position relative to the V wires and its position relative to the
+W wires are independent.  Which one decides where it lands, and does the
+answer change the response?
+
+This note builds two quasi-3D models to answer that.
+\begin{description}
+\item[Phase slices] keep the 2D model but shift the U and V lattices to
+  their local positions relative to a given W wire at height $z$ along it.
+  Each slice is an ordinary 2D solve.  The family of slices, over $z$ and
+  over W wires, samples every relative arrangement of the planes.
+\item[Crossed planes] put U and V at their stereo angles in 3D.  Each plane is
+  represented by one exactly harmonic periodic row of line charges in its own
+  rotated frame.  This is firep's analytic basis (the SIREN
+  note~\cite{sirennote}) with each row's transverse coordinate rotated.
+\end{description}
+For each model we reproduce the firep landing plot as a function of the
+extra coordinate $z$, for the nominal (``good'') APA biases and for the
+floating W.  We average along $z$ to recover a 2D landing model, and for the
+phase slices, a 2D field response.

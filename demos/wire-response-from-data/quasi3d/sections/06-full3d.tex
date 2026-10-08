@@ -1,0 +1,59 @@
+\section{A full 3D solver for crossed wires}
+\label{sec:full3d}
+
+Section~\ref{sec:models} noted what the crossed-row basis lacks: charge that
+varies along a wire.  In a drift solve that variation is small.  In a
+weighting solve it is not.  When one W wire is at unit potential, each
+grounded U or V wire carries induced charge concentrated where it passes the
+sensing wire, so its charge per unit length varies strongly along it.  Near
+the wire this behaves as $\lambda(t)\ln r$.  A SIREN, being smooth, cannot
+learn that; the attempt of Sec.~\ref{sec:models} plateaued for this reason.
+The same obstacle will appear for the strips and holes of the Vertical Drift
+anodes, whose edges carry singular, position-dependent charge.  The lesson
+here is to move the singular structure into the analytic basis and leave
+only smooth remainders to learn.
+
+\subsection{Bloch-modulated rows}
+
+Let the wire of plane P at $\xi = mp$ carry charge per unit length
+$e^{i(qmp + \beta t)}$: a Bloch phase $q$ from wire to wire and a plane wave
+$\beta$ along the wire.  Between grounded plates, its potential is exactly
+\begin{equation}
+  F_{q\beta}(\xi, y, t) = k\,e^{i\beta t}\sum_n e^{i(k_n+q)\xi}\,
+    g(\kappa_n; y, y_P),\qquad
+  \kappa_n = \sqrt{(k_n+q)^2 + \beta^2},\; k_n = 2\pi n/p,
+\end{equation}
+with $g(\kappa; y, y') = \sinh\kappa(y_<-y_{\rm lo})\,\sinh\kappa(y_{\rm hi}-y_>)
+/(\kappa \sinh\kappa H)$, the one-dimensional Green's function between the
+mesh and the cathode.  For $q=\beta=0$ this is firep's de-trended row $\psi$,
+which holds the logarithm in closed form.  So
+\begin{equation}
+  F_{q\beta} = e^{i(q\xi + \beta t)}\Big[\psi(\xi, y)
+    + k\sum_{|n|\le N} e^{ik_n\xi}\big(g(\kappa_n) - g(|k_n|)\big)\Big],
+\end{equation}
+where the bracketed sum is smooth and converges as $n^{-2}$.  We use $N = 24$
+terms, and 256 within 0.6\,mm of a plane, where the high harmonics live.  The
+two dipoles are exact derivatives with respect to the source position.  The
+code is \texttt{firep.wires3d}.
+
+\paragraph{Which modes.}  A source (a uniform drift field, or the Bloch
+components of one sensing wire with 16-wire periodic images) has in-plane
+wavevectors $\mathbf{G}$.  Each plane scatters them by its reciprocal vector
+$\mathbf{g}_P = (2\pi/p)\hat{\mathbf{n}}_P$.  We close the set to third order,
+cut it at $|\mathbf{G}| \le 2.2\times 2\pi/p$, and give each plane the
+distinct reductions $(q, \beta)$ of the set to its own frame.  The
+coefficients are fitted by least squares to the conductor potentials, as for
+every firep analytic basis.  Raising the cut to $3.0\times 2\pi/p$ and the
+order to 4 changes the surface errors only in the last digit.
+
+\paragraph{Checks.}
+\begin{itemize}
+\item The split form equals the direct sum to $10^{-8}$ and is harmonic to
+  $10^{-9}$ of its size (tests in \texttt{tests/test\_wires3d.py}).
+\item With all planes at angle zero, the 16-image Bloch weighting solution
+  equals firep's 2D 21-wire weighting solution to $10^{-6}$ (with 21 images).
+\item Crossed drift: the wire-surface error falls from \qdSurfRmsCrossed\,mV
+  (uniform rows) to the aligned 2D level.
+\end{itemize}
+
+\IfFileExists{figs/w3d.tex}{\input{sections/07-full3d-results}}{}

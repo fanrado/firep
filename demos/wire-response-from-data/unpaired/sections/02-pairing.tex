@@ -1,0 +1,88 @@
+\section{From paired to unpaired}
+\label{sec:pairing}
+
+\subsection{The generative model}
+
+Write the forward model as
+\begin{equation}
+  d = m(\theta;\lambda) + n,
+  \qquad \lambda \sim p_\psi(\lambda),
+  \qquad n \sim p(n),
+  \label{eq:generative}
+\end{equation}
+with $\theta$ the response parameters, $\lambda$ the ionization of one event,
+$p_\psi$ the population it is drawn from (cosmic flux, energy loss,
+scattering, delta rays, with nuisance parameters $\psi$) and $n$ the noise.
+The model $m$ is the WCT simulation: drift, diffusion, the response, the
+electronics.  It is \emph{linear} in $\lambda$ and in the response.  The laser
+note's learner~2 already uses the second property: a response that is a sum
+of components $\sum_c w_c R_c$ gives $m = \sum_c w_c\, m_c$, with $m_c$ the
+simulation made with component $c$ alone.
+
+The data are a sample $\{d_i\}$ from $P_{\mathrm{data}}$.  The model defines
+\begin{equation}
+  P_{\theta,\psi}(d) = \int \dd\lambda\; p_\psi(\lambda)\;
+    p\big(n = d - m(\theta;\lambda)\big).
+  \label{eq:marginal-model}
+\end{equation}
+An unpaired fit makes $P_{\theta,\psi}$ match $P_{\mathrm{data}}$.  The exact
+form is the marginal likelihood $\sum_i \log P_{\theta,\psi}(d_i)$.  It is
+intractable as it stands, since $\lambda$ is a whole track, but it states the
+goal.
+
+\subsection{Four levels of pairing}
+
+Between Eq.~\eqref{eq:paired} and Eq.~\eqref{eq:marginal-model} lie
+intermediate forms.  They differ in how much of $\lambda_i$ is taken from the
+event itself.
+
+\begin{description}
+\item[L0, paired.]  $\lambda_i$ is known from outside the detector (the
+  laser's port and angles).  Equation~\eqref{eq:paired}.
+\item[L1, self-paired.]  $\lambda_i$ is \emph{measured} from the same event,
+  from information that depends weakly on $\theta$, and profiled:
+  \begin{equation}
+    \hat\theta = \arg\min_\theta \sum_i \min_{\lambda\in\Lambda}
+      \big\| d_i - m(\theta;\lambda) \big\|^2_{\Sigma}.
+    \label{eq:selfpaired}
+  \end{equation}
+  The laser study already does this in part: beams are fitted to the V peaks
+  and U zero crossings, not taken from the CSV.  For a muon, $\Lambda$ is a
+  line segment with a charge per wire.  The risk is that $\lambda$ absorbs
+  response errors.  That risk is small if $\lambda$ is fixed by the
+  collection plane and the planes being tested only predict.
+\item[L2, conditionally unpaired.]  Compare \emph{statistics} of data and
+  simulation, conditioned on observables $\phi$ that both share.  Data and
+  simulation go through the same reconstruction and selection, and nothing
+  links a simulated event to a recorded one.  Section~\ref{sec:templates}
+  works this out.
+\item[L3, fully unpaired.]  Compare the two distributions directly, with a
+  divergence estimated from samples: kernel two-sample statistics, optimal
+  transport, a trained classifier, or simulation-based inference.
+  Section~\ref{sec:distribution}.
+\end{description}
+
+Moving down the list, less must be known per event and more must be known
+about the population.  An L0 fit needs the laser's geometry.  An L3 fit needs
+the simulated population right in every respect that the divergence can see,
+because any difference is blamed on whatever is free.  L2 is a middle
+ground: it conditions on what can be measured per event and compares only
+averages, so mismodelled distributions of $\phi$ drop out
+(Sec.~\ref{sec:templates-flux}).
+
+\subsection{Why the unpaired forms can work at all}
+
+An unpaired fit identifies $\theta$ only if changing $\theta$ changes
+$P_{\theta,\psi}$ in a way no change of $\psi$ mimics.  For a field response
+there are two reasons to expect this.
+\begin{itemize}
+\item The response is the same for every event.  A population of tracks
+  covering many angles and drift distances probes it through many different
+  projections, while the population's own variations (energy loss,
+  scattering) are random from event to event.
+\item The collection plane measures, in each event, most of what $\lambda$
+  is: where the charge is and how much there is.  The induction planes are
+  then a prediction, and their \emph{shape} is what the response controls.
+  On the bad APA the plane whose response is in question is W, and it is not
+  the plane that collects.
+\end{itemize}

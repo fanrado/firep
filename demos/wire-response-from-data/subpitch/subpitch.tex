@@ -1,0 +1,60 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\geometry{margin=1in}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+% Figures made by the laser note's recipes are reused from there.
+\graphicspath{{figs/}{../note/figs/}}
+
+% FR names shared with the laser note (../note, Sec. 2.3).
+\input{../note/names}
+\IfFileExists{../note/figs/firep-landing.tex}{\input{../note/figs/firep-landing}}{}
+\newcommand{\todo}[1]{\textbf{[#1]}}
+
+\title{Sub-pitch structure in the bad APA's field response:\\
+  consequences for simulation and signal processing}
+\author{Brett Viren}
+\date{\today}
+
+\begin{document}
+\sloppy
+\maketitle
+
+\begin{abstract}
+  Exploratory draft.  With its W plane floating, the bad APA's field response
+  changes qualitatively within a fraction of a wire pitch.  An electron is
+  collected by V, W or the mesh depending on where it starts, and the
+  boundaries between these outcomes fall between the six impact positions
+  at which field responses are tabulated.  Wire-Cell simulation interpolates
+  between those six samples, and signal processing averages over them.  Both
+  assume the response varies smoothly within a wire region, and the floating W
+  breaks that assumption.  The six samples misstate the mesh-collected
+  fraction by nearly a factor of two at the floating equilibrium.  That is
+  close to the factor the MCMC tuning applied to the 0.5-pitch path.  This
+  note states the premise and how to confirm it, raises a second,
+  three-dimensional version of it, and proposes a sequence toward a
+  simulation that reproduces the bad APA's data.
+\end{abstract}
+
+\tableofcontents
+
+\input{sections/01-premise}
+\input{sections/02-wct}
+\input{sections/03-consequences}
+\input{sections/04-threed}
+\input{sections/05-confirm}
+\input{sections/06-simulation}
+\input{sections/07-plan}
+\input{sections/99-bib}
+
+\end{document}

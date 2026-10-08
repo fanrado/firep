@@ -1,0 +1,61 @@
+\section{Toward a simulation that reproduces the bad APA}
+\label{sec:simulation}
+
+Options, from what exists to what would be new.  They are not exclusive.
+
+\begin{description}
+\item[A.\ Bin-averaged six-path tables.]  Available now
+  (\texttt{firep\_to\_wct.py --bin-average}).  Exact impact average,
+  blended structure within cells.  No WCT change.  Probably adequate beyond
+  about 20\,cm of drift for tracks crossing many impacts
+  (Sec.~\ref{sec:consequences}).  Its errors are measured by test~5.
+\item[B.\ Fine uniform sampling.]  $N$ paths per half pitch (e.g.\ 51), with
+  \texttt{nimpacts} set to match.  Needs \texttt{PlaneImpactResponse} to
+  read the number of paths per wire from the file instead of assuming six,
+  and \texttt{wire\_region\_average} to accept arbitrary spacing.  About
+  ten times the transform cost at $0.01p$.  Converges to the continuous
+  response as $N$ grows.  It is the general fix, and a modest, upstreamable
+  WCT change.
+\item[C.\ Class-aware response.]  Store, per plane, the boundaries between
+  landing classes and a smooth response \emph{within} each class (V-, W- or
+  mesh-collected).  The simulation integrates each diffused deposit over each
+  class's interval exactly (error functions), and interpolates only within a
+  class.  Steps are treated exactly at a cost of a few classes, not hundreds
+  of samples.  This needs a new WCT component, and it suits the problem: the
+  structure is a few sharp steps between smooth pieces.
+\item[D.\ Non-uniform sampling.]  Dense samples near boundaries only.
+  Removes the uniform-grid assumption throughout the PIR, which is more
+  invasive than B for less generality than C.  Not recommended.
+\item[E.\ Three-dimensional responses.]  If Sec.~\ref{sec:threed} holds,
+  each plane's response should be averaged over the other planes' impact
+  positions using a 3D solution.  This keeps WCT's per-plane structure, and
+  B or C apply to it unchanged.  Getting per-electron consistency across
+  planes (one electron, one landing) for tracks at a fixed impact needs
+  responses indexed by $(u_V, u_W)$ jointly, which would be a new simulation
+  design (closer to a pixel simulation).
+\end{description}
+
+\paragraph{Recommended sequence.}
+\begin{enumerate}
+\item Field-level tests 1--3 (days, firep only).
+\item The reference simulation and tests 4--6.  These decide whether A is
+  enough for laser and muon work, and whether the MCMC tuning is explained.
+\item In parallel, the WCT change for B.  It is small, and it removes an
+  assumption that will bite any future non-transparent configuration.
+\item The data tests 7--9 on interleaved cosmics.  These decide between the 2D
+  and 3D pictures, and whether E is needed.
+\item Then fit the physical parameters ($V_W$, mesh depth, and whatever the
+  3D question adds) to real data with the chosen simulation: paired on the
+  usable laser shots (the laser note), unpaired on muons
+  (the unpaired note~\cite{unpaired}).  Success means one physical
+  configuration predicts both, and the charge deficit, with no path-level
+  tuning.
+\end{enumerate}
+
+\paragraph{Signal processing follows.}  Whatever simulation wins, the
+response used for deconvolution should be its exact impact average, either
+from bin averages or from a fine table through a generalised
+\texttt{wire\_region\_average}.  The impact-dependent bias of
+Sec.~\ref{sec:consequences} then remains, and should be quantified with
+the same reference simulation.  The mesh charge loss is handled in
+calorimetry, with its own systematic.

@@ -1,0 +1,178 @@
+\subsection{Getting the modes right: beats}
+
+The first 3D weighting solutions fitted the wires to microvolts and were
+still wrong.  The W weighting potential was $-0.26$ at $y = 100$\,mm, where it
+should be a few $10^{-4}$, and it put a spurious slow current on W from the
+moment an electron started.  The cause was a near-commensurability.  With 16
+images, $16 \times 2\cos(35.707^\circ) = 25.986$, so the closure produced
+W-plane modes within $10^{-3}$ of the exact Bloch modes $q = a\,k/16$: the
+same charge pattern modulated over metres.  Over a fit region of a few
+centimetres such a mode is indistinguishable from its neighbour on the wires,
+but it fills the drift region differently, so least squares used it freely.
+Two rules fix it (\texttt{plane\_modes}):
+\begin{itemize}
+\item drop any mode within the fit's resolution ($2\pi/150$\,mm$^{-1}$) of a
+  mode already kept, the uniform row included, keeping the member reached
+  at the lowest scattering order (the exact source modes, not their beats);
+\item fit over two supercells across the sensing wires and 150\,mm along
+  them, so every mode kept is resolved by the wires.
+\end{itemize}
+Dropping all slow modes instead (a first attempt) removes physically needed
+ones and leaves 10--25\,mV errors on the U- and V-sensing solves.  With the
+rules above, every weighting solve fits its wires to $\le 0.01$\,mV RMS, and
+the far-field potential matches the aligned value (W: $3\times10^{-4}$ at
+$y = 100$\,mm).  The general lesson for a mode-based 3D solver is that the
+fit region and the mode set must be chosen together.  A mode the fit cannot
+resolve is a free parameter of the far field.
+
+\subsection{Full 3D against phase slices}
+
+The full 3D responses use 6000 electrons at random positions over a
+$38\times32$\,mm patch at $y = 100$\,mm.  Every plane's response is indexed by
+the impact relative to that plane's wires and averaged over the patch.  Over
+several pitches in every direction, that averages along every wire direction
+at once.  The phase slices are cut across U, across V and across W: 64 slices
+each, along 8 wires, 41 impacts per slice.  Both use the same solver, tracer
+and Ramo bookkeeping (\texttt{scripts/wires3d\_fr.py}), the slices with every
+plane at angle zero, for the good APA and for the floating W at the
+phase-slice equilibrium ($\qdVfloatSlice$\,V).  The 3D landing reproduces the
+crossed-row result: \wdLBadFloatThreeDV\% V, \wdLBadFloatThreeDMesh\% mesh and
+\wdLBadFloatThreeDU\% U.
+
+Figures~\ref{fig:w3dacrossu}--\ref{fig:w3dacrossw} are the three comparisons
+asked for: averaged along U, along V and along W.  Each shows all three
+planes' shaped responses, full 3D against the slices cut across that plane.
+The RMS difference of the shaped response on the nearest wire, relative to
+3D, in percent:
+
+\begin{center}
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+ & slices across & U plane & V plane & W plane \\
+\midrule
+bad APA, floating & U & \wdBadFloatUAcrossU & \wdBadFloatVAcrossU & \wdBadFloatWAcrossU \\
+                  & V & \wdBadFloatUAcrossV & \wdBadFloatVAcrossV & \wdBadFloatWAcrossV \\
+                  & W & \wdBadFloatUAcrossW & \wdBadFloatVAcrossW & \wdBadFloatWAcrossW \\
+good APA          & U & \wdGoodUAcrossU & \wdGoodVAcrossU & \wdGoodWAcrossU \\
+                  & V & \wdGoodUAcrossV & \wdGoodVAcrossV & \wdGoodWAcrossV \\
+                  & W & \wdGoodUAcrossW & \wdGoodVAcrossW & \wdGoodWAcrossW \\
+\midrule
+\multicolumn{2}{@{}l}{aligned 2D, bad APA (same code)} & \wdBadFloatUAligned & \wdBadFloatVAligned & \wdBadFloatWAligned \\
+\multicolumn{2}{@{}l}{aligned 2D, good APA (same code)} & \wdGoodUAligned & \wdGoodVAligned & \wdGoodWAligned \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent The phase slices reproduce the full 3D responses to a few percent
+in every direction, for both configurations, usually best when cut across the
+plane being measured.  The aligned 2D model, computed by the same code, is
+off by \wdGoodUAligned--\wdGoodVAligned\% on the good APA's planes and by \wdBadFloatWAligned\% on the
+floating W.  (The aligned bad-APA comparison is at the slices' $V_W$, not the
+aligned model's own equilibrium.)  The good-APA result of
+Sec.~\ref{sec:response} is therefore confirmed in 3D.  The 2D aligned
+response is biased for nominal APAs too, and the phase-slice average is an
+accurate, cheap substitute for the 3D one.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{w3d-across-u}
+  \caption{Averaged along U: full 3D (black) against phase slices cut
+    across U, all three planes, 2\,$\mu$s shaper; nearest wire solid, next
+    wire dashed.}
+  \label{fig:w3dacrossu}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{w3d-across-v}
+  \caption{As Fig.~\ref{fig:w3dacrossu}, averaged along V.}
+  \label{fig:w3dacrossv}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{w3d-across-w}
+  \caption{As Fig.~\ref{fig:w3dacrossu}, averaged along W.}
+  \label{fig:w3dacrossw}
+\end{figure}
+
+Unshaped, the natural pairs (each plane against the slices cut across it)
+agree in fine detail, including the bad APA's multi-lobed W current
+(Fig.~\ref{fig:w3draw}).  The net induced charge (Fig.~\ref{fig:w3dcharge})
+shows where they differ.  On the bad APA, U collects up to 0.5\,e within
+$0.05$ pitch of a U wire in 3D against 0.38\,e in the slices.  The impact
+averages agree (\wdQBadFloatThreeDU\ against \wdQBadFloatAcrossUU\,e), so the
+3D collection band is narrower and taller.  On the good APA, the transfer of
+charge to the neighbouring W wire near the cell edge is the same in 3D and
+in the slices.  The impact-averaged W charge on the nearest wire is
+\wdQGoodThreeDW\,e in 3D and \wdQGoodAcrossWW\,e in the slices.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{w3d-raw}
+  \caption{Unshaped impact-averaged responses, each plane against the
+    slices cut across it.}
+  \label{fig:w3draw}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{w3d-charge}
+  \caption{Net induced charge on the nearest wire against the impact
+    relative to that plane: full 3D and the three slice orientations.}
+  \label{fig:w3dcharge}
+\end{figure}
+
+\subsection{Paths through the crossed planes}
+
+Figures~\ref{fig:paths-bad} and~\ref{fig:paths-good} show 40 electron paths
+in the full 3D field.  The electrons start at $y = 100$\,mm at eight impacts
+across W wire 0 and five heights along it.  Each path is drawn below
+$y = 17$\,mm, with the wires of every plane, and coloured by where it ends.
+They are meant to give a feel for the geometry, not to make a quantitative
+point.  The paths are not confined to a plane.  Above the wires they drift
+straight down.  Passing the U and V planes, they bend toward the gaps of
+whichever wires are nearest, slanted at $\pm35.7^\circ$, so a path weaves in
+$x$ and $z$ before it ends.  On the good APA every path is funnelled through
+U and V onto a W wire.  On the bad APA, most bend onto V wires along the V
+direction, a few drop onto U wires, and the mesh-bound ones thread between
+the W wires.  The view from the cathode shows each path's final hook in the
+$(x, z)$ plane, along the wire it ends on.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{w3d-paths-bad-float}
+  \caption{Bad APA, W floating: electron paths in the full 3D field from
+    four viewpoints, coloured by the electrode each ends on, with the G
+    (grey), U, V and W wires.}
+  \label{fig:paths-bad}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{w3d-paths-good}
+  \caption{As Fig.~\ref{fig:paths-bad}, good APA with nominal biases: every
+    path ends on W.}
+  \label{fig:paths-good}
+\end{figure}
+
+\subsection{What this says about strips and holes}
+
+\begin{itemize}
+\item \emph{Put the singular, position-dependent charge into the basis.}  For
+  wires that means along-wire-modulated rows.  For strips it will mean edge
+  charges ($\propto r^{-1/2}$ at a strip edge) modulated along the strip, and
+  for holes, modulated rim charges.  A SIREN is then left with a smooth
+  remainder, or with nothing.
+\item \emph{Choose modes and fit region together.}  Crossed lattices always
+  have near-commensurabilities.  Any mode the fit cannot resolve is a free
+  parameter of the far field.
+\item \emph{Validate against a reduced problem.}  The aligned limit
+  reproduced firep's 2D weighting to $10^{-6}$; the analogue for strips and
+  holes is a 2D strip cross-section.
+\item \emph{Phase slices are a strong shortcut.}  They reproduced the full
+  3D responses to a few percent here.  For strips and holes, whose induction
+  strips also cross at angles, the analogous slice family may again carry
+  most of the 3D physics at 2D cost.
+\end{itemize}

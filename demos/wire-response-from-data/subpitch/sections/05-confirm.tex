@@ -1,0 +1,83 @@
+\section{Confirming the premise}
+\label{sec:confirm}
+
+Tests in increasing cost, each able to falsify a piece of the premise.
+
+\subsection{Field-level (firep only)}
+\label{sec:confirm-field}
+
+\begin{enumerate}
+\item \emph{Resolve the boundaries.}  Launch electrons at $0.001p$ steps
+  within $\pm 0.02p$ of each boundary, at $V_W = 0$ and at the floating
+  equilibrium.  Record where each lands and its transit time.  Does the
+  transit time grow as the boundary is approached (a stagnation point), and
+  over what width?  The laser note found the mesh band's transit time flat
+  at $0.01p$ resolution, which leaves the last $0.01p$ open.
+\item \emph{Error of the tabulation.}  For the nominal APA and the bad
+  APA (both $V_W$ values), compare the impact-averaged response from point
+  samples, from bin averages and from a fine solve ($\ge 0.01p$), after the
+  electronics response.  Express each difference relative to the signal.
+  The premise predicts a small point-sample error for the nominal APA and a
+  large one for the floating W.
+\item \emph{Shifted W.}  The 2D test of Sec.~\ref{sec:threed}: offset W by
+  $\delta \in [0, p)$ and map the landing fractions against $\delta$.
+\end{enumerate}
+
+\subsection{Simulation-level}
+\label{sec:confirm-sim}
+
+\begin{enumerate}
+\setcounter{enumi}{3}
+\item \emph{A reference simulation with continuous impact.}  firep's
+  \texttt{signal} module already composes ionization with a tabulated
+  response on a fine transverse grid, by FFT.  Fed a fine (e.g.\ $0.01p$)
+  firep response, it is a reference with no six-sample assumption.  Validate
+  it against WCT on the nominal APA, where they should agree.
+\item \emph{Three simulations, same deposits.}  Laser beams and cosmic
+  muon segments on the bad APA, simulated with (a) the reference, (b) WCT with
+  point-sampled six-path tables, (c) WCT with bin-averaged tables, all
+  from the same floating-equilibrium firep field.  The differences (b)$-$(a)
+  and (c)$-$(a) against the noise, binned by drift distance and by track angle
+  to the wires, are the direct measure of what the tabulation costs.  The
+  expectation is that (c) is good except at short drift and for
+  wire-parallel tracks.
+\item \emph{Reproduce the MCMC.}  Treat (a) as pseudo-data, and fit the
+  untuned six-path $V_W = 0$ table with Ning's parametrisation (per-path
+  scale and stretch for the 0.4 and 0.5 paths) on the laser geometries.  If
+  the fit lands near $f_5 \approx 0.01$, $f_6 \approx 2.1$ and a stretch near
+  1.9, the tuning is explained as a sampling correction.  If it does not,
+  something else (3D, electronics, mesh) drove it.
+\end{enumerate}
+
+\subsection{Data-level}
+\label{sec:confirm-data}
+
+These use the minimal reconstruction of the unpaired note~\cite{unpaired}:
+V and U hits, no deconvolution.
+\begin{enumerate}
+\setcounter{enumi}{6}
+\item \emph{The charge deficit.}  The collected charge per unit length of
+  MIPs on the bad APA's V, against the same on anode 2's W, with
+  pulser-calibrated gains.  The two share a drift volume.  Muons crossing
+  from one to the other compare the same track.  The ratio measures the
+  fraction of ionization that V collects.  firep's 2D values are about 0.81
+  floating and 0.72 at $V_W = 0$.  This needs nothing from the response
+  shape.
+\item \emph{Impact modulation.}  Bin the V charge per unit length of
+  wire-parallel muon segments by their impact position, measured from the
+  other planes' hits.  Use $u_V$ for segments parallel to V, and $u_W$ for
+  vertical ones.  Diffusion damps a modulation of period $p$ by about
+  $\exp(-2\pi^2\sigma_T^2/p^2)$: 0.87 at 0.1\,m drift, 0.49 at 0.5\,m,
+  0.07 at 2\,m.  So use short drifts (bin by V pulse width).
+  \begin{itemize}
+  \item The 2D aligned model predicts strong modulation in both.
+  \item The 3D picture of Sec.~\ref{sec:threed} predicts strong
+    modulation in $u_V$ and little in $u_W$.
+  \end{itemize}
+\item \emph{W shape against impact.}  The same binning for the W waveform,
+  shape rather than charge: where the response's mixture changes, the W
+  template changes from one shape to another.
+\end{enumerate}
+Tests 7--9 are templates in the sense of the unpaired note, with impact
+position and drift as binning variables.  They are the parts of the
+unpaired programme that test this premise first.

@@ -1,0 +1,57 @@
+\section{How Wire-Cell uses impact positions today}
+\label{sec:wct}
+
+From the toolkit source (\texttt{wctfrdata} worktree):
+
+\paragraph{Simulation.}
+\begin{itemize}
+\item \texttt{Gen::PlaneImpactResponse} reads the FR file and indexes paths
+  by wire and impact.  It hard-codes six paths per half wire region
+  (\texttt{n\_per = 6}, marked ``fixme: assumption'').  It also assumes a uniform
+  impact grid and takes its spacing from the first two paths.
+\item \texttt{Pimpos} bins the pitch direction into \texttt{nimpacts} bins
+  per wire.  This is configurable on \texttt{AnodePlane} (default 10), and the
+  impact \emph{positions} are the bin edges.
+\item \texttt{GaussianDiffusion} integrates each diffused deposit over those
+  bins.  It also computes, per bin, a weight from the charge distribution
+  within the bin (\texttt{weightstrat = 2}).  \texttt{BinnedDiffusion\_transform}
+  uses it to split the bin's charge between the two bounding impact
+  positions.
+\item \texttt{ImpactTransform} then convolves, for each of the 11 impact
+  positions across a wire region ($-0.5p$ to $+0.5p$ in 0.1$p$ steps), the
+  charge assigned to that position with the closest tabulated response, by
+  2D FFT over wires and time.
+\end{itemize}
+The net effect is \emph{linear interpolation in impact position} between
+neighbouring tabulated responses.  Integrated over a uniform distribution of
+starting points, each tabulated path carries the weight of a hat function:
+0.1$p$ for interior paths and 0.05$p$ for those at 0 and 0.5$p$ (per half
+pitch).  This is the trapezoid rule.
+
+\paragraph{Signal processing.}
+\begin{itemize}
+\item \texttt{Response::wire\_region\_average}, used by
+  \texttt{OmnibusSigProc}, \texttt{Decon2DResponse}, the noise database and
+  the newer \texttt{spng} code, averages paths into one response per wire
+  offset.  Each path gets the width of its Voronoi cell, so 0.05$p$ at the
+  ends and 0.1$p$ inside: the same weights as the simulation's.  The function
+  is commented ``NOT GENERAL \ldots\ specific to Garfield 1D line of paths''.
+  It keys paths by pitch position in units of $0.01p$, so it cannot tell
+  apart paths closer than that.
+\item \texttt{L1SPFilter} uses \texttt{average\_1D}, built on the same
+  function.
+\item Deconvolution assumes every track sees this impact-averaged response.
+  That is right on average for a track crossing many impacts and wrong for
+  one that stays at a fixed impact.  On a nominal APA the error is small.
+  On the bad APA it is not (Sec.~\ref{sec:consequences}).
+\end{itemize}
+
+\paragraph{What would have to change for finer sampling.}  The number of
+impact bins is already a configuration parameter, and
+\texttt{ImpactTransform} is written in terms of the PIR's pitch and impact
+spacing, so it generalises.  The hard-coded six paths in
+\texttt{PlaneImpactResponse} and the $0.01p$ keying in
+\texttt{wire\_region\_average} do not.  Simulation cost grows with the
+number of impact positions, since \texttt{ImpactTransform} does one 2D FFT
+pass per position: 0.01$p$ sampling is about ten times the transform cost of
+today's.

@@ -1,0 +1,41 @@
+\section{Matching whole distributions (L3)}
+\label{sec:distribution}
+
+Templates use first (and perhaps second) moments of the patch distribution
+in chosen bins.  The general alternative matches $P_{\theta,\psi}$ to
+$P_{\mathrm{data}}$ over the full patch, with no binning chosen by hand.
+\begin{description}
+\item[Kernel two-sample statistics.]  The maximum mean discrepancy (MMD)
+  between data patches and simulated patches, or an energy distance, both
+  estimable from samples and differentiable in the simulated patches.
+\item[Optimal transport.]  Sliced Wasserstein distances between the two
+  patch clouds, computed on aligned patches or on learned embeddings.
+\item[Classifiers.]  Train a network to tell data patches from simulated
+  ones.  At its optimum its loss estimates a divergence between the two
+  distributions.  Used adversarially, it is a GAN whose generator is the
+  physics simulation with a handful of parameters.
+\item[Simulation-based inference.]  Neural ratio or posterior estimation,
+  trained on simulations over a prior on $(\theta,\psi)$, with a set-level
+  summary of many patches.  This gives a posterior on $\theta$, not just a
+  point estimate.
+\end{description}
+
+Two things argue against making L3 the primary method here.  First, WCT is
+not differentiable, and with learner~1 or learner~2 the parameter space is
+small.  A divergence evaluated per WCT run then has no advantage over
+Eq.~\eqref{eq:template-chi2}, which is cheaper and better understood.
+Second, a flexible divergence sees \emph{every} difference between data and
+simulation: noise features, a mis-modelled delta-ray spectrum, channel-to-channel
+gain.  The fit then pushes $\theta$ to absorb them.  Templates see only what
+they were built to see.
+
+L3's natural role is \textbf{diagnostic}.  After an L2 fit, train a classifier
+between data patches and best-fit simulated patches:
+\begin{itemize}
+\item an area under the ROC curve near 0.5 is a test of the fit that no
+  template residual gives;
+\item where the classifier separates well, its attributions (which plane,
+  channel offset, time) say what the model still lacks, whether response,
+  electronics or something else.
+\end{itemize}
+This is the unpaired counterpart of the paired fits' residual images.

@@ -1699,3 +1699,411 @@ rule score:
         f"{FIGS}/score-{{name}}.tex",
     shell:
         skeleton("S7")
+
+
+# ---------------------------------------------------------------------------
+# Quasi-3D landing: phase slices and crossed planes (quasi3d/ note).
+# ---------------------------------------------------------------------------
+
+Q3 = f"{R}/q3d"
+Q3FIGS = "quasi3d/figs"
+Q3C = config["quasi3d"]
+Q3MODELS = ["aligned", "slice", "crossed"]
+
+
+rule q3d_scan:
+    wildcard_constraints:
+        model="aligned|slice|crossed",
+        vw=r"-?\d+(\.\d+)?",
+    input:
+        cfg=FDRIFT,
+        script="scripts/quasi3d.py",
+    threads: 16
+    output:
+        f"{Q3}/scan/bad-{{model}}-vw{{vw}}.npz",
+    shell:
+        "{ENV}; {PY} {input.script} run {input.cfg} {output} --model {wildcards.model} --jobs {threads}"
+        " --vw {wildcards.vw} " + Q3C["scan_grid"]
+
+
+rule q3d_vfloat:
+    wildcard_constraints:
+        model="aligned|slice|crossed",
+    input:
+        cfg=FDRIFT,
+        script="scripts/quasi3d.py",
+    threads: 32
+    output:
+        f"{Q3}/vfloat-{{model}}.json",
+    shell:
+        "{ENV}; {PY} {input.script} vfloat {input.cfg} {output} --model {wildcards.model} --jobs {threads}"
+
+
+# Fine maps: the bad APA at V_W = 0 and at each model's own floating
+# equilibrium, and the good APA at its nominal biases.
+rule q3d_map_bad:
+    wildcard_constraints:
+        model="aligned|slice|crossed",
+        vw=r"-?\d+(\.\d+)?",
+    input:
+        cfg=FDRIFT,
+        script="scripts/quasi3d.py",
+    threads: 32
+    output:
+        f"{Q3}/map/bad-{{model}}-vw{{vw}}.npz",
+    shell:
+        "{ENV}; {PY} {input.script} run {input.cfg} {output} --model {wildcards.model} --jobs {threads}"
+        " --vw {wildcards.vw} " + Q3C["map_grid"]
+
+
+rule q3d_map_float:
+    wildcard_constraints:
+        model="aligned|slice|crossed",
+    input:
+        cfg=FDRIFT,
+        vf=f"{Q3}/vfloat-{{model}}.json",
+        script="scripts/quasi3d.py",
+    threads: 32
+    output:
+        f"{Q3}/map/bad-{{model}}-float.npz",
+    shell:
+        "{ENV}; {PY} {input.script} run {input.cfg} {output} --model {wildcards.model} --jobs {threads}"
+        " --vw $({PY} -c \"import json; print(json.load(open('{input.vf}'))['vfloat'])\") "
+        + Q3C["map_grid"]
+
+
+# Random starts for maps against the start position relative to each plane.
+rule q3d_random:
+    wildcard_constraints:
+        tag="vw0|float",
+    input:
+        cfg=FDRIFT,
+        vf=f"{Q3}/vfloat-crossed.json",
+        script="scripts/quasi3d.py",
+    threads: 32
+    output:
+        f"{Q3}/map/bad-crossed-{{tag}}-random.npz",
+    params:
+        vw=lambda w, input: "0" if w.tag == "vw0" else
+            "$($DEMO_PYTHON -c \"import json; print(json.load(open('%s'))['vfloat'])\")" % input.vf,
+    shell:
+        "{ENV}; {PY} {input.script} run {input.cfg} {output} --model crossed"
+        " --jobs {threads} --vw {params.vw} --random 60000"
+
+
+rule q3d_map_good:
+    wildcard_constraints:
+        model="aligned|slice|crossed",
+    input:
+        cfg=Q3C["good_config"],
+        script="scripts/quasi3d.py",
+    threads: 32
+    output:
+        f"{Q3}/map/good-{{model}}.npz",
+    shell:
+        "{ENV}; {PY} {input.script} run {input.cfg} {output} --model {wildcards.model} --jobs {threads} "
+        + Q3C["map_grid"]
+
+
+rule q3d_plots:
+    input:
+        scan=expand(f"{Q3}/scan/bad-{{model}}-vw{{vw}}.npz", model=Q3MODELS,
+                    vw=Q3C["scan_vw"]),
+        vf=expand(f"{Q3}/vfloat-{{model}}.json", model=Q3MODELS),
+        bad0=expand(f"{Q3}/map/bad-{{model}}-vw0.npz", model=Q3MODELS),
+        badf=expand(f"{Q3}/map/bad-{{model}}-float.npz", model=Q3MODELS),
+        good=expand(f"{Q3}/map/good-{{model}}.npz", model=Q3MODELS),
+        rand=expand(f"{Q3}/map/bad-crossed-{{tag}}-random.npz", tag=["vw0", "float"]),
+        siren=f"{Q3}/siren.json",
+        gshift=f"{Q3}/gshift.json",
+        transfer=f"{Q3}/transfer-good.json",
+        script="scripts/quasi3d_plots.py",
+    output:
+        f"{Q3FIGS}/q3d.tex",
+    shell:
+        "{ENV}; {PY} {input.script} {Q3} {Q3FIGS}"
+
+
+rule q3d_note:
+    input:
+        glob.glob("quasi3d/sections/*.tex"), "quasi3d/quasi3d.tex",
+        f"{Q3FIGS}/q3d.tex", f"{Q3FIGS}/q3d-fr.tex", f"{Q3FIGS}/w3d.tex",
+        f"{Q3FIGS}/q3v.tex", f"{Q3FIGS}/w3d-paths-bad-float.png", f"{Q3FIGS}/w3d-paths-good.png",
+        f"{Q3FIGS}/q3v-why.tex", f"{Q3FIGS}/q3d-diag.tex",
+    output:
+        "quasi3d/quasi3d.pdf",
+    shell:
+        "make -C quasi3d"
+
+
+# Slice-model field responses averaged along W (scripts/quasi3d_fr.py).
+Q3FR = {"bad-vw0": (FDRIFT, FWEIGHT, "--vw 0"),
+        "bad-float": (FDRIFT, FWEIGHT, None),
+        "good": (Q3C["good_config"], "../../examples/weighting-2d-pdsp.yaml", "")}
+
+
+rule q3d_fr:
+    wildcard_constraints:
+        case="bad-vw0|bad-float|good",
+    input:
+        drift=lambda w: Q3FR[w.case][0],
+        weight=lambda w: Q3FR[w.case][1],
+        vf=f"{Q3}/vfloat-slice.json",
+        script="scripts/quasi3d_fr.py",
+    threads: 64
+    output:
+        f"{Q3}/fr/slice-{{case}}.npz",
+    params:
+        vw=lambda w, input: Q3FR[w.case][2] if Q3FR[w.case][2] is not None else
+            "--vw $($DEMO_PYTHON -c \"import json; print(json.load(open('%s'))['vfloat'])\")"
+            % input.vf,
+    shell:
+        "{ENV}; {PY} {input.script} {input.drift} {input.weight} {output} {params.vw}"
+        " --jobs $(( {threads} / 4 ))"
+
+
+rule q3d_frplots:
+    input:
+        fr=expand(f"{Q3}/fr/slice-{{case}}.npz", case=list(Q3FR)),
+        script="scripts/quasi3d_frplots.py",
+    output:
+        f"{Q3FIGS}/q3d-fr.tex",
+    shell:
+        "{ENV}; {PY} {input.script} {Q3}/fr {Q3FIGS}"
+
+
+# Along-wire coupling: does a SIREN correction to the crossed field change
+# the landing?  Needs a GPU torch (config quasi3d.gpu_python).
+rule q3d_siren:
+    input:
+        cfg=FDRIFT,
+        vf=f"{Q3}/vfloat-crossed.json",
+        script="scripts/quasi3d_siren.py",
+    output:
+        f"{Q3}/siren.json",
+    params:
+        py=X(Q3C["gpu_python"]),
+    shell:
+        "{ENV}; {params.py} {input.script} {input.cfg} {output} --vw 0"
+        " --vw $($DEMO_PYTHON -c \"import json; print(json.load(open('{input.vf}'))['vfloat'])\")"
+        " --steps 3000 --lr 1e-3"
+
+
+# The U landing as G's lost shadow: aligned 2D with G shifted across U.
+rule q3d_gshift:
+    input:
+        cfg=FDRIFT,
+        vf=f"{Q3}/vfloat-crossed.json",
+        script="scripts/quasi3d.py",
+    output:
+        f"{Q3}/gshift.json",
+    shell:
+        "{ENV}; {PY} {input.script} gshift {input.cfg} {output} --vw 0"
+        " --vw $($DEMO_PYTHON -c \"import json; print(json.load(open('{input.vf}'))['vfloat'])\")"
+
+
+# Good APA: electrons collected by a W wire other than the nearest at start.
+rule q3d_transfer:
+    input:
+        cfg=Q3C["good_config"],
+        script="scripts/quasi3d_transfer.py",
+    threads: 16
+    output:
+        f"{Q3}/transfer-good.json",
+    shell:
+        "{ENV}; {PY} {input.script} {input.cfg} {output} --jobs {threads}"
+
+
+# Full 3D field responses (firep.wires3d) against phase slices cut across each
+# plane, by the same code (scripts/wires3d_fr.py).  Floating W at the phase-
+# slice equilibrium (vfloat-slice.json); good APA at nominal biases.
+W3D_CASES = {"bad-float": FDRIFT, "good": Q3C["good_config"]}
+
+
+def w3d_vw(case, vf):
+    if case == "good":
+        return ""
+    return "--vw $($DEMO_PYTHON -c \"import json; print(json.load(open('%s'))['vfloat'])\")" % vf
+
+
+rule w3d_crossed:
+    wildcard_constraints:
+        case="bad-float|good",
+    input:
+        cfg=lambda w: W3D_CASES[w.case],
+        vf=f"{Q3}/vfloat-slice.json",
+        script="scripts/wires3d_fr.py",
+    output:
+        f"{Q3}/w3d/crossed-{{case}}.npz",
+    log:
+        f"{Q3}/w3d/crossed-{{case}}.log",
+    params:
+        py=X(Q3C["gpu_python"]),
+        vw=lambda w, input: w3d_vw(w.case, input.vf),
+        dev=lambda w: "cuda:0" if w.case == "good" else "cuda:1",
+    shell:
+        "{ENV}; {params.py} {input.script} crossed {input.cfg} {output} {params.vw}"
+        " --device {params.dev} > {log} 2>&1"
+
+
+rule w3d_slices:
+    wildcard_constraints:
+        case="bad-float|good",
+        across="u|v|w",
+    input:
+        cfg=lambda w: W3D_CASES[w.case],
+        vf=f"{Q3}/vfloat-slice.json",
+        script="scripts/wires3d_fr.py",
+    threads: 32
+    output:
+        f"{Q3}/w3d/slices-{{across}}-{{case}}.npz",
+    log:
+        f"{Q3}/w3d/slices-{{across}}-{{case}}.log",
+    params:
+        vw=lambda w, input: w3d_vw(w.case, input.vf),
+    shell:
+        "{ENV}; {PY} {input.script} slices {input.cfg} {output} {params.vw}"
+        " --across {wildcards.across} --jobs {threads} > {log} 2>&1"
+
+
+rule w3d_plots:
+    input:
+        crossed=expand(f"{Q3}/w3d/crossed-{{case}}.npz", case=list(W3D_CASES)),
+        slices=expand(f"{Q3}/w3d/slices-{{across}}-{{case}}.npz", across=["u", "v", "w"],
+                      case=list(W3D_CASES)),
+        aligned=expand(f"{Q3}/w3d/aligned-{{case}}.npz", case=list(W3D_CASES)),
+        script="scripts/wires3d_plots.py",
+    output:
+        f"{Q3FIGS}/w3d.tex",
+    shell:
+        "{ENV}; {PY} {input.script} {Q3}/w3d {Q3FIGS}"
+
+
+# The aligned 2D model through the same code, for 3D-vs-2D comparisons.
+rule w3d_aligned:
+    wildcard_constraints:
+        case="bad-float|good",
+    input:
+        cfg=lambda w: W3D_CASES[w.case],
+        vf=f"{Q3}/vfloat-slice.json",
+        script="scripts/wires3d_fr.py",
+    threads: 4
+    output:
+        f"{Q3}/w3d/aligned-{{case}}.npz",
+    params:
+        vw=lambda w, input: w3d_vw(w.case, input.vf),
+    shell:
+        "{ENV}; {PY} {input.script} slices {input.cfg} {output} {params.vw}"
+        " --across w --aligned --nslices 1 --jobs 1"
+
+
+# Pictures of 3D paths through the crossed planes (scripts/wires3d_paths.py).
+rule w3d_paths:
+    wildcard_constraints:
+        case="bad-float|good",
+    input:
+        cfg=lambda w: W3D_CASES[w.case],
+        vf=f"{Q3}/vfloat-slice.json",
+        script="scripts/wires3d_paths.py",
+    output:
+        f"{Q3FIGS}/w3d-paths-{{case}}.png",
+    params:
+        py=X(Q3C["gpu_python"]),
+        vw=lambda w, input: w3d_vw(w.case, input.vf),
+        title=lambda w: "bad APA, W floating at {vw} V" if w.case != "good"
+            else "good APA, nominal biases",
+    shell:
+        "{ENV}; MPLCONFIGDIR=$HOME/tmp/mplcfg {params.py} {input.script} {input.cfg} {output}"
+        " {params.vw} --title '{params.title}'"
+
+
+# Floating W potential in four field models (scripts/quasi3d_vfloat.py):
+# W-landing scans near the threshold, and the equilibrium against mesh depth.
+Q3V = f"{Q3}/vfloat4"
+Q3V_MODELS = ["aligned", "slice", "crossed", "full3d"]
+Q3V_THREADS = {"aligned": 2, "slice": 16, "crossed": 16, "full3d": 4}
+
+
+
+
+rule q3v_scan:
+    wildcard_constraints:
+        model="aligned|slice|crossed|full3d",
+    input:
+        cfg=FDRIFT,
+        script="scripts/quasi3d_vfloat.py",
+    threads: lambda w: Q3V_THREADS[w.model]
+    resources:
+        gpu=lambda w: 1 if w.model == "full3d" else 0,
+    output:
+        f"{Q3V}/scan-{{model}}.json",
+    params:
+        py=lambda w: X(Q3C["gpu_python"]) if w.model == "full3d" else "$DEMO_PYTHON",
+    shell:
+        "{ENV}; {params.py} {input.script} scan {input.cfg} {output} --model {wildcards.model}"
+        " --jobs {threads} --device cuda:0 > {output}.log 2>&1"
+
+
+rule q3v_bisect:
+    wildcard_constraints:
+        model="aligned|slice|crossed|full3d",
+        mesh=r"\d+(\.\d+)?",
+    input:
+        cfg=FDRIFT,
+        script="scripts/quasi3d_vfloat.py",
+    threads: lambda w: Q3V_THREADS[w.model]
+    resources:
+        gpu=lambda w: 1 if w.model == "full3d" else 0,
+    output:
+        f"{Q3V}/bisect-{{model}}-m{{mesh}}.json",
+    params:
+        py=lambda w: X(Q3C["gpu_python"]) if w.model == "full3d" else "$DEMO_PYTHON",
+        dev=lambda w: "cuda:%d" % (Q3C["vfloat_mesh_mm"].index(float(w.mesh)) % 2),
+    shell:
+        "{ENV}; {params.py} {input.script} bisect {input.cfg} {output} --model {wildcards.model}"
+        " --mesh {wildcards.mesh} --jobs {threads} --device {params.dev} > {output}.log 2>&1"
+
+
+rule q3v_plots:
+    input:
+        scan=expand(f"{Q3V}/scan-{{model}}.json", model=Q3V_MODELS),
+        bisect=expand(f"{Q3V}/bisect-{{model}}-m{{mesh}}.json", model=Q3V_MODELS,
+                      mesh=Q3C["vfloat_mesh_mm"]),
+        script="scripts/quasi3d_vfloat_plots.py",
+    output:
+        f"{Q3FIGS}/q3v.tex",
+    shell:
+        "{ENV}; {PY} {input.script} {Q3V} {Q3FIGS}"
+
+
+# Why the floating W is negative: potential profiles around the W plane.
+rule q3v_why:
+    input:
+        cfg=FDRIFT,
+        al=f"{Q3V}/bisect-aligned-m4.71.json",
+        full=f"{Q3V}/bisect-full3d-m4.71.json",
+        script="scripts/quasi3d_why.py",
+    output:
+        f"{Q3FIGS}/q3v-why.tex",
+        f"{Q3FIGS}/q3v-profile.pdf",
+    params:
+        py=X(Q3C["gpu_python"]),
+    shell:
+        "{ENV}; MPLCONFIGDIR=$HOME/tmp/mplcfg {params.py} {input.script} {input.cfg}"
+        " {input.al} {input.full} {Q3FIGS}"
+
+
+# Geometry diagrams for Sec. 2 of the quasi-3D note.
+rule q3d_diagrams:
+    input:
+        cfg=FDRIFT,
+        script="scripts/quasi3d_diagrams.py",
+    output:
+        f"{Q3FIGS}/q3d-diag.tex",
+        f"{Q3FIGS}/q3d-aligned-domain.pdf",
+        f"{Q3FIGS}/q3d-crossed-domain.pdf",
+        f"{Q3FIGS}/q3d-full3d-domain.pdf",
+    params:
+        py=X(Q3C["gpu_python"]),
+    shell:
+        "{ENV}; MPLCONFIGDIR=$HOME/tmp/mplcfg {params.py} {input.script} {input.cfg} {Q3FIGS}"

@@ -1,0 +1,259 @@
+\section{Geometry and the four models}
+\label{sec:models}
+
+This note uses four models of the same wire stack.  The aligned 2D model is
+firep's usual one and the reference.  Phase slices and crossed planes are the
+two quasi-3D models of Secs.~\ref{sec:landing} and~\ref{sec:response}.  The
+full 3D model is used from Sec.~\ref{sec:full3d}.  Table~\ref{tab:models}
+summarises how they differ.
+
+\subsection{PDHD wires}
+
+From the PDHD wires file (anode 0 and anode 2 agree): W wires are vertical,
+and U and V are at $\mp 35.707^\circ$ from vertical.  All three planes have
+a 4.71\,mm pitch.  The G plane is not in the wires file.  We take it as
+vertical like W and aligned with it, as in the 2D model.  Its phase relative
+to W is an assumption, but G is transparent and its effect on the landing
+below U is a shadow (Sec.~\ref{sec:landing}).  Plane positions, wire radii,
+potentials and the mesh are those of the 2D firep configurations:
+\texttt{firep/bad-apa-drift.yaml} (bad APA, mesh 4.71\,mm below W, $V_W$
+varied) and \texttt{examples/drift-2d-pdsp.yaml} (good APA: G $-665$,
+U $-370$, V 0, W $+820$\,V, mesh 4.79\,mm below W).
+
+Coordinates follow firep: $x$ across the W wires, $y$ the drift axis
+(toward the cathode), $z$ along the W wires.  A plane at wire angle $a$
+(from $+z$) has pitch coordinate $\xi = x\cos a - z\sin a$.  Along one W
+wire the U/V crossing pattern repeats every $p/\sin a = \qdZper$\,mm
+(Fig.~\ref{fig:geometry}).  Different W wires see that pattern at different
+phases, because $p\cos a$ is not a multiple of $p$.  Over the detector, the
+pair of U and V phases relative to a W wire therefore covers all values.  We
+sample eight W wires.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{q3d-geometry}
+  \caption{Left: the crossed planes seen from the cathode; the shaded band
+    is one period along W wire 0.  Right: the phase-slice offsets of U and V
+    against height along three W wires.}
+  \label{fig:geometry}
+\end{figure}
+
+\subsection{The aligned 2D model}
+\label{sec:aligned}
+
+The nominal model is firep's 2D drift cell (Fig.~\ref{fig:aligned}).  It is a
+cross-section perpendicular to the wires, one pitch wide, periodic in $x$,
+and bounded in $y$ by the mesh (0\,V) and the cathode ($-10235.5$\,V, so
+500\,V/cm in the drift region).  Every plane (G, U, V, W) has the same
+4.71\,mm pitch, and its wire sits at $x = 0$, directly above the wire of the
+plane below: the planes are \emph{aligned}.  Electrons start at the response
+plane, $y = 100$\,mm.
+
+The potential is firep's analytic basis:
+\begin{equation}
+  \Phi(x, y) = \Phi_{\rm lin}(y) + \sum_{i}\big[c_i\,\psi_i + d_i\,r_i\,\partial_{x_i}\psi_i
+    + e_i\,r_i\,\partial_{y_i}\psi_i\big](x, y),
+  \label{eq:aligned}
+\end{equation}
+where $\Phi_{\rm lin}$ is the linear ramp between the two faces, and the sum
+runs over the conductors $i$ (one wire per plane in the one-pitch cell).
+$\psi_i$ is the potential of an infinite periodic row of line charges, of
+unit strength $\lambda/2\pi\varepsilon_0 = 1$\,V, through wire $i$ at
+$(x_i, y_i)$:
+\begin{equation}
+  \psi_i(x, y) = -\tfrac12 \ln\!\Big[\cosh\frac{2\pi(y-y_i)}{p}
+    - \cos\frac{2\pi(x-x_i)}{p}\Big] - h_i(x, y),
+  \label{eq:psi}
+\end{equation}
+with $h_i$ the harmonic function that equals the logarithm on the two faces,
+so that $\psi_i$ vanishes on both and leaves the face conditions to
+$\Phi_{\rm lin}$.  The two dipole terms are derivatives with respect to the
+wire's position, $\partial_{x_i}$ and $\partial_{y_i}$, scaled by the wire
+radius $r_i$.  Every term is exactly harmonic and periodic.  The
+coefficients ($c_i$ is the wire's line charge, $\lambda_i/2\pi\varepsilon_0$)
+are fitted by least squares to the wire potentials, and no SIREN correction
+is trained.  The fit leaves \qdSurfRmsAligned\,mV RMS on the worst plane,
+where the basis stops at the dipole.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.62\textwidth]{q3d-aligned-domain}
+  \caption{The aligned 2D cell: one pitch (shaded, periodic) between the mesh
+    and the cathode, with G, U, V and W wires stacked at $x = 0$ (markers
+    enlarged; neighbouring cells faint).  The $y$ axis is broken between the
+    wire planes and the response plane.}
+  \label{fig:aligned}
+\end{figure}
+
+\subsection{Phase slices}
+
+At height $z$ on W wire $m$ (at $x = mp$), the nearest U wire is a distance
+$\xi_U(mp, z)$, modulo the pitch, from that point across the U wires.  The
+slice is the 2D cell in which every plane is at angle zero, and U is shifted
+so that the point at the W wire has the same position relative to U:
+\begin{equation}
+  \delta_P(m, z) = m p - \xi_P(mp, z) \pmod p, \qquad P \in \{U, V\},
+\end{equation}
+with W and G unshifted.  Each slice is solved exactly as firep solves a 2D
+cell: the analytic basis alone (per wire, a periodic row of line charges and
+its two dipoles), with coefficients fitted by least squares to the wire
+potentials.  No SIREN correction is trained.  The analytic basis is exactly
+harmonic and periodic, and it satisfies the face conditions exactly.  It is
+not exact on the wires, because it stops at the dipole term.  The fit leaves
+a residual of \qdSurfRmsSlice\,mV RMS on the worst plane (V), the same as the
+aligned 2D fit.  This is the practice of the laser note, whose firep solves
+also use the analytic basis alone.  At the landing's sensitivity to wire
+potentials (\qdWslope\% per volt of $V_W$; Sec.~\ref{sec:crossed}) such a residual is negligible, and SIREN corrections plateau near the
+analytic basis on this problem.  Two approximations are made.  Away
+from the W wire, the slice keeps U and V at their own pitch across $x$, while
+in 3D they cross $x$ at $p/\cos a$.  And the slice ignores $\partial_z$, so
+the wires are treated as perpendicular to the cut.
+
+\subsection{Crossed planes (uniform rows)}
+\label{sec:crossed}
+
+The crossed-plane model puts U and V at their stereo angles in 3D but keeps
+one term per plane.  Each plane $P$ has its own frame in the $(x, z)$ plane
+(Fig.~\ref{fig:crossed}): $\xi_P = x\cos a_P - z\sin a_P$ across its wires
+and $t_P = x\sin a_P + z\cos a_P$ along them.  The potential is
+\begin{equation}
+  \Phi(x, y, z) = \Phi_{\rm lin}(y) + \sum_{P}\Big[c_P\,\psi_P
+    + d_P\,r_P\,\partial_{\xi}\psi_P + e_P\,r_P\,\partial_{y}\psi_P\Big]
+    \big(\xi_P(x, z),\, y\big).
+  \label{eq:crossed}
+\end{equation}
+Here $\psi_P(\xi, y)$ is the 2D row of Eq.~\eqref{eq:psi} for plane $P$:
+period $p$, wires at $\xi = \xi_{P,0} + mp$, height $y_P$.  The argument
+$(\xi_P(x, z), y)$ applies to every term in the brackets: each 2D function of
+$(\xi, y)$ is evaluated at the plane's own pitch coordinate of the 3D point.
+The result does not depend on $t_P$, so each term is the 2D row extruded
+along plane $P$'s wires.  Each term is therefore exactly harmonic in 3D.
+Equation~\eqref{eq:crossed} has twelve coefficients for the four planes,
+fitted by least squares to the wire potentials.  With every $a_P = 0$ it
+is Eq.~\eqref{eq:aligned}.  The code is \texttt{firep.crossed}, built on
+firep's \texttt{HarmonicBaseline}.
+
+What this model cannot do is the essential difference from the full 3D
+model (Sec.~\ref{sec:full3dgeom}).  One term per plane means one line charge
+per plane: every wire of $P$ carries the same charge, uniform along its
+length.  Two consequences follow.
+\begin{itemize}
+\item In a drift solve this is nearly right.  Each plane sits in its
+  neighbours' non-uniform fields, which fall off as $e^{-2\pi\Delta y/p}$
+  (about $2\times10^{-3}$ over one 4.71\,mm gap), so the true charge varies
+  along a wire by only $\sim$\qgDriftVvar\% (full 3D, V wires).  The model
+  misses it, and the wire-surface error shows it: \qdSurfRmsCrossed\,mV RMS
+  on the worst plane, against \qdSurfRmsAligned\,mV aligned.
+\item It cannot represent a weighting solve.  With one wire at unit
+  potential, its neighbours' charges differ from wire to wire, and the
+  charge on a crossing U or V wire is concentrated where that wire passes the
+  sensing wire (Fig.~\ref{fig:full3dgeom}, right).  So this model gives drift
+  fields and landing but not currents.  The currents of
+  Sec.~\ref{sec:response} come from the phase slices, which are 2D in every
+  slice.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{q3d-crossed-domain}
+  \caption{Crossed planes.  Left: from the cathode, U, V and W (G lies above
+    W, aligned) with each plane's frame $(\xi_P, t_P)$.  Right: the four
+    planes at their heights.  In this model each plane carries one uniform
+    line charge $\lambda_P$ on all its wires.}
+  \label{fig:crossed}
+\end{figure}
+
+\paragraph{Does the residual matter?}  The most sensitive parameter of the
+landing is the W potential.  Near $V_W = 0$ the W-landing fraction moves by
+\qdWslope\% per volt.  A residual of tens of millivolts moves the landing
+fractions by about $10^{-2}$\%.  We also tried to remove the residual with a
+SIREN correction (\texttt{firep.crossed.CrossedSiren}) on lattice-periodic
+features, trained on the wire-surface error with a harmonicity penalty.
+After \qdSirenZeroSteps\ steps, the worst-plane surface error was
+\qdSirenZeroBefore\,mV before and \qdSirenZeroAfter\,mV after at $V_W = 0$
+(\qdSirenFloatBefore\ and \qdSirenFloatAfter\,mV floating).
+\qdSirenZeroChanged\% (\qdSirenFloatChanged\%) of traced electrons changed
+landing.
+The network cannot reduce it.  The missing term is a line charge that varies
+along the wire, which near the wire behaves as $\lambda(t)\ln r$, and a smooth
+network does not represent a logarithmic singularity at a wire surface.  This
+is the same plateau the SIREN note found in 2D.  The right fix, if one is ever
+needed, is a basis of along-wire-modulated rows: periodic rows of line
+charges $\propto \cos(\beta t)$, whose lattice sums are known in closed form.
+For landing, the basis alone is enough.
+
+\paragraph{Validation.}  With all angles zero and no offsets,
+\texttt{firep.crossed} is firep's 2D model.  At $V_W = 0$ it reproduces
+firep's landing fractions to the electron (V 71.55\%, W 20.38\%, mesh
+7.64\%, G 0.42\% at 942 launches).  Halving the tracing step changes the 3D
+fractions by less than 0.3\%.
+
+\subsection{Full 3D (modulated rows)}
+\label{sec:full3dgeom}
+
+The full 3D model, used from Sec.~\ref{sec:full3d}, has the same crossed
+geometry, faces and potentials as the crossed-plane model.  The difference
+is the freedom of the charge on the wires.  Each plane carries, besides its
+uniform row, rows whose charge per unit length on wire $m$ at position $t$
+along it is $e^{i(q\,mp + \beta t)}$: a Bloch phase $q$ from wire to wire and
+a plane wave $\beta$ along the wire.  Sums of these represent any charge
+pattern that varies smoothly across and along a plane's wires.  Each such row
+is exactly harmonic, and its logarithm at the wires is held in closed form,
+so it is again fitted by least squares (Sec.~\ref{sec:full3d}).  With this
+freedom the model can also solve weighting problems.
+\begin{itemize}
+\item \emph{One sensing wire.}  Wire 0 of the sensing plane is at unit
+  potential with all other conductors grounded, with periodic images every
+  16 pitches across the sensing plane (the 3D analogue of firep's 21-wire 2D
+  weighting cell).  Fig.~\ref{fig:full3dgeom} (left) shows the set-up for
+  W sensing.
+\item \emph{Fit region.}  The coefficients are fitted on wire surfaces over
+  two supercells across the sensing wires and 150\,mm along them, so that
+  every modulation in the basis is resolved by the wires it is fitted to.
+\item \emph{Electrons} start at random over a $38\times32$\,mm patch at
+  $y = 100$\,mm, which averages along every wire direction at once.
+\end{itemize}
+Fig.~\ref{fig:full3dgeom} (right) shows what the extra freedom buys.  It
+plots the induced charge along the V and U wires that cross the sensing W
+wire.  It peaks at \qgLamVPeak\,V (V) and \qgLamUPeak\,V (U), in units of
+$\lambda/2\pi\varepsilon_0$, where they cross, and vanishes within about
+20\,mm along each wire.  The crossed-plane model would draw these as flat
+lines.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{q3d-full3d-domain}
+  \caption{Full 3D.  Left: the W-sensing weighting set-up from the cathode:
+    the sensing wire and its images 16 pitches away, the fit region
+    (dotted), the electron start patch, and every fourth U and V wire.
+    Right: induced line charge along the V and U wires that cross the
+    sensing W wire, against distance along them from the crossing.}
+  \label{fig:full3dgeom}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lllll@{}}
+\toprule
+model & U, V angles & charge on a plane's wires & solves & used in \\
+\midrule
+aligned 2D     & $0^\circ$ (aligned) & per wire, uniform along it & drift, weighting & all sections \\
+phase slices   & $0^\circ$, shifted per slice & per wire, uniform along it & drift, weighting & Secs.~\ref{sec:landing}--\ref{sec:vfloat} \\
+crossed planes & $\pm35.7^\circ$ & one value per plane & drift & Secs.~\ref{sec:landing}, \ref{sec:vfloat} \\
+full 3D        & $\pm35.7^\circ$ & varies across and along wires & drift, weighting & Secs.~\ref{sec:full3d}--\ref{sec:vfloat} \\
+\bottomrule
+\end{tabular}
+\caption{The four models.}
+\label{tab:models}
+\end{table}
+
+\subsection{Electrons}
+
+Electrons start at $y = 100$\,mm (the response plane) on a grid of
+\qdNu\ impact positions across each W wire, \qdNz\ heights over one period
+along it, and \qdNwires\ W wires.  They follow $-\mathbf{E}$ by RK2, with the
+step a fraction of the distance to the nearest wire, until they reach a
+conductor or a face.  Time accumulates at the Walkowiak drift speed.  For
+maps against plane-relative positions, $6\times10^4$ electrons start at
+random $(x, z)$.
