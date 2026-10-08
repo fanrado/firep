@@ -1,0 +1,33 @@
+\section{Validation}
+\label{sec:validation}
+
+Because Eq.~\eqref{eq:loss} is the training objective, a small loss is necessary
+but not sufficient. Four independent checks are used.
+
+\begin{enumerate}
+\item \emph{Gauss's law.} The jump in $\langle E_y \rangle$ across each plane
+  gives $\gamma_i$ by Eq.~\eqref{eq:selfpotential}; it must match the fitted
+  coefficient $c_i$ of Eq.~\eqref{eq:baseline}. Agreement is at $10^{-7}$.
+\item \emph{Transparency.} Tracing electrons through the solved field must put
+  all of them on collection wires and none on induction wires. With the
+  corrected bias, $200/200$ electrons collect.
+\item \emph{Ramo conservation.} Equation~\eqref{eq:ramo-integral} must give
+  exactly $+1$ on the collecting wire and $0$ elsewhere. It gives $0.9974$ and
+  $\lesssim 6.5\times10^{-4}$.
+\item \emph{The maximum principle.} A weighting potential has Dirichlet data of
+  $0$ or $1$, so Eq.~\eqref{eq:maxprinciple} forces
+  $0 \le \varphi_p \le 1$ throughout $\Omega$. Any excursion outside that range
+  is error with nothing left to interpret, and unlike the other three checks it
+  says \emph{where}. The three solutions stay inside $[0,1]$ to within
+  $\valPhiMinU$, $\valPhiMinV$ and $\valPhiMinW$.
+\end{enumerate}
+
+The third is the sharpest globally, because it measures the weighting solutions
+at the conductor surfaces, which is what the response actually depends on. The
+fourth is the most useful diagnostically, because it costs one evaluation, needs
+no reference solution, and localises the failure. It earned that description:
+it is what found the face-clearing defect of Sec.~\ref{sec:basis}. Before the
+$q \ge 1$ terms of Eq.~\eqref{eq:detrend} were carried, the same three numbers
+were $1.4\times10^{-3}$, $5.6\times10^{-3}$ and $2.5\times10^{-2}$ --- and every
+violation, in all three solutions, sat at the same point, the far corner of the
+ground plane. No other check pointed anywhere.

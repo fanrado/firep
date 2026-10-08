@@ -1,0 +1,89 @@
+\section{Caveats}
+\label{sec:caveats}
+
+\paragraph{A plain SIREN does not solve this problem.}
+With $\Phi \approx \sigma \Ntheta$ plus at most a linear ramp, training
+plateaus within a few hundred steps at boundary errors of $\valPlainFace$ V on
+the faces and $\valPlainWire$ V on the wires, out of a $\valSpan$ V span, and
+stays there. The failure is robust rather than a matter of tuning: varying
+$\omega_0$, the boundary weights by two orders of magnitude, the network size,
+and the learning-rate schedule all land within a few per cent of the same
+value. What the optimiser finds is an excellent \emph{harmonic} function ---
+the PDE residual falls to $\valPlainPde$ --- that satisfies the wrong boundary
+conditions, splitting the difference between the faces and the wires rather
+than localising a $1745$ V excursion onto a $\valRadius$ mm wire.
+
+The reason is Sec.~\ref{sec:reach}, and it is worth restating here in one
+sentence: a network is smooth inside the wires as well as outside them, so by
+Eq.~\eqref{eq:flux-network} the flux it encloses is the integral of its own
+Laplacian, and the PDE loss that makes it an excellent harmonic function is the
+same loss that forbids it from carrying any line charge --- which is the whole
+content of a wire plane. ``Wrong boundary conditions'' is then just what least
+squares does with data outside the range of a model: it returns the orthogonal
+projection, and the residual is spread over all of $\partial\Omega$ in the
+proportion that minimises the norm, not in the proportion physics cares about.
+
+\paragraph{The obstruction is multiscale, not spectral.}
+Spectral bias would be cured by $\omega_0$, and is not: $\omega_0 = 10$ and
+$\omega_0 = 30$ plateau at the same place to five figures, and adding
+$\valProjNModes$ exact transverse harmonics to the function space --- no
+optimiser involved --- improves on a straight line by $1.4\%$. What is missing
+is the \emph{singular} radial branch at each conductor, Eq.~\eqref{eq:branches},
+at angular order $m=0$: the lowest frequency there is. Its size is set by ratios
+of lengths, $\gamma_i \ln(p/2\pi a)$ at $m=0$ and $a\langle E\rangle$ at $m=1$,
+and the PDE term penalises any attempt to build wire-scale structure as
+$(p/\ell)^4$, Eq.~\eqref{eq:scale-penalty}. Supplying those branches
+analytically takes the conductor error from $\valProjWireLin$ V to
+$\valProjWireLogs$ V with three functions and to $\valProjWireDip$ V with nine,
+in the closed-form warm start of Eq.~\eqref{eq:warmstart}, before a single
+gradient step.
+
+\paragraph{The network can make things worse --- and did.}
+Because Eq.~\eqref{eq:maxprinciple} applies only to an exactly harmonic
+function, a trained network with a non-zero PDE residual can degrade a baseline
+that already satisfies the boundary data. The mechanism is real, and for a long
+time this note carried a striking example of it: training the weighting solves
+improved the face condition while raising the conductor error by two orders of
+magnitude, and the Ramo residual of Eq.~\eqref{eq:ramo-integral} degraded from
+$2.6\times10^{-3}$ to $2.4\times10^{-2}$. The recommendation was to use the
+untrained analytic solutions for response work.
+
+That example has since evaporated, and why it did is the more useful lesson.
+It was a symptom of the face-clearing defect of Sec.~\ref{sec:basis}: the basis
+was leaving $7\times10^{-2}$ on the ground plane, the network was doing what the
+loss asked and spending its capacity smoothing that away, and the conductors ---
+which is what a response depends on --- paid for it. With
+Eq.~\eqref{eq:detrend} carrying its $q \ge 1$ terms the faces are already exact
+and there is nothing for the network to compensate. Training now neither helps
+nor hurts: the collected charge is $\valRamoCollect$ $e$ from the analytic
+solutions and $\valRamoCollectTrained$ $e$ from the trained ones, agreeing to
+$2\times10^{-5}$, and the conductor residual is $\valWeightSurfAnalytic$ either
+way. What training changes is negligible and does not point one way: the face
+residual gets an order of magnitude worse, from $\valWeightFaceAnalytic$ to
+$\valWeightFaceTrained$, while the excursion outside the interval
+Eq.~\eqref{eq:maxprinciple} allows gets slightly better, from
+$\valWeightPhiMinAnalytic$ to $\valWeightPhiMinTrained$ --- the trained
+solutions have no violation left to find at all.
+
+The caveat to keep is the general one. A network fitted against a deficient
+analytic part will hide the deficiency where the loss looks and expose it
+somewhere the loss does not, and the result can be worse than the deficiency
+alone. Checking the baseline on its own, before training, is what makes that
+visible.
+
+\paragraph{Optimiser conditioning is delicate.}
+The PDE and boundary terms of Eq.~\eqref{eq:loss} can differ by ten orders of
+magnitude at initialisation, because a SIREN's Laplacian is large even when its
+amplitude is small. Reducing Adam's $\epsilon$ to compensate is actively harmful
+once the loss is small: it turns Adam into sign descent with a fixed step and
+random-walks high-frequency noise into the network, driving the PDE residual back
+up.
+
+\paragraph{Scope.}
+The model is 2D; the schema reserves 3D and the strip, hole and pad electrode
+kinds but does not implement them. The analytic basis of Eq.~\eqref{eq:psi} is
+specific to round wires between parallel planes, which is precisely the case in
+which the classical solution is known --- so the strong result of
+Sec.~\ref{sec:ansatz} should not be extrapolated to geometries where it is not.
+Second derivatives in \texttt{float32} are adequate here but \texttt{float64} is
+available and advisable for residual studies.

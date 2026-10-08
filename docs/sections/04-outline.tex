@@ -1,0 +1,332 @@
+\section{The method in outline}
+\label{sec:outline}
+
+Section~\ref{sec:siren} gave the network and Sections~\ref{sec:encoding}
+and~\ref{sec:ansatz} give the rest of the machinery in detail. This section says
+what those pieces are \emph{for}, in what order they are used, and how the
+boundary-value problem of Eq.~\eqref{eq:bvp} becomes a minimisation. A reader
+who wants only the shape of the method can stop at the end of it.
+
+\subsection{The idea, and what it is for}
+
+A conventional solver discretises: a mesh, one unknown per node, a linear
+system, and a table of values as output. A physics-informed network discretises
+nothing. The potential is represented by a function with a closed form,
+$\Phi_\theta(\rvec)$, and its parameters are chosen so that the PDE and the
+boundary conditions hold at sampled points. What comes out is a \emph{function},
+evaluable anywhere and differentiable in its arguments by the same automatic
+differentiation that trained it.
+
+Three properties motivate paying for that:
+
+\begin{itemize}
+\item \emph{Continuity.} Integrating drift trajectories (Sec.~\ref{sec:response})
+  needs $\Evec = -\nabla\Phi$ at arbitrary points along a path. From a mesh that
+  is interpolation, with its own error; here it is differentiation of the
+  represented function.
+\item \emph{Derivatives cost nothing extra.} The same holds for $\nabla^2\Phi$,
+  which is what makes a PDE residual computable without a stencil, and for
+  derivatives with respect to \emph{parameters} rather than coordinates.
+\item \emph{It extends to conditioning.} The same machinery can represent a
+  response conditioned on impact position, diffusion width or drift distance,
+  which is the route taken in Sec.~\ref{sec:generalise} to learning the response
+  directly and in Appendix~\ref{sec:from-data} to learning it from detector data.
+\end{itemize}
+
+It is worth being blunt at the outset about what this note finds. On the 2D wire
+geometry the network is \emph{not} what delivers the accuracy: an analytic
+harmonic basis is, and the network only corrects it
+(Sec.~\ref{sec:reach}). The value of the neural representation here lies in the
+three properties above, not in outperforming a finite-element solver at a
+problem finite elements solve well.
+
+\subsection{One solve, end to end}
+
+Every potential in this note --- one drift solve and three weighting solves ---
+is produced by the same seven steps.
+
+\begin{enumerate}
+\item \emph{Fix the geometry and the Dirichlet data $g$.} For a weighting
+  problem $g$ is given: one sensing wire at $1$, everything else at $0$. For the
+  drift problem the wire potentials are \emph{not} free inputs --- they follow
+  from the transparency requirement, Sec.~\ref{sec:bias}.
+\item \emph{Write the ansatz}, Eq.~\eqref{eq:ansatz}:
+  $\Phi_{\theta,c} = B_c + \sigma\Ntheta$, an analytic part plus a scaled network
+  correction. The unknowns are the basis coefficients $c$ ($\valNCoeff$ numbers here) and
+  the network parameters $\theta$ ($\valNParams$).
+\item \emph{Build the basis from the geometry}: one periodic line-charge row per
+  conductor plus its two source-position derivatives, each de-trended so that it
+  vanishes on the faces (Sec.~\ref{sec:basis}; the general recipe for other
+  electrode shapes is Sec.~\ref{sec:basis-general}).
+\item \emph{Warm-start $c$ in closed form.} $B_c$ is linear in $c$, so a
+  least-squares fit to conductor-surface samples, Eq.~\eqref{eq:warmstart},
+  costs one factorisation and no gradient steps. For the drift model it lands at
+  $\valWarmRms$ V RMS on the conductors before training begins ---
+  Fig.~\ref{fig:warmstart} shows what that average is taken over.
+\item \emph{Set the network's output scale $\sigma$} to ten times the worst
+  boundary residual the warm start left --- $\valOutputScale$ V for the drift solve,
+  against a $\valSpan$ V span. The network is then asked for a correction of the
+  size actually needed, rather than being left to shrink its own read-out by
+  four orders of magnitude.
+\item \emph{Train}: minimise Eq.~\eqref{eq:loss} over $\theta$ and $c$ jointly,
+  by Adam, on points redrawn every step (Sec.~\ref{sec:training}).
+\item \emph{Verify against physics, not against the loss}: Gauss's law on each
+  conductor, the transverse-averaged gap fields, the maximum-principle bound of
+  Eq.~\eqref{eq:maxprinciple}, and for the weighting solves the Ramo sum rules
+  and the plane-sum identity of Eq.~\eqref{eq:weighting-sum-rule}
+  (Sec.~\ref{sec:validation}).
+\end{enumerate}
+
+What is saved is the parameters. A grid sample is produced separately and is
+used only for plotting; nothing downstream of the solve reads a grid.
+
+\subsection{How the boundary conditions enter}
+\label{sec:bc-entry}
+
+A physics-informed network can be made to satisfy a boundary condition in two
+fundamentally different ways. The distinction decides much of how the method
+behaves, so it is worth making precise before describing what is done here.
+
+\paragraph{Soft imposition.} The condition becomes a penalty added to the loss,
+\begin{equation}
+\mathcal{L}(\theta) = \Big\langle \big(\mathcal{D}[u_\theta]\big)^2 \Big\rangle_{\Omega}
+  + \lambda \Big\langle \big(\mathcal{B}[u_\theta] - g\big)^2 \Big\rangle_{\partial\Omega},
+\label{eq:soft}
+\end{equation}
+with $\mathcal{D}$ the differential operator, $\mathcal{B}$ the boundary operator
+(the value for Dirichlet, the normal derivative for Neumann) and $\lambda$ a
+weight. This is the construction of the physics-informed neural networks of
+Raissi, Perdikaris and Karniadakis~\cite{raissi2019}. The network $u_\theta$ is
+unconstrained. The condition holds only as well as the optimiser trades it
+against the equation.
+
+\paragraph{Hard imposition.} The condition is built into the trial function so
+that it holds for every value of the parameters. Lagaris, Likas and
+Fotiadis~\cite{lagaris1998} write
+\begin{equation}
+u_\theta(\mathbf{x}) = A(\mathbf{x}) + D(\mathbf{x})\, N_\theta(\mathbf{x}),
+\label{eq:hard}
+\end{equation}
+with $A$ any function that meets the boundary data and $D$ any function that
+vanishes on the boundary, so that $u_\theta = g$ there whatever $N_\theta$ does.
+With $D$ a distance function the construction extends to general geometries and
+to Neumann and Robin conditions~\cite{sukumar2022}. A condition can also be made
+hard by the architecture itself, when the inputs are chosen so that every
+function the network can represent has the required property. Periodicity
+through a Fourier encoding is the standard example.
+
+\paragraph{The trade-offs.}
+\begin{itemize}
+\item \emph{Bias.} Soft imposition has no exact solution in general. The
+  minimiser of Eq.~\eqref{eq:soft} is a compromise between the two terms, set by
+  $\lambda$. Where the network cannot satisfy both at once, which
+  Sec.~\ref{sec:reach} shows is the ordinary case for a smooth network near a
+  wire, the boundary error settles at a level $\lambda$ controls and training
+  cannot remove. Hard imposition removes that term and its $\lambda$ entirely.
+  The loss is the equation alone, and by the maximum principle,
+  Eq.~\eqref{eq:maxprinciple}, the boundary contributes no error to the
+  interior.
+\item \emph{Tuning and conditioning.} A soft term needs its weight chosen and
+  its own set of boundary samples. The gradients of the two terms can differ by
+  orders of magnitude and pull against each other, a known cause of failed
+  training that adaptive weighting schemes exist to repair~\cite{wang2021}. Hard
+  imposition has no such weight to tune and no boundary samples to draw.
+\item \emph{Construction.} Soft imposition applies to any condition on any
+  geometry with no thought: sample the boundary and add a term. Hard imposition
+  needs an $A$ and a $D$. For a few simple faces they are trivial. For many
+  small conductors $D$ becomes a product or a minimum of distances, whose kinks
+  and small values pass into the solution. Neumann conditions need a derivative
+  construction rather than a factor.
+\item \emph{Expressiveness near the boundary.} The factor $D$ suppresses the
+  network where the solution often varies fastest. Near a boundary
+  $u_\theta - A = D\,N_\theta$, so wherever $u_\theta - A$ changes quickly the
+  network must make up for a small $D$ with a large $N_\theta$. That is benign
+  for a smooth correction and costly for a sharp one.
+Sec.~\ref{sec:gen-learn} met exactly this in the time gate of its ansatz.
+\end{itemize}
+
+\noindent
+The rule that follows is simple. Impose a condition hard wherever a cheap exact
+construction exists, and fall back to soft terms only for what is left.
+
+\paragraph{What is done here.} The hybrid ansatz, Eq.~\eqref{eq:ansatz}, puts a
+third route between the two: an analytic part that meets a condition \emph{by
+fitting} its coefficients, by least squares before training, rather than for
+every value of anything. For the 2D wire solves the conditions enter as
+follows.
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{0.2\textwidth}p{0.2\textwidth}p{0.36\textwidth}l@{}}
+\toprule
+condition & imposed & mechanism & residual \\
+\midrule
+transverse periodicity, Eq.~\eqref{eq:periodic}
+  & hard (architecture) & $x$ enters only as $\sin,\cos \tfrac{2\pi m x}{P}$
+  & exact, any $\theta$ \\
+cathode and ground faces
+  & hard for $B_c$, soft for $\Ntheta$ & the ramp; every column de-trended; face penalty
+  & $4\times10^{-6}$ V \\
+conductor surfaces
+  & fitted for $B_c$, soft for $\Ntheta$ & warm start, Eq.~\eqref{eq:warmstart}; surface penalty
+  & $\valWarmRms$ V \\
+Laplace's equation
+  & soft & residual at collocation points
+  & $\sim\!10^{-9}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+$B_c$ is harmonic and meets the faces for any coefficients, so for the analytic
+part those conditions are hard. The network is not multiplied by a vanishing
+factor, so its contribution to the faces and conductors is held only by the
+soft terms of Eq.~\eqref{eq:loss}, with weight $\lambda_\partial = \valWBoundary$.
+That is what lets training improve on the analytic fit, and also what let it
+degrade the fit, as Sec.~\ref{sec:caveats} reports for the weighting solves
+before the wall harmonics removed the cause. It is a soft construction with its
+bias kept small by the basis rather than by the weight: the network is left with
+only what $B_c$ cannot do, and in the drift solve its whole contribution is
+$10^{-8}$ V.
+
+\paragraph{The choice depends on the problem.} Which route each condition takes
+follows the rule above, problem by problem.
+\begin{itemize}
+\item \emph{2D wires, drift and weighting} (the table). Periodicity is hard by
+  architecture; the faces are hard for $B_c$ and the conductors fitted; the
+  network's share is soft. A hard factor for the network would be a product of
+  distances to every wire, dozens of them in a weighting solve, suppressing the
+  network exactly where Sec.~\ref{sec:reach} shows it is weakest. It would buy
+  nothing, because the basis already meets the conditions to the level
+  quoted.
+\item \emph{The response learned directly}, Sec.~\ref{sec:gen-learn}. Every
+  condition is hard. The initial condition and the absorbing-surface condition
+  are Eq.~\eqref{eq:hard} exactly: $A = -q\varphi_k$, with $D$ the distance to
+  the absorbing surface times a time gate, Eq.~\eqref{eq:response-ansatz}. The
+  sides are hard because the half cell is invariant under the flow and needs
+  none. The loss, Eq.~\eqref{eq:response-loss}, is therefore the transport
+  residual alone, with no $\lambda$. This is where the hard form paid most: a
+  soft initial condition would compete with a residual that is itself hardest
+  to reduce at early times near the wires.
+\item \emph{3D pixels}, Sec.~\ref{sec:pixels}. The cosine series makes the
+  sides and the symmetry of the square hard by architecture, and the slab
+  Green's functions make both faces hard for $B_c$. The pad surfaces are
+  fitted. The network correction on top keeps the symmetry and sides hard
+  through its encoding, but carries the faces and pads as soft terms. Since it
+  measurably adds nothing for flat pads, the choice is moot there. For the
+  non-flat pads to come, the faces can be made hard at no cost: a factor $T - y$
+  for the fixed face, and a function of $y^2$ for the zero-slope one.
+\end{itemize}
+
+\subsection{The loss}
+\label{sec:loss-sec}
+
+Step 6 minimises a dimensionless physics-informed loss over collocation points
+in $\Omega$ and samples on $\partial\Omega$,
+\begin{equation}
+\mathcal{L}(\theta, c) =
+  \lambda_\Omega \left\langle
+    \left(\frac{p^2}{\Vref}\, \nabla^2 \Ntheta \right)^{\!2}
+  \right\rangle_{\Omega}
+  + \lambda_{\partial} \left\langle
+    \left(\frac{\Phi_\theta - g}{\Vref}\right)^{\!2}
+  \right\rangle_{\partial\Omega},
+\label{eq:loss}
+\end{equation}
+with $p$ the pitch and $\Vref$ the potential span, so that both terms are pure
+numbers and a value of unity means ``wrong by $\Vref$ over one pitch''.
+
+
+Three things about it are worth drawing out.
+
+\begin{itemize}
+\item The residual term contains $\nabla^2\Ntheta$, not $\nabla^2\Phi_\theta$.
+  That is the point of the hybrid ansatz, Eq.~\eqref{eq:residual-network-only}:
+  $B_c$ is harmonic identically, so its Laplacian is \emph{known} to be zero
+  rather than computed to be small --- which matters, because computing it in
+  \texttt{float32} near a wire returns $\valBasisLapSingle$ V/mm$^2$ of pure
+  artefact (Sec.~\ref{sec:harmonicity}).
+\item $\partial\Omega$ is really two sets, the faces and the conductor surfaces.
+  Each contributes a mean over its own samples and each carries weight
+  $\lambda_\partial = \valWBoundary$, so the two are weighted equally however many points
+  each receives. Nothing in that says a volt on a wire matters more than a volt
+  on the cathode, and Sec.~\ref{sec:reach} shows what that costs when the model
+  cannot satisfy both.
+\item Every derivative is taken by automatic differentiation of
+  Eqs.~\eqref{eq:siren-in}--\eqref{eq:siren-out} with respect to the physical
+  coordinates, through the encoding of Eq.~\eqref{eq:encoding}. No finite
+  difference appears anywhere in the solver.
+\end{itemize}
+
+\subsection{Where the points are drawn}
+\label{sec:sampling}
+\label{sec:collocation}
+
+A loss made of expectations is only as good as the sampling behind it. Per step:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrl@{}}
+\toprule
+set & points & drawn \\
+\midrule
+bulk collocation      & $\valNBulk$ & uniformly in the cell, conductor interiors rejected \\
+near collocation      & $\valNNear$ & in log-radial annuli about each conductor, out to $\valNearFactor\,r_w$ \\
+faces                 & $\valNFace$ each & uniformly along $y_{\min}$ and $y_{\max}$ \\
+conductor surfaces    & $\valNSurface$ each & uniformly in angle \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+Every set is redrawn at every step, so no point is ever fitted twice and the
+loss is an unbiased estimate rather than a fixed design.
+
+The log-radial half is the one choice here that is not obvious. The potential
+varies as $\ln\rho$ near a wire, so it changes by as much between $0.075$ and
+$0.75$ mm as between $0.75$ and $7.5$ mm. Uniform sampling puts almost no points
+in the first decade --- the decade that determines the wire's boundary condition
+--- while sampling uniformly in $\ln\rho$ gives every decade of approach equal
+weight. It is also why the Laplacian of $B_c$ must be known rather than
+evaluated: half the collocation points sit exactly where evaluating it would be
+worst.
+
+\subsection{The training loop}
+\label{sec:training}
+
+Adam, with the learning rate decayed exponentially from $\valLrInit$ to $\valLrFinal$
+across the run; \texttt{float32}; $\valSteps$ steps for the drift solve and
+$6\,000$ for each weighting solve. An L-BFGS polish is implemented and is off by
+default. The drift solve costs about half an hour on one CPU core at roughly $10^4$
+points per step; the implementation is device-agnostic, and at this size
+a GPU mostly buys transfer overhead.
+
+Two settings that look like details and are not.
+
+\emph{Adam's $\epsilon$ stays at the \texttt{torch} default of $10^{-8}$.}
+Lowering it is the natural-looking response to a loss that starts at $10^{-7}$,
+and it is actively harmful: it turns Adam into sign descent with a fixed,
+learning-rate-sized step, which random-walks high-frequency noise into the
+network and drives the PDE residual back up (Sec.~\ref{sec:caveats}).
+
+\emph{The output scale $\sigma$ is set from the warm-start residual}, not from
+the potential span. Left at the span, the read-out weights would have to shrink
+to $10^{-4}$ of their initialised magnitude, where Adam's step is larger than
+the weights themselves. Sizing $\sigma$ correctly is what lets the network start
+from, and stay near, the analytic solution.
+
+\subsection{What to read next}
+
+Sections~\ref{sec:encoding} and~\ref{sec:ansatz} are the two halves of the
+representation: the encoding, which makes periodicity exact, and the hybrid
+ansatz, which makes the conductors reachable at all.
+Section~\ref{sec:bias} closes the drift problem by deriving the electrode
+potentials that step~1 above takes as given. Sections~\ref{sec:response}
+and~\ref{sec:ionization} compose the solved potentials into a field response and
+then into a digitised waveform, introducing no further fitted parameters.
+Section~\ref{sec:worked} runs the whole chain on the 2D three-plane model and is
+the place to look for what the outputs actually look like;
+Section~\ref{sec:validation} for whether to believe them.
+Sections~\ref{sec:caveats} and~\ref{sec:improve} are the honest accounting, and
+Section~\ref{sec:generalise} is what changes in 3D, for other electrode shapes,
+and when the response is learned rather than computed.

@@ -1,0 +1,70 @@
+\section{Overview}
+\label{sec:overview}
+
+Four models are composed, each the input to the next.
+
+\begin{enumerate}
+\item A \emph{drift} model: the electrostatic potential $\Phi(\rvec)$ with every
+  electrode at its operating voltage. It determines where electrons go and how
+  fast.
+\item A \emph{weighting} model per sensing plane: the potential
+  $\varphi_p(\rvec)$ with every conductor grounded except one sensing wire held
+  at unit potential. It determines what each wire feels.
+\item A \emph{field response} model: drift trajectories through $\Phi$, read
+  against $\varphi_p$ through the Shockley--Ramo theorem, giving the current
+  induced on every wire by one electron.
+\item An \emph{ionization} model: the post-diffusion arrival density of
+  electrons at the plane where the responses start, convolved with the field
+  response and then with the front-end electronics to give digitised waveforms.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{flow.pdf}
+\caption{The four models and how they compose. Only the two potentials are
+trained; everything downstream is composition, and introduces no new fitted
+parameters.}
+\label{fig:flow}
+\end{figure}
+
+Models 1 and 2 are SIRENs. Models 3 and 4 are compositions: they contain no new
+trained parameters, because, taken one trajectory at a time, an induced current
+is a functional of a path rather than a field. Taken over all launch points at
+once it is a field, and Sec.~\ref{sec:gen-learn} shows how it could be learned
+as one.
+
+\paragraph{Geometry and conventions.}
+$x$ is transverse, across the wire pitch; $y$ is the drift coordinate,
+increasing toward the cathode, so electrons drift toward decreasing $y$; $z$
+runs along the wires and is ignored in the 2D model. Lengths are in mm,
+potentials in V, fields in V/cm, times in $\mu$s, and charge in units of the
+electron charge $e$. Table~\ref{tab:notation} collects the symbols.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+symbol & meaning \\
+\midrule
+$\rvec = (x,y)$ & position \\
+$\Omega$, $\partial\Omega$ & the argon volume and its conducting boundary \\
+$\Phi(\rvec)$ & drift potential (V) \\
+$\varphi_p(\rvec)$ & weighting potential of plane $p$'s sensing wire (dimensionless) \\
+$\Evec = -\nabla\Phi$, $\Evec_{w,p} = -\nabla\varphi_p$ & drift and weighting fields \\
+$p$, $r_w$, $P$ & wire pitch, wire radius, transverse period of the domain \\
+$\Ntheta$ & the SIREN (Sec.~\ref{sec:siren}), with parameters $\theta$ \\
+$\gamma$, $M$, $n_0$ & input encoding (a vector), transverse harmonics, its length $2M{+}1$ \\
+$W^{(\ell)}$, $b^{(\ell)}$, $h^{(\ell)}$ & weight matrix, bias vector and activations of layer $\ell$ \\
+$L$, $n_\ell$, $\omega_\ell$ & number of sine layers, width of layer $\ell$, its frequency scale \\
+$B_c$, $\psi_i$, $c$ & analytic baseline, its basis functions, its coefficients \\
+$\gamma_i$, $\Lambda_i$ & line charge of row $i$ (in V), and its self-potential factor \\
+$r_p(x_0,x_w;t)$ & field response: current on the wire at $x_w$ from an electron launched at $x_0$ \\
+$n(x,t)$ & arrival density of electrons at the response plane \\
+$s_\tau(t)$, $G$ & front-end shaping function and gain \\
+$a_{p,w,k}$ & ADC count, plane $p$, wire $w$, sample $k$ \\
+\bottomrule
+\end{tabular}
+\caption{Notation.}
+\label{tab:notation}
+\end{table}

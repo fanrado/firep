@@ -1,0 +1,39 @@
+\section{Ways to improve}
+\label{sec:improve}
+
+\paragraph{Extend the analytic basis before tuning the network.}
+The clearest next step is \emph{image rows}: reflecting each $\psi_i$ in the two
+faces with alternating sign makes the basis satisfy the face conditions by
+construction rather than by de-trending. The series converges geometrically ---
+images at $220$ mm contribute $e^{-2\pi \cdot 220/105} \approx 2\times10^{-6}$ ---
+so two or three orders suffice. This is the same move that the dipole terms made
+for the drift problem, and it should bring the weighting solves, whose face error
+is currently $2.5\%$ of unit potential for the collection plane, to the same
+$10^{-5}$ level.
+
+\paragraph{Enforce boundary conditions exactly.}
+Eq.~\eqref{eq:encoding} shows the value of a hard constraint. The same can be
+done for Dirichlet data by writing $\Phi = g_e + \delta\,\Ntheta$ with $g_e$ any
+smooth extension of the boundary data and $\delta$ an approximate distance
+function vanishing on $\partial\Omega$. The boundary term then leaves
+Eq.~\eqref{eq:loss} entirely and cannot compete with the PDE term.
+
+\paragraph{Attack the scale ratio directly.}
+Options in increasing order of effort: multi-scale Fourier features spanning the
+pitch and wire radius; domain decomposition with a separate near-wire network per
+conductor, matched across an interface; and adaptive residual-based resampling,
+which concentrates collocation points where the residual is largest rather than
+where the geometry suggests.
+
+\paragraph{Improve the optimisation.}
+Adaptive loss balancing by gradient norms addresses the conditioning problem at
+its root, and a second-order polish (L-BFGS, already available) is far more
+effective than more Adam steps once the residual is small.
+
+\paragraph{Play to the method's actual strength.}
+Solving one fixed geometry is a task at which classical solvers excel. A neural
+representation earns its cost when the \emph{geometry itself} is a parameter:
+training $\Phi_\theta(\rvec; \mu)$ over a family of pitches, radii, plane
+spacings and bias voltages $\mu$ gives a differentiable surrogate that can be
+inverted or optimised over, which no single-geometry solve provides. That, rather
+than accuracy on one configuration, is where this approach is likely to pay.

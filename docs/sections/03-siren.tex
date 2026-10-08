@@ -1,0 +1,119 @@
+\section{SIREN}
+\label{sec:siren}
+
+A SIREN \cite{sitzmann2020} is an ordinary multilayer perceptron whose
+activation function is a sine. This section fixes the notation in full, because
+it is reused throughout.
+
+\subsection{The network}
+
+The network is a chain of $L$ \emph{sine layers} followed by a linear read-out.
+Writing $\gamma$ for the input encoding of Sec.~\ref{sec:encoding},
+\begin{align}
+h^{(0)} &= \gamma(\rvec) \in \mathbb{R}^{n_0}, \label{eq:siren-in}\\
+h^{(\ell)} &= \sin\!\Big(\omega_\ell \big( W^{(\ell)} h^{(\ell-1)} + b^{(\ell)}\big)\Big)
+   \in \mathbb{R}^{n_\ell},
+  \qquad \ell = 1,\dots,L, \label{eq:siren-hidden}\\
+\Ntheta(\rvec) &= W^{(L+1)} h^{(L)} + b^{(L+1)} \in \mathbb{R}. \label{eq:siren-out}
+\end{align}
+
+Every symbol, in order:
+
+\begin{itemize}
+\item $\rvec = (x,y)$ is the position at which the potential is wanted --- the
+  \emph{only} argument. A SIREN is a function of space, not of a mesh index.
+\item $n_\ell$ is the \emph{width} of layer $\ell$: the number of nodes. $n_0$
+  is the length of the encoded input and $n_1 \dots n_L$ are the hidden widths,
+  all equal in this work.
+\item $h^{(\ell)} \in \mathbb{R}^{n_\ell}$ is the column vector of activations of
+  layer $\ell$ --- one number per node. $h^{(0)}$ is the encoded input.
+\item $W^{(\ell)} \in \mathbb{R}^{n_\ell \times n_{\ell-1}}$ is the weight matrix
+  of layer $\ell$, and $b^{(\ell)} \in \mathbb{R}^{n_\ell}$ its bias vector.
+  $W^{(\ell)}$ is \emph{not} square in general: it is square only for
+  layer-to-layer maps between equal widths. The first weight matrix is
+  $n_1 \times n_0$, and the read-out $W^{(L+1)}$ is $1 \times n_L$ --- a row
+  vector, because the potential is a scalar.
+\item $\sin$ acts element-wise, one component at a time.
+\item $\omega_\ell$ is a scalar frequency scale, discussed below. It is a fixed
+  hyper-parameter, not learned.
+\item $\theta$ collects every $W^{(\ell)}$ and $b^{(\ell)}$: the parameters that
+  training adjusts.
+\end{itemize}
+
+Note that $W^{(\ell)}$ with a superscript is always a weight matrix. The
+unadorned $P$ appearing in Eq.~\eqref{eq:encoding} below is a length --- the
+transverse period of the domain --- and has nothing to do with it.
+
+For the model of Sec.~\ref{sec:worked} the sizes are:
+
+\begin{center}
+\small
+\begin{tabular}{@{}llr@{}}
+\toprule
+symbol & meaning & value \\
+\midrule
+$M$ & transverse harmonics in the encoding & 4 \\
+$n_0 = 2M+1$ & encoded input width & 9 \\
+$L$ & sine layers & 4 \\
+$n_1 \dots n_L$ & hidden width & 128 \\
+$W^{(1)}$ & first weight matrix & $128 \times 9$ \\
+$W^{(2)}, W^{(3)}, W^{(4)}$ & hidden weight matrices (square here) & $128 \times 128$ \\
+$W^{(5)}$ & linear read-out & $1 \times 128$ \\
+$\omega_\ell$ & frequency scale, all layers & 30 \\
+\midrule
+& total parameters $\theta$ & \valNParams \\
+& analytic basis coefficients (Sec.~\ref{sec:ansatz}) & \valNCoeff \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Why a sine}
+
+Equation~\eqref{eq:siren-hidden} is the whole idea. Because the derivative of a
+sine is a sine, every derivative of a SIREN is again a network of the same form,
+so high-order derivatives stay well behaved instead of degrading as they do for
+a piecewise-linear activation. That is what makes a SIREN attractive for a
+second-order PDE: a ReLU network has a second derivative that vanishes
+identically almost everywhere, and Eq.~\eqref{eq:loss} would have nothing to
+work with.
+
+\subsection{Initialisation}
+
+The frequency scales $\omega_\ell$ are not free. If the weights were drawn from
+a fixed distribution and $\omega_\ell$ raised, the pre-activations would grow
+and the sines would wrap many times, so the two must be set together. The
+initialisation from the paper keeps the argument of every sine unit-normal at
+every depth:
+\begin{equation}
+W^{(1)}_{ij} \sim \mathcal{U}\!\left(-\frac{1}{n_0}, \frac{1}{n_0}\right),
+\qquad
+W^{(\ell)}_{ij} \sim
+  \mathcal{U}\!\left(-\frac{\sqrt{6/n_{\ell-1}}}{\omega_\ell},
+                      \frac{\sqrt{6/n_{\ell-1}}}{\omega_\ell}\right),
+  \quad \ell > 1 .
+\label{eq:siren-init}
+\end{equation}
+Here $\mathcal{U}(a,b)$ is the uniform distribution on the interval $[a,b]$, and
+the statement is that each matrix element $W^{(\ell)}_{ij}$ is drawn
+independently from it. The scale of the draw is set by the \emph{fan-in}
+$n_{\ell-1}$, the number of inputs each node sums over, so that the variance of
+the sum does not grow with width.
+
+We use $\omega_\ell = 30$ throughout, $L = 4$ and width 128. The read-out
+$W^{(L+1)}$ is drawn from the same hidden-layer distribution scaled down by
+\texttt{model.final\_init\_scale}, so that the network starts close to zero and
+the hybrid ansatz of Sec.~\ref{sec:ansatz} starts at its analytic part.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{siren.pdf}
+\caption{How a SIREN works. (a) the architecture of
+Eqs.~\eqref{eq:siren-in}--\eqref{eq:siren-out}. (b) composing sines widens the
+spectrum: each additional layer multiplies the representable bandwidth, which is
+why a shallow network with small $\omega$ cannot reach fine detail. (c) the
+reason to prefer a sine for a second-order PDE: a ReLU network is piecewise
+linear, so its second derivative vanishes identically, while a SIREN's is
+another smooth network. (d) with the encoding of Eq.~\eqref{eq:encoding} the
+output is periodic by construction --- dashed lines are one period apart.}
+\label{fig:siren}
+\end{figure}

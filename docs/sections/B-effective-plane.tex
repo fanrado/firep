@@ -1,0 +1,389 @@
+\section{A wire plane seen from afar}
+\label{sec:effplane}
+
+Section~\ref{sec:data-constraints} lists Gauss's law as a constraint that
+costs nothing and points to Sec.~\ref{sec:validation}, where it is a check on
+a solve. The pieces of that statement are spread over Secs.~\ref{sec:bias},
+\ref{sec:reach} and~\ref{sec:basis}. This appendix puts them in one place for
+the 2D three-plane model of Sec.~\ref{sec:worked}, in five steps:
+\begin{enumerate}
+\item what the potential does near one wire;
+\item what survives the average across the wires;
+\item the one-dimensional \emph{effective-plane} model that this leaves, for the
+  drift and for the weighting potentials;
+\item how well that model agrees with the full 2D solve;
+\item which detector measurements see it, and how they constrain a fit of the
+  potentials to data.
+\end{enumerate}
+Every number here is produced by \texttt{scripts/effective\_plane.py} from the
+bias solution and the response table of Sec.~\ref{sec:worked}.
+
+\subsection{The geometry}
+
+Three rows of wires of radius $r_w = \valRadius$~mm and pitch
+$p = \valPitch$~mm lie at $y_u = 10$, $y_v = 5$ and $y_w = 0$~mm, between a
+ground plane at $y_g = -10$~mm and a cathode at $y_c = 100$~mm. The coordinate
+$x$ runs across the wires and $y$ along the drift. The drift problem has one
+wire per row and is periodic in $x$ with period $p$. A weighting problem holds
+one wire at 1 and has period $21p$, so that the sensing wire is not its own
+neighbour. The bias of Sec.~\ref{sec:bias} puts the wires at
+$V_u = \epWireU$, $V_v = \epWireV$ and $V_w = \epWireW$~V, with the cathode at
+$\valCathode$~V.
+
+\subsection{Near one wire}
+
+The potential of an infinite row of line charges through $(x_i, y_i)$ is
+$\psi_i$ of Eq.~\eqref{eq:psi}. It has two limits that matter here.
+\begin{itemize}
+\item \emph{Close to a wire}, at distance $\rho \ll p$, the row looks like the
+  one line charge,
+  \begin{equation}
+  \psi_i \simeq -\ln\frac{2\pi\rho}{p} + \tfrac12\ln 2 .
+  \label{eq:ep-near}
+  \end{equation}
+\item \emph{Far from the row}, Eq.~\eqref{eq:psi-fourier} gives
+  \begin{equation}
+  \psi_i = -\frac{\pi |y - y_i|}{p} + \tfrac12\ln 2
+    + \sum_{q \ge 1} \frac{1}{q}\, e^{-2\pi q|y - y_i|/p}
+      \cos\frac{2\pi q (x - x_i)}{p} .
+  \label{eq:ep-far}
+  \end{equation}
+  The first two terms do not depend on $x$. Each harmonic dies away as
+  $e^{-2\pi q |y - y_i|/p}$. At half a pitch from the row the first harmonic is
+  down to $\epModeHalf$ and at one pitch to $\epModeOne$.
+\end{itemize}
+
+So a row of wires has two faces. Close to it, each wire is a line charge with
+the $\ln\rho$ singularity. More than about half a pitch away, the $x$ variation
+is gone and the row is indistinguishable from a uniformly charged sheet.
+
+In the basis of Eq.~\eqref{eq:baseline}, the row enters as $c_i\tilde\psi_i$
+plus two dipole terms. By Eq.~\eqref{eq:ci-meaning}, $c_i$ is the line charge in
+volts, $\lambda_i/2\pi\varepsilon_0$. The dipole terms describe how the wire's
+surface charge redistributes in the field of everything else. Their size is
+set by the fields on either side of the row: $e_i = r_w\langle E_y\rangle_i$,
+which is $\epDipoleU$, $\epDipoleV$ and $\epDipoleW$~V for the three rows. The
+dipoles vanish in the transverse average and are invisible far away.
+
+\subsection{The transverse average}
+
+Average Laplace's equation over one period in $x$. Periodicity kills the
+$\partial_x^2$ term, Eq.~\eqref{eq:avg-linear}. What is left is
+$\langle\Phi\rangle'' = 0$ everywhere between rows. The plane average is
+therefore a straight line in each gap, and the plane-averaged field
+$\langle E_y\rangle$ is constant there.
+
+At a row the average has a kink. From Eq.~\eqref{eq:ep-far}, each unit of $c_i$
+changes the slope of $\langle\Phi\rangle$ by $-2\pi/p$ across the row. That is
+Eq.~\eqref{eq:kink}, and it is Gauss's law for a pillbox around one period of
+the row:
+\begin{equation}
+E^{\mathrm{above}}_i - E^{\mathrm{below}}_i
+  = \frac{\sigma_i}{\varepsilon_0} = \frac{2\pi c_i}{p},
+\qquad
+\sigma_i = \frac{\lambda_i}{p} .
+\label{eq:ep-gauss}
+\end{equation}
+The row's charge per unit length, spread over one pitch, is the surface charge
+$\sigma_i$ of the equivalent sheet.
+
+\subsection{The effective planar potential}
+
+The sheet needs a potential, and it is not the wires' potential. Compare
+Eqs.~\eqref{eq:ep-near} and~\eqref{eq:ep-far} at the height of the row. The
+plane average there is $\tfrac12\ln2$ per unit of $c_i$. On the wire surface,
+$\rho = r_w$, the value is $\ln(p/2\pi r_w)$ higher. So
+\begin{equation}
+V^{\mathrm{eff}}_i \equiv \langle\Phi\rangle(y_i) = V_i - c_i\Lambda,
+\qquad
+\Lambda = \ln\frac{p}{2\pi r_w} = \epLambda ,
+\label{eq:ep-veff}
+\end{equation}
+which is Eq.~\eqref{eq:selfpotential}. Seen from more than half a pitch away,
+a row of wires at $V_i$ carrying line charge $c_i$ acts as a solid sheet at
+potential $V^{\mathrm{eff}}_i$ carrying surface charge $\sigma_i$.
+
+\paragraph{The effective-plane model.} Replace every row by its sheet. What
+remains is a stack of parallel plates:
+\begin{itemize}
+\item the faces at $y_c$ and $y_g$;
+\item $n$ sheets whose potentials are tied to their own charges by
+  Eq.~\eqref{eq:ep-veff};
+\item $n + 1$ gaps, each with a constant field $F_j$.
+\end{itemize}
+The unknowns are the $n + 1$ gap fields. The equations are one per row,
+Eq.~\eqref{eq:ep-veff} with $c_i$ from Eq.~\eqref{eq:ep-gauss}, and one for the
+total drop from cathode to ground. It is a linear system of size $n + 1$, and it
+is exactly the bias solver of Sec.~\ref{sec:bias}. For the default model:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+row & wire $V_i$ [V] & $c_i$ [V] & $c_i\Lambda$ [V] & sheet $V^{\mathrm{eff}}_i$ [V] \\
+\midrule
+$u$ & \epWireU & \epGammaU & \epOffsetU & \epAvgU \\
+$v$ & \epWireV & \epGammaV & \epOffsetV & \epAvgV \\
+$w$ & \epWireW & \epGammaW & \epOffsetW & \epAvgW \\
+\bottomrule
+\end{tabular}
+\hspace{1.5em}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+gap & $\langle E_y\rangle$ [V/cm] & $v_d$ [mm/$\mu$s] \\
+\midrule
+cathode--$u$ & \epFieldCU & \epSpeedCU \\
+$u$--$v$ & \epFieldUV & \epSpeedUV \\
+$v$--$w$ & \epFieldVW & \epSpeedVW \\
+$w$--ground & \epFieldWG & --- \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The $c_i$ in the left-hand table are what the 2D fit returns for its line-charge
+coefficients (\valMonoU, \valMonoV, \valMonoW~V; Sec.~\ref{sec:basis}). That
+agreement is check~1 of Sec.~\ref{sec:validation}. It is the drift problem's
+Gauss's law read in the direction \emph{geometry and voltages $\to$ charges}.
+
+\subsection{The same picture for the weighting potentials}
+
+A weighting problem is the same stack with different data: row $k$ at 1 and
+everything else at 0. Its plane average $\langle\Psi_k\rangle(y)$ is again
+piecewise linear. By the sum rule of Eq.~\eqref{eq:weighting-sum-rule}, summing
+the weighting potential of one sensing wire over all the wires of its row
+gives $\Psi_k$, the potential with the whole row at 1. Hence
+\begin{equation}
+\frac{1}{p}\int_{-\infty}^{\infty} \varphi_k(x, y)\,\dd x
+  = \langle\Psi_k\rangle(y) ,
+\label{eq:ep-weight}
+\end{equation}
+the \emph{effective planar weighting potential}. The table gives its value at
+each row. Each row's value at its own height is below 1 by $c\Lambda$, the same
+self-potential step as in the drift problem.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrr|rrr@{}}
+\toprule
+& \multicolumn{3}{c|}{$\langle\Psi_k\rangle$ at row} &
+  \multicolumn{3}{c}{line charge $c$ on row, per unit potential} \\
+row at 1 & $u$ & $v$ & $w$ & $u$ & $v$ & $w$ \\
+\midrule
+$u$ & \epPsiUAtU & \epPsiUAtV & \epPsiUAtW & \epCapUU & \epCapUV & \epCapUW \\
+$v$ & \epPsiVAtU & \epPsiVAtV & \epPsiVAtW & \epCapVU & \epCapVV & \epCapVW \\
+$w$ & \epPsiWAtU & \epPsiWAtV & \epPsiWAtW & \epCapWU & \epCapWV & \epCapWW \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Two consequences cost nothing.
+\begin{itemize}
+\item \emph{Reciprocity.} The right-hand block is the capacitance matrix of the
+  rows, per wire and in units of $2\pi\varepsilon_0$ per unit length. It must be
+  symmetric, and it is, to $\epReciprocity$. The same holds for the plane-summed
+  $c_i$ of the 2D weighting solves: the charge that row $j$ carries when row $k$
+  is at 1 equals the charge on $k$ when $j$ is at 1.
+\item \emph{The collection step.} An electron that reaches the collection row
+  has induced $\langle\Psi_w\rangle(y_w) = \epPsiWAtW$ of its charge on the
+  collecting wire. The remaining $\epPsiWSelf$ is induced in the last fraction
+  of a pitch, as it leaves the plane average and lands on the wire. That is the
+  area of the collection spike, and it is fixed by $\Lambda$ and the gap
+  lengths alone.
+\end{itemize}
+
+\subsection{Against the 2D solve}
+
+Consider a sheet of charge that is uniform across the wires: an isochronous
+track, with one electron per pitch. By Eq.~\eqref{eq:ep-weight}, every wire
+sees the charge $\langle\Psi_k\rangle(y)$, as long as the sheet is still uniform
+in $x$. The response table of Sec.~\ref{sec:worked} can form this sum
+directly: sum the currents over all 21 wire offsets, average over impact
+positions across the pitch, and integrate in time. One detail: the table
+measures charge from the launch at $y = 99.1$~mm, where
+$\langle\Psi_u\rangle$ is already $\epLaunchPsiU$, so that value is added back.
+
+\begin{center}
+\small
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{$u$} & \multicolumn{2}{c}{$v$} & \multicolumn{2}{c}{$w$} \\
+$y$ [mm] & sheet & 2D & sheet & 2D & sheet & 2D \\
+\midrule
+\epProbeRows
+\bottomrule
+\end{tabular}
+\end{center}
+
+At heights at least half a pitch from every row, the effective-plane model and
+the 2D solve agree to $\epProbeMaxErr$ in induced charge. Times agree too: the
+impact-averaged time to reach $y_u$ is \epCrossUSolve~$\mu$s against
+\epCrossUModel~$\mu$s from the gap velocities, and the time to reach $y_v$ is
+\epCrossVSolve~$\mu$s against \epCrossVModel~$\mu$s.
+
+Within half a pitch of a row the sheet is no longer uniform, and the model
+stops being exact (Fig.~\ref{fig:effplane}, right).
+\begin{itemize}
+\item The $u$ charge peaks at \epPeakUSolve{} instead of \epPeakUModel, and
+  $\epExtremumShiftU$~$\mu$s before the sheet reaches the row. The field above
+  $u$ is weaker than the field below, and the 2D solve rounds the kink over
+  about a pitch, which moves the maximum toward the shallower side.
+\item The $v$ row has nearly equal slopes on its two sides. Its peak is on time
+  to $\epExtremumShiftV$~$\mu$s but lower, \epPeakVSolve{} against
+  \epPeakVModel, because the electrons are focused through the gaps between the
+  wires.
+\item Landing on $w$ comes $\epLandLate$~$\mu$s later, on average, than
+  reaching $y_w$, because the electrons still have to travel sideways onto a
+  wire.
+\end{itemize}
+These near-row details are what the 2D solve, and ultimately the network
+correction, are for. The far field needs neither.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{effplane.pdf}
+\caption{The effective-plane model. Left: the drift problem's plane average
+$\langle\Phi\rangle$ (line), each row's sheet potential $V^{\mathrm{eff}}_i$
+(circles) and its wire potential $V_i$ (squares); the bar between them is
+$c_i\Lambda$. Centre: the plane-averaged weighting potentials of the three
+rows, from the model (lines), and from the 2D response table summed over wires
+and averaged over impacts (crosses). Right: the charge on one wire of each
+plane from an isochronous sheet, one electron per pitch, from the 2D solve
+(solid) and the model (dashed, with the final landing jump).}
+\label{fig:effplane}
+\end{figure}
+
+\subsection{What detector data see of it}
+
+A real detector cannot see $\langle\Phi\rangle$ directly. Two kinds of
+measurement do see the effective-plane model, and neither depends on where
+within a cell the charge fell.
+
+\paragraph{Drift times.} In each gap the plane-averaged field sets the speed.
+\begin{itemize}
+\item The bulk speed comes from tracks that cross the cathode, whose drift
+  length is known. It gives $\langle E_y\rangle$ above the first row through
+  $v_d(E)$.
+\item The time between the $u$ and $v$ signals of one track gives
+  $T_{uv} = (y_u - y_v)/v_d(E_{uv})$, and likewise $T_{vw}$.
+\end{itemize}
+What is measured are the extrema of the induced charge, which are displaced
+from the crossings by the near-row effects above (\epExtremumShiftU~$\mu$s for
+$u$). The 2D model supplies that correction, and it depends on the geometry
+only weakly.
+
+\paragraph{Plateau charges.} For an isochronous track, or any track long
+compared with the pitch that is parallel to the planes, each wire away from the
+ends records Eq.~\eqref{eq:ep-weight}. At mid-gap times it records the value of
+$\langle\Psi_k\rangle$ at mid-gap. Divided by the charge the same track leaves
+on the collection wires, this is a pure number with four useful properties.
+\begin{itemize}
+\item It is independent of the track's $dQ/dx$.
+\item It is independent of the electronics gain, once the relative gain between
+  planes is known from the pulser (stage~0 of the programme in
+  App.~\ref{sec:from-data}).
+\item It is independent of the bias voltages. A weighting potential does not
+  know them.
+\item It is unchanged by diffusion. A uniform sheet stays uniform under
+  transverse diffusion, and longitudinal diffusion smears the edges of a
+  plateau, not its level.
+\end{itemize}
+The plateaus therefore measure the geometry, and nothing else.
+
+\paragraph{How they move.} The table shows the change in each observable for a
+given change of the build. The transit times are plane to plane, and the
+plateau charges are in units of $10^{-3}$ of the collected charge, at the
+mid-gap heights $y_{uv} = 7.5$ and $y_{vw} = 2.5$~mm.
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+& $E_{\mathrm{drift}}$ & $T_{uv}$ & $T_{vw}$
+& $\langle\Psi_u\rangle$ & $\langle\Psi_v\rangle$
+& $\langle\Psi_w\rangle$ & $\langle\Psi_w\rangle$ \\
+& [V/cm] & [ns] & [ns] & $(y_{uv})$ & $(y_{vw})$ & $(y_{vw})$ & $(y_{uv})$ \\
+\midrule
+\epBaseRow
+\midrule
+\epSensRows
+\bottomrule
+\end{tabular}
+\end{center}
+
+The table splits into two blocks.
+\begin{itemize}
+\item The voltages move only the times. The plateau charges ignore them.
+\item The geometry moves both. Raising $v$ by 0.1~mm shortens $T_{uv}$ and
+  lengthens $T_{vw}$ by about 60~ns each, and raising $u$ lengthens $T_{uv}$
+  by as much. The same errors move the plateaus at the $10^{-3}$ level. A 10\% error in the wire
+  radius changes $\Lambda$ by 0.1 and moves every plateau by a few $10^{-3}$.
+\end{itemize}
+
+This suggests the order of the fit. First fit the plateaus to find the
+geometry, then fit the times, given that geometry, to find the fields. One
+direction is left undetermined: a common shift of all the wire and cathode
+voltages against ground, with the collection row shifted slightly more. It
+changes only the field below the collection plane, which no drifting electron
+enters. That field is fixed by the supplies or not at all.
+
+\subsection{Using it to constrain a fit of the potentials}
+
+App.~\ref{sec:from-data} recommends fitting the potential coefficients of
+Eq.~\eqref{eq:data-basis}, not the response. The effective-plane model says
+that most of those coefficients are not independent. The line charges $c_i$,
+the dipoles $e_i$, the gap fields and the plateaus are all functions of a few
+build parameters: row heights, wire radius and voltages. There are three ways
+to use that, from strongest to weakest.
+\begin{enumerate}
+\item \emph{Reparametrise.} Fit the build parameters. Compute $c_i$ from
+  Eqs.~\eqref{eq:ep-gauss} and~\eqref{eq:ep-veff}, and start $e_i$ at
+  $r_w\langle E_y\rangle_i$. Let the data move only what the far field cannot
+  see: the near-row shape and the network correction. The inverse problem then
+  has as many global unknowns as the detector has build tolerances.
+\item \emph{Penalise.} Keep $c_i$ free, but add to $\mathcal{P}$ of
+  Eq.~\eqref{eq:data-fit} a term
+  $\sum_i \big(c_i - \tfrac{p}{2\pi}(E^{\mathrm{above}}_i -
+  E^{\mathrm{below}}_i)\big)^2/\sigma_c^2$. The gap fields come from the
+  measured drift times, and $\sigma_c$ follows from their errors. Do the same
+  for the weighting solves: their plane-summed line charges must match the
+  capacitance matrix and be symmetric.
+\item \emph{Check.} Fit everything freely and test the result afterwards
+  against Gauss's law, reciprocity and the measured plateaus. This is the
+  first success criterion of App.~\ref{sec:from-data}.
+\end{enumerate}
+
+In the staged programme of App.~\ref{sec:from-data}, this belongs between the
+pulser and the $^{39}$Ar stage.
+\begin{itemize}
+\item It uses long tracks, which are plentiful.
+\item It is immune to the impact-position degeneracy, because the sheet
+  averages over impact positions exactly.
+\item It is immune to the diffusion degeneracy, for the reasons above.
+\end{itemize}
+It fixes the far field and the global coefficients before any near-wire
+structure is attempted.
+
+\subsection{Where the picture needs care}
+
+\begin{itemize}
+\item \emph{Three dimensions.} In a real detector the planes' wires run at
+  different angles. The average in Eq.~\eqref{eq:ep-weight} is taken in each
+  plane's own coordinate across its wires. A track parallel to the planes is
+  uniform across every plane's wires, so the argument holds plane by plane.
+  The charge per wire then carries that plane's wire-angle factor, which the
+  normalisation to the collection charge must include.
+\item \emph{Space charge.} With a charge density $\rho$, the averaged equation
+  becomes $\langle\Phi\rangle'' = -\langle\rho\rangle/\varepsilon_0$. The
+  plane average in the drift region curves, and the bulk speed varies with
+  drift distance. The same drift-time measurements see it.
+\item \emph{Local distortions.} A wire that sags, or a plane that tilts,
+  changes $y_i$ locally. The plateau charges, measured as a function of
+  position on the plane, are then a map of the row heights. This is the
+  position dependence that App.~\ref{sec:from-data} assigns to cosmic muons.
+\item \emph{The far face of a weighting solve.} In the 2D model the
+  weighting potential vanishes on the cathode. The pixel study of
+  Sec.~\ref{sec:pixel-hybrid} shows what happens when a solver's far field is
+  not converged: the plane average is no longer linear. The effective-plane
+  model is also a cheap test of any reference solution.
+\end{itemize}

@@ -1,0 +1,35 @@
+\section{The boundary-value problem}
+
+Liquid argon between the electrodes is charge-free on the scale of a single
+drifting electron, so the potential obeys Laplace's equation with Dirichlet data
+on every conductor:
+\begin{equation}
+\nabla^2 \Phi(\rvec) = 0 \quad \text{in } \Omega,
+\qquad
+\Phi(\rvec) = g(\rvec) \quad \text{on } \partial\Omega .
+\label{eq:bvp}
+\end{equation}
+Here $\partial\Omega$ is the cathode, the ground plane, and the surface of every
+wire. The transverse boundaries are not conductors but periodic images,
+\begin{equation}
+\Phi(x + P, y) = \Phi(x, y),
+\label{eq:periodic}
+\end{equation}
+with $P$ the transverse period of the domain: one pitch when a single wire
+per plane is modelled, $N_w p$ when $N_w$ wires are.  ($P$ is a length; the
+weight matrices of Sec.~\ref{sec:siren} are the unrelated $W^{(\ell)}$.)
+
+The weighting potentials solve the same equation with different data: for the
+sensing wire $S_p$ of plane $p$,
+\begin{equation}
+\nabla^2 \varphi_p = 0, \qquad
+\varphi_p\big|_{S_p} = 1, \qquad
+\varphi_p\big|_{\partial\Omega \setminus S_p} = 0 .
+\label{eq:weighting}
+\end{equation}
+Both problems have the same operator and the same geometry; only the boundary
+data differ, so one implementation serves both.
+
+Two features make Eq.~\eqref{eq:bvp} harder than it looks. The domain spans
+$110$ mm while the wires have radius $r_w = 0.075$ mm, a scale ratio of about
+$1500$; and the solution is logarithmically singular at each wire surface.

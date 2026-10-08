@@ -1,0 +1,454 @@
+\section{Worked example: the 2D three-plane model}
+\label{sec:worked}
+
+This section runs the whole method through one concrete problem. Every number
+quoted below and every figure shown is produced by
+\texttt{scripts/make\_figs.py} from the actual model outputs, so the section
+stays true as the models improve; nothing here is transcribed by hand.
+
+\subsection{The problem}
+
+Three rows of wires of radius $r_w = \valRadius$ mm sit at $y = 10$, $5$ and
+$0$ mm on a pitch of $p = \valPitch$ mm, between a ground plane at
+$y = -10$ mm and a cathode at $y = 100$ mm (Fig.~\ref{fig:geometry}). One wire
+per row is modelled, with the transverse boundaries half a pitch either side
+handled by Eq.~\eqref{eq:periodic}; the lowest row collects and the upper two
+must be transparent.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.42\textwidth]{geometry.pdf}
+\caption{The domain. Dashed lines are the periodic transverse boundaries, half
+a pitch either side of the central wire of each row. Wires are drawn to scale:
+the radius is $1/67$ of the pitch and $1/1500$ of the domain height, which is
+the whole numerical difficulty in one picture.}
+\label{fig:geometry}
+\end{figure}
+
+\subsection{Choosing the bias}
+
+Applying Eq.~\eqref{eq:transparency} with $\varrho = 2\pi r_w/p = \valRho$ gives
+a required field ratio of $\valTransparencyRatio$ at each induction plane. The
+cathode is placed at $\valCathode$ V, the potential that would give the nominal
+$\valDriftNominal$ V/cm uniformly across the whole cathode-to-ground gap if the
+wires were absent; because the transparency cascade needs more volts per mm in
+the wire region than its geometric share, the realised drift field comes out at
+$\valDriftActual$ V/cm.
+
+Equation~\eqref{eq:selfpotential} then converts the plane-averaged fields into
+wire voltages, and this is where the arithmetic bites. With
+$\Lambda = \ln(p/2\pi r_w) = \valLambda$, the three rows carry line charges
+$\gamma = \valGammaU$, $\valGammaV$ and $\valGammaW$ V, so their bias voltages
+sit $\valOffsetU$, $\valOffsetV$ and $\valOffsetW$ V away from their own
+plane-averaged potentials (Fig.~\ref{fig:bias}). The collection wire's
+$\valOffsetW$ V offset is not a correction to be neglected: setting the
+voltages as though a wire were its plane inverts the ordering of the gap fields
+and destroys transparency altogether. The resulting operating point is
+$V_u = \valVU$ V, $V_v = \valVV$ V, $V_w = \valVW$ V.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{bias-profile.pdf}
+\caption{The transverse-averaged potential $\langle \Phi \rangle(y)$ is
+piecewise linear and $\langle E_y \rangle$ piecewise constant, with a kink at
+each wire row. Red squares are the wire potentials; the arrows are the
+self-potential offsets $\gamma_i \Lambda_i$ of
+Eq.~\eqref{eq:selfpotential}. The right column zooms on the wire region.}
+\label{fig:bias}
+\end{figure}
+
+\subsection{Solving for the potentials}
+
+The drift potential is represented by Eq.~\eqref{eq:ansatz}: the analytic basis
+of Fig.~\ref{fig:basis} plus a SIREN correction. With three conductors the basis
+has nine coefficients --- one monopole and two dipoles each --- fitted in closed
+form by Eq.~\eqref{eq:warmstart}.
+
+Two of those coefficients are worth reading as physics. The $x$-dipoles come out
+\emph{exactly} zero, because the geometry is mirror-symmetric about every wire;
+and the collection wire's $y$-dipole is $\approx 0$ because the reversed field
+below it has the same magnitude as the field above, restoring up--down symmetry.
+The nine-parameter basis is really a five-parameter one.
+
+The solved potential is shown in Fig.~\ref{fig:drift}. Its boundary error is
+$\valDriftSurfaceRMS$ V rms and $\valDriftSurfaceMax$ V maximum on the
+conductors, out of a potential span of $\valSpan$ V, and the dimensionless
+Laplace residual of Eq.~\eqref{eq:loss} is $\valDriftResidual$. By
+Eq.~\eqref{eq:maxprinciple} the interior error is therefore below $10^{-5}$ of
+the span.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[height=0.40\textheight]{drift-potential.pdf}
+\hfill
+\includegraphics[height=0.40\textheight]{drift-zoom.pdf}
+\caption{The drift solution. Left: the whole domain, with equipotentials flat
+in the drift region and eleven traced electron paths converging on the
+collection wire. Right: the wire region at equal aspect, with electron drift
+streamlines. Below the collection plane the streamlines point \emph{up}: that
+reversed field is what makes the plane opaque.}
+\label{fig:drift}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{basis.pdf}
+\caption{The analytic basis of Eq.~\eqref{eq:baseline}, for the $u$ wire.
+\emph{Top}: the three columns --- the periodic line-charge row $\tilde\psi_i$
+and its two source-position derivatives --- each on its own symmetric-log
+colour scale, which is what shows their \emph{shape}. \emph{Bottom}: each
+column multiplied by its fitted coefficient, on one shared scale in volts,
+which is what shows their \emph{size}. The two are easy to confuse: the
+transverse dipole (centre) has a pronounced left--right structure as a
+function, and a coefficient of essentially zero, because the geometry is
+mirror-symmetric about every wire and there is no transverse external field for
+it to cancel. Every column is exactly harmonic for any coefficient, so by
+Eq.~\eqref{eq:residual-network-only} none of them enters the PDE residual.}
+\label{fig:basis}
+\end{figure}
+
+The weighting potentials are the same solve with the data of
+Eq.~\eqref{eq:weighting}, on a domain widened to 21 pitches so that the sensing
+wire has ten screened neighbours either side (Fig.~\ref{fig:weight}). Their
+accuracy depends on how far the sensing plane sits from the ground plane,
+because that sets how much of the basis's un-de-trended transverse structure
+survives: the ground-face error is $\valWeightUFace$, $\valWeightVFace$ and
+$\valWeightWFace$ for the $u$, $v$ and $w$ planes respectively, against a unit
+weighting potential, while all three fit their conductors to
+$\sim\valWeightWCond$.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.49\textwidth]{weight-u.pdf}
+\includegraphics[width=0.49\textwidth]{weight-v.pdf}\\[2pt]
+\includegraphics[width=0.49\textwidth]{weight-w.pdf}
+\caption{Weighting potentials of the central wire of each plane. The $u$ wire's
+potential reaches far upward --- there is no grounded screen above it, only the
+drift volume --- while the $v$ wire's is nearly symmetric, screened from both
+sides. This is why trajectories must be launched at the cathode
+(Sec.~\ref{sec:response}).}
+\label{fig:weight}
+\end{figure}
+
+\subsection{Finding the trajectories}
+\label{sec:worked-traj}
+
+Equation~\eqref{eq:trajectory} is an ordinary differential equation in time, and
+it is integrated as one: by the midpoint (RK2) rule, on the unit drift
+direction, with the field taken from the SIREN by automatic differentiation at
+each evaluation. All impact positions are advanced together, so each step costs
+one batched network call rather than one per electron.
+
+The only delicate part is the step size. Two quite different things limit it:
+\begin{equation}
+\Delta t = \min\!\left(
+  \underbrace{\frac{T_{\mathrm{tick}}}{n_{\mathrm{sub}}}}_{\text{resolution}},\;
+  \underbrace{\alpha\, \frac{d(\rvec)}{|\vvec|}}_{\text{curvature}}
+\right),
+\qquad \alpha = 0.3,
+\label{eq:timestep}
+\end{equation}
+where $d(\rvec)$ is the distance to the nearest conductor surface. Far from the
+wires the path is straight and the first term binds: the step is a fixed
+fraction of an output tick, so that the later resampling onto ticks is well
+resolved. Close to a wire the field turns over a length scale set by $d$ itself,
+and the second term takes over, shrinking the step geometrically as the electron
+approaches. Figure~\ref{fig:traj}(b) shows the changeover directly --- the
+points lie on the $0.3\,d$ line until they meet the tick ceiling.
+
+That $d(\rvec)$ is the signed distance function of Sec.~\ref{sec:shapes} is what
+makes this work for any electrode shape: the integrator never asks what a
+conductor \emph{is}, only how far away the nearest one is.
+
+A path ends when it reaches a conductor ($d \le 10^{-3}$ mm), leaves through a
+face, or exhausts a step budget; the three outcomes are reported separately,
+because an electron that stalls or escapes means something physical rather than
+a numerical nuisance. A typical path from the cathode takes
+$\sim\valTrajSteps$ steps of median length $\valTrajMedianStep$ $\mu$m.
+
+Two bookkeeping points matter for what follows. The drift field is evaluated at
+the transverse coordinate folded into one pitch, which is exact because the
+solution has that period; but the \emph{unwrapped} physical position is carried
+along, because the weighting potentials of Sec.~\ref{sec:response} are periodic
+only over the full 21-pitch domain. And the velocity used in the Ramo field-form
+cross-check is recomputed from the field rather than differenced from the path,
+so that the check is independent of the integrator that produced the path.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{trajectory.pdf}
+\caption{Integrating the drift paths. (a) three launch positions, with every
+twelfth step marked: the steps crowd together as the path approaches the
+collection wire. (b) the step length against the distance to the nearest
+conductor, showing the two limits of Eq.~\eqref{eq:timestep}. (c) the field
+magnitude along each path; the shaded band is the range over which the drift
+velocity parameterisation was fitted, which the last few microns leave.}
+\label{fig:traj}
+\end{figure}
+
+\subsection{The field response}
+
+Trajectories are integrated by Eq.~\eqref{eq:trajectory} with the drift speed of
+Eq.~\eqref{eq:walkowiak} (Fig.~\ref{fig:vdrift}), launched just below the
+cathode and followed until they reach a conductor. The largest field any
+trajectory sees is $\valEMax$ kV/cm, at a wire surface --- beyond the fitted
+range of the velocity parameterisation, which the code reports.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.46\textwidth]{drift-velocity.pdf}
+\caption{Electron drift speed in liquid argon. The shaded band is the range over
+which the parameterisation was fitted. Marked are the bulk drift field and the
+realised cathode-gap field of this model.}
+\label{fig:vdrift}
+\end{figure}
+
+Reading each trajectory against the three weighting potentials through
+Eq.~\eqref{eq:ramo} gives the response of Fig.~\ref{fig:response}, tabulated on
+$\valNImpacts$ impact positions across half a pitch and $\valNWires$ wires, at a
+$\valTick$ $\mu$s tick. The collection plane's response is unipolar, the two
+induction planes' bipolar, and the signal on a given plane arrives in the order
+the electron passes it.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.49\textwidth]{response.pdf}
+\includegraphics[width=0.49\textwidth]{response-impacts.pdf}
+\caption{Field response. Left: current on five neighbouring wires for an
+electron launched on the wire axis. Right: the central wire's response as the
+launch position moves across half a pitch, from on-axis (dark) to the cell
+boundary (light). The collection signal arrives later and weaker as the impact
+moves away from the wire.}
+\label{fig:response}
+\end{figure}
+
+Equation~\eqref{eq:ramo-integral} is the check: the collecting wire must see
+exactly one electron and every other electrode exactly none. It gives
+$\valRamoCollect$ and $\valRamoInduction$, and the independent field form
+$q\vvec\cdot\Evec_w$ agrees with the charge form to $\valRamoAgreement$ of the
+peak current.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{response-spectrum.pdf}
+\caption{Is a $\valTick$ $\mu$s tick fine enough? (a) the raw response spectra
+have not rolled off at the tick's Nyquist frequency of $\valNyquist$ MHz, where
+they still hold $\valSpecNyqU$, $\valSpecNyqV$ and $\valSpecNyqW$ of their peak
+amplitude for the $u$, $v$ and $w$ planes: the response as such is
+\emph{not} band-limited at this tick. (b) but it is never used as such. Every
+physical path to the ADC passes through the diffusion of the drift and the
+front-end shaper, and their product puts everything above about 1.5 MHz below
+$10^{-8}$.}
+\label{fig:spectrum}
+\end{figure}
+
+The sharpness that costs bandwidth is the last microsecond before collection,
+where Fig.~\ref{fig:traj}(c) shows the field rising by more than an order of
+magnitude. Recomputing the response on a four-times finer $25$ ns tick and
+pushing both through the shaper changes the peak output by $0.04$--$0.23\%$ and
+the collected charge by $3\times10^{-4}$ e. So $\valTick$ $\mu$s is comfortable
+for this readout chain, and would become marginal for a substantially faster
+shaper, or if the response were wanted on its own --- for deconvolution, say ---
+rather than always behind a $\valTau$ $\mu$s low-pass.
+
+\subsection{The response as a table over impact and time}
+\label{sec:worked-table}
+
+Figures~\ref{fig:response} and~\ref{fig:spectrum} showed the response as
+curves. What a simulation wants is an array, and the symmetries of
+Eq.~\eqref{eq:response-symmetry} say which array. Periodicity by one pitch and
+the mirror about each wire collapse the two indices ``which wire'' and ``where
+the electron started'' into one --- the signed offset $u$ between the launch
+point and the wire being read:
+\begin{equation}
+\rho_p(u,\, t) \;=\; r_p(u,\; 0;\, t) ,
+\label{eq:impact-table}
+\end{equation}
+so a single function per plane carries everything. Figures~\ref{fig:rtable}
+and~\ref{fig:rtable-zoom} draw it, on a grid of five launch positions either
+side of every wire centre placed at the \emph{centres} of the resulting bins:
+a step of $\valTableStep$ mm with the first sample half a step from the wire,
+so that $\valTableImpacts$ positions span the $\valTableRegions$ wire regions
+without any of them landing on a wire axis or on the midpoint between two
+wires. The first figure covers the whole drift from the response plane; the
+second starts at $t = \valTableZoom$ $\mu$s, where the electron is
+$\valTableZoomY$ mm above the collection plane, and is where the structure is.
+Colour is a signed logarithm, which is the only scale on which a collection
+peak of $\valTablePeakW$ $e/\mu$s and an induction tail three decades below it
+appear in one picture. The table is produced by \texttt{firep response-table}.
+
+Those two avoided lines are the stagnation lines of the drift field. On the
+axis through a wire the electron approaches head-on and $E_x$ vanishes by
+symmetry, so at each induction plane it must pass on one side and rounding
+decides which; on the midpoint between two collection wires it sits on a saddle
+and the choice of which wire collects it is permanent. Neither is a property of
+the response --- they are places where the trajectory is not determined by the
+geometry alone --- so a tabulation should not sample them. Keeping to bin
+centres stays half a step away from both, and the payoff shows up in the sum
+rule below: on an edge-aligned grid the collection charge switched abruptly
+between $1$ and $0$ across the saddle row, where now every row inside a
+collection cell returns between $\valTableQIn$ and $\valTableQInMax$ $e$.
+
+Three things are worth reading off.
+
+\paragraph{The response is not local in either variable.} The $u$ plane is
+already responding while the electron is still tens of millimetres away and
+tens of microseconds early; the bright wedge narrowing towards $t \approx 51$
+$\mu$s in Fig.~\ref{fig:rtable} is one electron seen by every wire of the plane
+at once. Only the collection response is compact in $u$, and even it has
+bipolar wings on the neighbouring regions.
+
+\paragraph{The vertical comb is physics, not sampling.} The fine structure at
+$t \approx 51$ and $t \approx 55.5$ $\mu$s repeats with a period of exactly one
+pitch in $u$, because the electron's passage through a wire plane is sharp in
+time and \emph{when} it happens depends on where within its cell the electron
+started. Every wire region therefore carries the same timing signature,
+displaced by the drift.
+
+\paragraph{Ramo, re-checked after the re-indexing.} Summing a row over time
+gives the charge that one electron induces. For $|u| < p/2$ the collection rows
+return $\valTableQIn$ $e$; for every row outside that, $\valTableQOut$ $e$ or
+less; and the two induction planes return at most $\valTableQInd$ $e$
+anywhere. That is Eq.~\eqref{eq:ramo-integral} applied to the re-indexed table,
+so it tests the index algebra of Eq.~\eqref{eq:impact-table} as well as the
+response.
+
+\paragraph{How far out the table is usable.} The peak of $|\rho_p|$ in each
+wire region falls monotonically from the wire's own region out to region
+$\valTableRegionsOut$, the furthest the weighting solve reaches --- about
+$\valTableDecades$ decades, ending at $\valTableOuter$ $e/\mu$s. That it never
+stops falling is the point. A response must decay with distance, so a peak that
+flattens or turns back up is the cheapest possible sign that something other
+than the field is being tabulated.
+
+It is worth recording that this was not always so, because the way the fault
+was found generalises. In an earlier version of this work the peak stopped
+falling around region $5$ and turned back up, reaching $2\times10^{-2}$
+$e/\mu$s --- half a per cent of the collection peak --- in the outermost
+region. The maximum-principle check of Sec.~\ref{sec:validation} located the
+cause in one evaluation: the weighting potentials dipped to $-2.5\times10^{-2}$,
+which Eq.~\eqref{eq:maxprinciple} forbids outright, and every violation in all
+three solutions sat at the same place, the far corner of the ground plane. From
+there the diagnosis was arithmetic: Eq.~\eqref{eq:detrend} had been truncated at
+$q = 0$, which is safe only when $e^{-2\pi\Delta y/P} \ll 1$, and a weighting
+domain $\valTableRegions$ pitches wide makes that factor $0.55$. Restoring the
+$q \ge 1$ terms took the ground-face residual from $7\times10^{-2}$ to
+$8\times10^{-8}$, and the collection plane's outermost-region peak down by a
+factor of two hundred. What survives out there now is the induction planes'
+genuine long reach --- the $u$ weighting potential is broad where the electron
+spends most of its drift --- which is why $\valTableOuter$ $e/\mu$s remains and
+was never the part in question.
+
+The general lesson is worth separating from the particular bug. A tabulated
+response is a \emph{differentiated} weighting potential, so a small, smooth
+error in $\varphi_p$ becomes a comparatively large error in current wherever the
+electron moves fast --- and it moves fastest exactly where the response is
+largest, the drift field reaching $\valEMax$ kV/cm at a wire surface. None of
+the obvious checks catches that. The charge and field forms of
+Eq.~\eqref{eq:ramo} agreed to $1\%$ at every offset throughout, because both
+were computed from the same wrong $\varphi_p$. The sum rule held too --- the
+outer rows integrated to $\valTableQOut$ $e$ or less --- because differentiating
+a small error in $\varphi_p$ redistributes current in time without creating
+charge. Only the maximum principle sees it, and it costs one evaluation.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{response-table.pdf}
+\caption{The field response of Eq.~\eqref{eq:impact-table} as a table over
+launch offset and time, for the whole drift from the response plane. Five
+launch positions are kept either side of each wire centre, covering the
+$\valTableRegions$ wire regions of the weighting solve. Colour is a signed
+logarithm; faint horizontal lines mark the wire centres.}
+\label{fig:rtable}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{response-table-zoom.pdf}
+\caption{The same table, from $\valTableZoomY$ mm above the collection plane
+down. The $u$ bipolar crossing at $t \approx 51$ $\mu$s, the $v$ crossing about
+four microseconds later and the collection peak at $t \approx 55.5$ $\mu$s are
+the electron passing each plane in turn.}
+\label{fig:rtable-zoom}
+\end{figure}
+
+\subsection{Ionization and readout}
+
+An ideal straight track of 5000 electrons per mm, sampled every 0.1 mm over
+60 mm at $45^\circ$, is drifted 1 m to the response plane. By
+Eq.~\eqref{eq:diffusion} the drift takes $\valDriftTime$ $\mu$s and leaves each
+deposit as a Gaussian of $\sigma_T = \valSigmaT$ mm and
+$\sigma_t = \valSigmaTime$ $\mu$s ($\sigma_L = \valSigmaL$ mm), with
+$\valSurvival\%$ of the charge surviving attachment: $\valNGroups$ groups
+carrying $\valNElectrons$ electrons in total (Fig.~\ref{fig:ionization}).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{ionization.pdf}
+\caption{The ionization input. (a) the track as it arrives, in the transverse
+and arrival-time coordinates the response is indexed by; (b) how the widths and
+the surviving charge grow with drift distance, with 1 m marked; (c) the arrival
+density $n(x,t)$ of Eq.~\eqref{eq:groups}, which is what
+Eq.~\eqref{eq:composition} convolves.}
+\label{fig:ionization}
+\end{figure}
+
+The front end is the MicroBooNE cold-electronics shaper of
+Eq.~\eqref{eq:shaper}, at $\valGain$ mV/fC with a $\valTau$ $\mu$s peaking time,
+read out by a $\valAdcRate$ MHz, $\valAdcBits$-bit ADC over $\pm\valAdcRange$ V
+(Fig.~\ref{fig:electronics}). One count is $\valLsbUv$ $\mu$V, or $\valLsbE$
+electrons.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{electronics.pdf}
+\caption{Inputs and assumptions of the readout. (a) the shaping function, against
+two generic semi-Gaussian shapers at the same peaking time --- the cold
+electronics response rises faster and falls with a longer tail; (b) the gain
+calibration: an impulse of charge $Q$ gives a peak of exactly $G Q$ at
+$t = \tau$; (c) the ADC transfer function, quantisation and dynamic range.}
+\label{fig:electronics}
+\end{figure}
+
+Folding all of this together through Eq.~\eqref{eq:chain} gives
+Fig.~\ref{fig:adc}: what the wires would actually record. Peak amplitudes are
+$\valVPeakU$, $\valVPeakV$ and $\valVPeakW$ mV, or $\valAdcPeakU$,
+$\valAdcPeakV$ and $\valAdcPeakW$ ADC counts --- comfortably inside the
+$\pm\valAdcRange$ V range, and far above the one-count noise floor.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{adc.pdf}
+\caption{ADC sample time against wire, one panel per plane: the event display a
+LArTPC would produce for this track. The collection plane records a clean
+unipolar diagonal; the induction planes record bipolar signals, red leading
+blue. The track crosses about nine wires over some 30 $\mu$s.}
+\label{fig:adc}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{adc-waveforms.pdf}
+\caption{The same data as individual channel waveforms, coloured by wire. The
+bipolar shape of the induction signals and the unipolar collection pulses are
+the convolution of Fig.~\ref{fig:response} with the arrival density of
+Fig.~\ref{fig:ionization}(c) and the shaper of
+Fig.~\ref{fig:electronics}(a).}
+\label{fig:adc-waveforms}
+\end{figure}
+
+The charge closes: the collection plane records $\valNetW$ electrons out of the
+$\valNElectrons$ that arrived, i.e.\ the $\valRamoCollect$ efficiency of the
+response. The induction planes retain $\valNetU$ and $\valNetV$ electrons rather
+than zero; that residual is the accumulated launch-point truncation summed over
+$\valNWires$ wires, not a failure of the composition.
+
+\subsection{What this example does and does not demonstrate}
+
+It demonstrates that the composition is sound: four models, each checkable on
+its own, chain into a readout waveform with charge conserved to a few parts in a
+thousand at every stage. It does \emph{not} demonstrate that SIREN solved the
+Laplace problem --- on this geometry the analytic basis did, and the network's
+contribution to the drift potential after training is $1.4\times10^{-8}$ V.
+Section~\ref{sec:caveats} explains why, and Section~\ref{sec:improve} what would
+have to change for the network to earn its place.

@@ -20,3 +20,6 @@ docs/*.toc
 docs/*.pdf
 .mplconfig/
 *.csv
+data
+reference
+others

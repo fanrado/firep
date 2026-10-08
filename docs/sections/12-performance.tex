@@ -1,0 +1,88 @@
+\section{Compute performance}
+\label{sec:performance}
+
+Everything in this note is produced by one script, \texttt{scripts/run-all.sh},
+and every step of it is timed. Setting \texttt{FIREP\_PERF} to a path makes each
+step append one JSON record --- wall time, CPU time, peak resident memory,
+thread count and a short description of the work --- and
+\texttt{scripts/perf\_table.py} turns that log into the table below. The numbers
+are therefore from the run that produced the figures on the preceding pages,
+not from a separate benchmark.
+
+\subsection{What was measured}
+
+\begin{center}
+\small
+\perfTable
+\end{center}
+
+\noindent
+Measured on \valPerfCpuModel{} (\valPerfCores{} hardware threads) with PyTorch
+\valPerfTorch{}, in \texttt{float32}, on the CPU. The CPU is the path every
+user has, and the pipeline needs nothing else. It is not the fast path. With the
+collocation points drawn on the device (\texttt{sampling.backend: torch}), a GPU
+is faster per training step by roughly an order of magnitude for the drift solve
+and more for the 21-wire weighting solves, whose NumPy sampling and host-to-device
+copy had been half of every GPU step. An earlier version of this note claimed the
+opposite without having measured it. \texttt{float64} buys nothing here: the
+loss follows \texttt{float32} step for step, because the conductor error is set
+by the analytic warm start and not by precision.
+
+\subsection{Reading the table}
+
+\paragraph{The four solves are independent, and are run that way.} A drift solve
+and the three weighting solves share nothing --- different boundary data,
+different domains --- so \texttt{run-all.sh} starts all four at once with the
+thread count of each cut to a quarter of the machine. Sequentially they cost
+\valPerfTrainWall{}; concurrently, \valPerfTrainStage{}, a speed-up of
+$\valPerfSpeedup\times$. The remaining steps that fan out the same way --- the
+warm-start checkpoints and the grid samples --- are also run concurrently, and
+those are short enough that the wall time is dominated by process start-up.
+
+\paragraph{CPU divided by wall time is the thread scaling.} A step that uses
+$n$ threads perfectly would show $n$. The four solves show $7.5$ to $7.9$ of
+their $8$, so at this width the parallelism is close to linear and there is little
+left to gain by giving any one solve more of the machine. What limits the
+concurrent stage is not contention but imbalance: the drift solve runs
+$\valSteps$ steps to the weighting solves' $6\,000$, so it alone sets the stage
+wall time, and the $\valPerfSpeedup\times$ speed-up is the ratio of the total to
+the longest rather than to an average. Balancing the step counts, or giving the
+drift solve more threads than the others, would recover most of the remaining
+factor. The warm starts and the grid samples sit near $1$--$2$: they are
+dominated by interpreter start-up and checkpoint loading, not by arithmetic.
+
+\paragraph{Where the time actually goes.} Training dominates, and within
+training the Laplacian of Eq.~\eqref{eq:loss} and the backward pass through it
+dominate. The Laplacian is exact either way; the question is only its cost.
+Nested automatic differentiation, one backward pass per input dimension on top
+of the gradient, costs about five forward passes. Because every layer of a SIREN
+is $h = \sin z$ with $z$ linear in the layer below, the value, gradient and
+Laplacian of each unit can instead be carried forward together,
+\begin{equation}
+\nabla h = \cos z\,\nabla z, \qquad
+\nabla^2 h = \cos z\,\nabla^2 z - \sin z\,|\nabla z|^2 ,
+\label{eq:explicit-laplacian}
+\end{equation}
+in a single sweep. The encoding's derivatives are equally explicit. This is the
+same derivative, agreeing with automatic differentiation to round-off, and it is
+the default (\texttt{train.laplacian: explicit}). It makes a training step
+about $1.5\times$ faster. That the derivatives of a SIREN are themselves smooth
+sinusoidal networks is what makes its Laplacian meaningful at all; this uses
+the same fact to make it cheap. The figure step is the
+next largest, and a good part of \emph{that} is not drawing --- it is the
+plain-SIREN run of Sec.~\ref{sec:reach}, retrained from scratch on every build
+so that the comparison in that section can never go stale.
+
+\paragraph{The wall harmonics are nearly free.} The correction of
+Sec.~\ref{sec:basis} that makes every basis column vanish on both faces needs
+one transverse harmonic for a drift solve and a few tens for a weighting solve,
+where the domain is $\valTableRegions$ pitches wide. Written as a loop over
+harmonics it cost about twenty times the rest of the basis evaluation. Written
+as four matrix products --- the phase $\cos(qk(x-x_i))$ separates into point and
+column factors, so the sum over $q$ is a contraction --- it costs about three,
+and the basis is a small part of a training step in any case.
+
+\paragraph{Memory is not a constraint.} Peak resident set is
+$\valPerfPeakRss$~MB, and most of that is PyTorch itself rather than the
+problem: the largest array in the pipeline is the sampled grid, and the largest
+model has $\valNParams$ parameters.

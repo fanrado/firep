@@ -1,0 +1,259 @@
+\section{Learning the response from detector data}
+\label{sec:from-data}
+
+Section~\ref{sec:gen-smear} noted that the training data for a response
+surrogate need not come from a simulation. This appendix sets out how it could
+come from the detector instead: what is identifiable, what is degenerate with
+what, which calibration sources break which degeneracy, and in what order.
+
+The attraction is not that it would be cheaper. It is that a response measured
+\emph{in situ} carries everything the geometry model leaves out --- a wire that
+sags, a plane spaced a hundred microns from its nominal position, a bias supply
+a per cent low, space charge, a region of reduced transparency --- without any
+of it having to be anticipated, modelled, or even noticed.
+
+\subsection{The inverse problem}
+
+The forward model of Eq.~\eqref{eq:chain} is already differentiable end to end.
+Written with its parameters exposed,
+\begin{equation}
+a_{p,w,k}
+ = \mathcal{Q}\!\left[
+   \frac{G}{\Delta}\,
+   \Big( n(\lambda) \ast_{x,t} \mathcal{R}_\theta \ast_t s_\tau \Big)
+   \big(x_w,\, kT - t_0\big)
+ \right] + \varepsilon_{p,w,k},
+\label{eq:data-forward}
+\end{equation}
+with $\theta$ the response parameters we want, $\lambda$ the parameters of the
+ionization (where the charge was, how much, how it diffused), $G$, $\tau$ and
+$t_0$ the electronics gain, shaping and time origin, and $\varepsilon$ the
+noise. Everything but the quantiser $\mathcal{Q}$ is smooth in its parameters,
+and $\mathcal{Q}$ contributes only a bounded rounding error that is negligible
+beside $\varepsilon$ at the amplitudes of Sec.~\ref{sec:worked}. So
+\begin{equation}
+\hat\theta,\hat\lambda = \arg\min_{\theta,\lambda}
+  \sum_{p,w,k} \frac{\big|a^{\mathrm{meas}}_{p,w,k}
+    - a_{p,w,k}(\theta,\lambda)\big|^2}{2\sigma^2_{\mathrm{noise}}}
+  \;+\; \mathcal{P}(\theta)
+\label{eq:data-fit}
+\end{equation}
+is a gradient-based fit, not a search, with $\mathcal{P}$ the physics penalties
+of Sec.~\ref{sec:data-constraints}.
+
+\subsection{What to fit: the response, or the potentials}
+\label{sec:data-what}
+
+There are two very different choices of $\theta$, and the second is much the
+better conditioned.
+
+Fitting the response \emph{freely} --- letting $\mathcal{R}_\theta$ be the
+surrogate of Eq.~\eqref{eq:surrogate} with all its weights free --- gives the
+most general answer and the weakest constraint. A response is a function of
+impact position, wire and time; nothing in Eq.~\eqref{eq:data-forward} forbids
+it from absorbing errors in $\lambda$, and with $10^5$ free weights it will.
+
+Fitting the \emph{potentials} instead is far stronger, and it is the hybrid
+ansatz of Sec.~\ref{sec:ansatz} that makes it possible. There, the potential was
+reduced to a handful of coefficients on an exactly harmonic basis,
+\begin{equation}
+\Phi_c = \Phi_{\mathrm{lin}} + \sum_i \big[ c_i \tilde\psi_i
+  + d_i \partial_{x_i}\tilde\psi_i + e_i \partial_{y_i}\tilde\psi_i \big],
+\label{eq:data-basis}
+\end{equation}
+of which the 2D three-plane model needed five that were not zero by symmetry. A
+response computed from Eq.~\eqref{eq:data-basis} is guaranteed to be the
+response of \emph{some} physically realisable electrostatic configuration, for
+any values of the coefficients: harmonic, periodic, with the right singular
+behaviour at every conductor. The inverse problem becomes the estimation of a
+few physically meaningful numbers --- line charges and dipole moments --- rather
+than a function.
+
+That is worth stating as the main recommendation of this appendix. Fit
+Eq.~\eqref{eq:data-basis}, not the response; use the surrogate of
+Sec.~\ref{sec:gen-smear} to make the forward evaluation fast and differentiable;
+and keep the free-form fit in reserve for the residual, as a diagnostic of what
+the geometry model cannot explain.
+
+\subsection{Degeneracies, and what breaks them}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+degenerate pair & why & broken by \\
+\midrule
+gain $G$ $\leftrightarrow$ response normalisation
+  & both scale $a$ & pulser calibration; Ramo sum rule \\
+$t_0$ $\leftrightarrow$ drift velocity
+  & both shift arrival & laser trigger; cathode crossers \\
+diffusion $\sigma$ $\leftrightarrow$ intrinsic width
+  & both broaden the pulse & $\sigma \propto \sqrt{L}$; vary the drift \\
+impact position $\leftrightarrow$ response shape
+  & unknown where charge fell & laser steering; $^{39}$Ar ensemble \\
+$dQ/dx$ $\leftrightarrow$ overall scale
+  & both scale one track & sum rule; known-source amplitude \\
+shaping $s_\tau$ $\leftrightarrow$ response tail
+  & only the product is seen & pulser calibration \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Two entries deserve comment. The electronics response $s_\tau$ is measurable on
+its own, by injecting a known charge at the preamplifier input with the detector
+otherwise quiet; every subsequent step should treat it as known, because
+Eq.~\eqref{eq:data-forward} sees only the convolution and cannot separate a slow
+response from a slow shaper. And the diffusion--width degeneracy is broken not
+by any single measurement but by the \emph{drift dependence}: the intrinsic
+response does not change with drift distance and the diffusion width grows as
+$\sqrt{L}$, so a sample spanning a range of $L$ separates them --- which is the
+same conditioning already built in Eq.~\eqref{eq:volume-response}.
+
+\subsection{The sources}
+
+\subsubsection{Laser}
+
+A laser is the only source whose trajectory is known \emph{a priori}: direction,
+position and time are all set by the operator, the ionization density is
+roughly that of a minimum-ionising particle, and the beam can be fired
+repeatedly along the same line to average down the noise.
+
+What it uniquely provides is control of the impact position. The response is
+indexed by where the charge falls within a wire cell, and a steerable beam can
+place ionization at a chosen offset and step it across the pitch --- a direct
+measurement of the very coordinate the tabulation is indexed by, rather than an
+inference. The practical question is whether the pointing and position accuracy
+is small compared with the $\valTick$-scale structure of the response; a
+sub-millimetre beam stepped across a 5 mm pitch resolves the impact dependence,
+a beam known only to a millimetre does not.
+
+Its limitation is coverage: the volume a laser can reach, and the angles it can
+make with the wire planes, are both restricted. So the laser calibrates
+\emph{where it can point} and cannot by itself establish that the response is
+uniform over the detector.
+
+\subsubsection{Cosmic muons}
+
+Cosmic muons are the opposite trade: they cover the whole volume at all angles,
+in unlimited numbers, but their trajectories are known only from the
+reconstruction, which itself uses the response. That circularity is real but not
+fatal --- it is the ordinary situation of an alignment fit, and is resolved the
+ordinary way, by fitting track parameters and response parameters
+simultaneously and checking that the result is stable against the starting
+point.
+
+Two physical effects set the floor. Multiple Coulomb scattering means a muon is
+not straight, so a straightness selection is really a cut on the scattering
+angle, biasing toward higher momentum; and delta rays deposit extra charge at
+unpredictable points along the track. Both are stochastic and both can be
+modelled, but for response work the cheaper route is to use them as a veto:
+select tracks whose residuals to a straight line are small, accept the momentum
+bias, and treat the remaining scatter as an additional noise term in
+Eq.~\eqref{eq:data-fit} rather than as signal.
+
+What muons are uniquely good for is \emph{differences}. Any position dependence
+of the response --- a sagging wire, a locally distorted field, a plane not quite
+parallel --- shows up as a variation of the fitted coefficients with position,
+and that is a measurement muons can make and a laser cannot.
+
+\subsubsection{Radiological point sources}
+
+$^{39}$Ar decays are point-like on the scale of a wire pitch, are copious enough
+to accumulate very large samples quickly, and are distributed uniformly through
+the volume. They are, in an important sense, the ideal probe: a field response is
+\emph{defined} as the signal from a point deposit, so $^{39}$Ar measures the
+object directly, with no $dQ/dx$ model, no track model and no scattering.
+
+Their position is unknown, which sounds fatal and is not. The impact position of
+each decay is a nuisance parameter, but it is drawn from a distribution that is
+known exactly --- uniform across the cell, because the decays are uniform in the
+argon. The likelihood of Eq.~\eqref{eq:data-fit} can therefore be marginalised
+over it,
+\begin{equation}
+\mathcal{L}(\theta) = \prod_{\text{decays}} \int_0^{p} \frac{\dd x_0}{p}\,
+  \int \dd N \; \Pr\!\big(N\big)\;
+  \mathcal{L}\big(a^{\mathrm{meas}} \mid \theta, x_0, N\big),
+\label{eq:marginal}
+\end{equation}
+with $\Pr(N)$ the (known) spectrum of the decay. What the ensemble then
+constrains is the impact-averaged response; the impact \emph{dependence} is
+recovered because different impact positions give measurably different pulse
+shapes and multi-wire sharing, so the decays self-sort. The drift distance is
+likewise unknown per decay but appears in the measured arrival time, so the
+$\sqrt{L}$ diffusion dependence comes for free across the sample.
+
+The limitation is amplitude: a few tens of thousands of electrons is a small
+signal on an induction plane, so the induction response would be measured by
+averaging very many decays, and the long-range induction tails that
+Sec.~\ref{sec:worked} showed extending tens of millimetres may not rise above
+the noise at all.
+
+\subsection{Constraints that cost nothing}
+\label{sec:data-constraints}
+
+Several exact statements can be imposed as penalties $\mathcal{P}$ in
+Eq.~\eqref{eq:data-fit}, or built into the model so that they cannot be
+violated. They are worth listing because each one removes a direction of
+degeneracy without requiring any measurement.
+
+\begin{enumerate}
+\item \emph{The Ramo sum rules.} Eq.~\eqref{eq:ramo-integral}: the collecting
+  electrode integrates to exactly one electron and every other electrode to
+  exactly zero. This fixes the overall normalisation and forbids the fit from
+  trading response amplitude against $dQ/dx$.
+\item \emph{Harmonicity.} Automatic if Eq.~\eqref{eq:data-basis} is what is
+  fitted; a penalty on $\nabla^2\Phi$ otherwise.
+\item \emph{Symmetry.} Eq.~\eqref{eq:response-symmetry}: periodicity in the
+  impact position and mirror symmetry about each electrode. A measured
+  \emph{violation} is itself interesting --- it means the geometry is not what
+  was assumed.
+\item \emph{Causality.} The response vanishes before the charge arrives, and its
+  support is bounded by the drift time across the sensitive region.
+\item \emph{Gauss's law.} The fitted line charges must reproduce the jump in the
+  transverse-averaged field across each plane, Eq.~\eqref{eq:selfpotential} ---
+  the same cross-check used in Sec.~\ref{sec:validation}, now applied to
+  coefficients that came from data. App.~\ref{sec:effplane} works this through
+  for the 2D model: the effective-plane picture it rests on, the detector
+  measurements that see it, and how it enters the fit.
+\end{enumerate}
+
+\subsection{A staged programme}
+
+\begin{center}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+stage & source & fits & holds fixed \\
+\midrule
+0 & pulser & $G$, $s_\tau$ & --- \\
+1 & $^{39}$Ar & response shape, $\sigma(L)$, $\tau_e$ & $G$, $s_\tau$ \\
+2 & laser & impact dependence, absolute scale & stage 0--1 \\
+3 & cosmic muons & position dependence over the volume & stage 0--2 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Each stage fixes what the next one would otherwise have to fit, and each is
+falsifiable by the one after it: if the laser at stage 2 disagrees with the
+$^{39}$Ar response of stage 1 at a given impact position, something in between
+is wrong and the disagreement says where.
+
+\subsection{What would count as success}
+
+Not a small residual --- Eq.~\eqref{eq:data-fit} can always be driven down by
+adding parameters. Three things would be persuasive:
+
+\begin{itemize}
+\item the fitted coefficients of Eq.~\eqref{eq:data-basis} agree with those
+  computed from the nominal geometry, to within the tolerance of the
+  as-built dimensions;
+\item the Ramo sum rules, if left \emph{unconstrained} in the fit rather than
+  imposed, come out satisfied;
+\item a response fitted on one source predicts another, held out --- the
+  held-out test of Fig.~\ref{fig:surrogate}(c), applied across sources rather
+  than across a conditioning variable.
+\end{itemize}
+
+The third is the one that matters. A model fitted to $^{39}$Ar that predicts the
+laser, without having seen it, would be strong evidence that what was learned is
+the detector rather than the dataset.

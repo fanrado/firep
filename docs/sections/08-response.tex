@@ -1,0 +1,71 @@
+\section{From two potentials to a field response}
+\label{sec:response}
+
+\subsection{Drift}
+
+Electrons move against the field at a speed set by its magnitude,
+\begin{equation}
+\frac{\dd \rvec}{\dd t} = -\, v_d\big(|\Evec(\rvec)|\big)\,
+  \frac{\Evec(\rvec)}{|\Evec(\rvec)|},
+\qquad \Evec = -\nabla \Phi ,
+\label{eq:trajectory}
+\end{equation}
+integrated from a launch plane down to whichever conductor the trajectory
+reaches. For $v_d$ we use the Walkowiak parameterisation \cite{walkowiak2000},
+\begin{equation}
+v_d(E,T) = \big(P_1 \Delta T + 1\big)
+  \Big( P_3 E \ln\big(1 + P_4/E\big) + P_5 E^{P_6} \Big) + P_2 \Delta T,
+\qquad \Delta T = T - T_0,
+\label{eq:walkowiak}
+\end{equation}
+with $E$ in kV/cm and $v_d$ in mm/$\mu$s, giving $1.628$ mm/$\mu$s at $500$ V/cm
+and $87.3$ K. Diffusion is deliberately absent here: a field response is a
+single-electron, drift-only quantity, and diffusion belongs to the ionization
+model of Sec.~\ref{sec:ionization}.
+
+\subsection{Shockley--Ramo}
+
+The charge induced on electrode $k$ by a carrier of charge $q$ at $\rvec$ is
+$Q_k = -q\,\varphi_k(\rvec)$, and the current is its time derivative:
+\begin{equation}
+i_k(t) = \frac{\dd Q_k}{\dd t} = -q\, \frac{\dd \varphi_k}{\dd t}
+       = q\, \vvec \cdot \Evec_{w,k},
+\qquad \Evec_{w,k} = -\nabla \varphi_k .
+\label{eq:ramo}
+\end{equation}
+The two forms are equivalent but not equally useful numerically. The
+\emph{charge form} needs no gradient of $\varphi_k$ and is exactly conservative:
+its time integral depends only on the endpoints,
+\begin{equation}
+\int i_k \dd t = -q \Big[\varphi_k(\rvec_{\mathrm{end}})
+                        - \varphi_k(\rvec_{\mathrm{start}})\Big],
+\label{eq:ramo-integral}
+\end{equation}
+so an electron that starts where $\varphi = 0$ and lands on sensing wire $k$ must
+induce exactly $+e$ there and exactly zero on every other electrode, whatever the
+path did in between. Equation~\eqref{eq:ramo-integral} is therefore a validation
+that costs nothing and was never part of the training objective; the
+\emph{field form} is evaluated independently as a cross-check.
+
+Equation~\eqref{eq:ramo-integral} also dictates where trajectories must start.
+Launching inside the reach of a weighting potential truncates the integral by
+exactly $\varphi_k(\rvec_{\mathrm{start}})$. Since the weighting potential of the
+first induction plane extends tens of mm upward --- there is no grounded screen
+above it, only the drift volume --- electrons are launched just below the
+cathode, where every $\varphi_k$ vanishes by construction.
+
+\subsection{The response function and its symmetries}
+
+The result is tabulated as $r_p(x_0, x_w; t)$: the current on the wire at $x_w$
+of plane $p$ due to one electron launched at transverse position $x_0$. Two
+symmetries compress it enormously. The drift field is periodic over one pitch,
+and the geometry is mirror-symmetric about each wire:
+\begin{equation}
+r_p(x_0 + p,\; x_w + p;\, t) = r_p(x_0, x_w;\, t),
+\qquad
+r_p(-x_0,\; -x_w;\, t) = r_p(x_0, x_w;\, t).
+\label{eq:response-symmetry}
+\end{equation}
+One trajectory therefore yields the response of \emph{every} wire: the wire $n$
+pitches away sees the same path read against the weighting potential shifted by
+$n$ pitches. Only launch positions over half a pitch need be tabulated.

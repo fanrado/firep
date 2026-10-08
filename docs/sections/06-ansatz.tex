@@ -1,0 +1,717 @@
+\section{A hybrid ansatz}
+\label{sec:ansatz}
+
+Used directly, $\Phi \approx \Ntheta$ does not work (Sec.~\ref{sec:caveats}).
+Instead the potential is written as an analytic part plus a network correction,
+\begin{equation}
+\Phi_\theta(\rvec) = B_c(\rvec) + \sigma\, \Ntheta(\rvec),
+\label{eq:ansatz}
+\end{equation}
+with $\sigma$ a fixed output scale in volts, $\Ntheta$ the SIREN of
+Sec.~\ref{sec:siren}, and $B_c$ an analytic function carrying coefficients $c$
+that are fitted alongside $\theta$.
+
+\subsection{What a plain network cannot represent}
+\label{sec:reach}
+
+The claim that $\Phi \approx \Ntheta$ ``does not work'' deserves a reason and
+not only a measurement, because the reason is what dictates the form of
+Eq.~\eqref{eq:ansatz}.
+
+\subsubsection*{Two free numbers against five demands}
+
+Nothing in this problem has a source. It is a pure Dirichlet problem,
+$\nabla^2\Phi = 0$ in $\Omega$ with $\Phi = g$ on $\partial\Omega$, and $\Omega$
+is the periodic cell with the conductor discs \emph{removed}. The question is
+only what a given class of functions can do with that.
+
+So ask what a globally smooth function can do with it. A network is defined and
+smooth on all of $\mathbb{R}^2$, wire interiors included; if it is harmonic in
+$\Omega$ and has no structure on the scale of a wire, it is harmonic on the
+filled cell. For any such function, periodicity alone forces
+\begin{equation}
+\langle\Phi\rangle''(y)
+ = \frac{1}{p}\int \partial_y^2 \Phi \,\dd x
+ = -\frac{1}{p}\int \partial_x^2 \Phi \,\dd x
+ = -\frac{1}{p}\Big[\partial_x \Phi\Big]_{-p/2}^{\,p/2} = 0 ,
+\label{eq:avg-linear}
+\end{equation}
+where $\langle\cdot\rangle$ is the average over one transverse period. The
+transverse average is a straight line in $y$: two numbers, and no more. The
+transverse-\emph{varying} part cannot help, because it is locked to the faces
+--- a mode of index $n$ changes amplitude by $e^{2\pi n \Delta/p}$ between
+heights $\Delta$ apart, a factor of $\valModeLock$ already at $n=1$ from the
+collection row to the ground plane, so structure large enough to matter at a
+wire is $10^5$ times larger at the face below it.
+
+We impose five numbers: two face potentials and three wire potentials. Pin the
+faces and the straight line is $\Phi = -50y - 500$, which asks the collection
+wire to sit at $-500$ V where the boundary condition says $\valVW$ V --- a
+contradiction of $\valRampError$ V with no parameter left to spend on it.
+Sections~\ref{sec:caveats} and the table below are downstream of this one
+sentence.
+
+What makes the three wire potentials independent data at all is that the discs
+are removed from $\Omega$. On the multiply connected $\Omega$ the harmonic
+functions are strictly more numerous than those inherited from the filled cell,
+\begin{equation}
+H(\Omega) \;=\; H_0(\Omega) \,\oplus\, \operatorname{span}\{\ln\rho_i\}_{i=1}^{N},
+\label{eq:decomp}
+\end{equation}
+with $H_0$ those that continue harmonically through every disc, and the $N$
+extra dimensions are exactly what allow $\langle\Phi\rangle$ to bend at a wire
+row and so reach five prescribed values instead of two. \emph{A globally smooth
+network does not remove the discs.} It continues harmonically through them ---
+not because anything asks it to, but because that is what it was doing just
+outside and it has neither a reason nor the resolution to behave differently
+across $\valRadius$ mm. The interior of a wire is the one place the network is
+completely free: no collocation point is drawn there and no boundary sample
+lies there. The failure is a freedom not used.
+
+\subsubsection*{Gauss's law measures the same obstruction}
+
+The flux enclosed by a contour $C_i$ around conductor $i$,
+\begin{equation}
+\oint_{C_i} \nabla \Phi \cdot \hat{n}\, \dd s \;=\; -2\pi \gamma_i ,
+\label{eq:flux}
+\end{equation}
+is independent of the contour and is not an input: it is a functional of the
+Dirichlet data, read off after the problem is solved. Equivalently it is the
+obstruction to continuing $\Phi$ harmonically into the disc, and it is the same
+statement as the kink in the transverse average that
+Eq.~\eqref{eq:avg-linear} forbids,
+\begin{equation}
+\langle\Phi\rangle'(y_i^+) - \langle\Phi\rangle'(y_i^-) = -\frac{2\pi\gamma_i}{p} .
+\label{eq:kink}
+\end{equation}
+``Line charge'' is the physicist's name for that obstruction. Prescribing
+potentials on the conductors and prescribing charges on them are the same
+boundary-value problem read in two directions --- the Dirichlet-to-Neumann map,
+whose finite-dimensional shadow is the capacitance matrix --- which is why the
+fitted $c_i$ of Sec.~\ref{sec:basis} come out equal to the $\gamma_i$ that
+Gauss's law predicts without ever being told to.
+
+Its value here is that it makes the demand on the network quantitative. Because
+$\Phi_\theta$ is smooth inside the disc, the divergence theorem applies over the
+whole of $D_i$ and not merely along its rim:
+\begin{equation}
+\int_{D_i} \nabla^2 \Phi_\theta \; \dd A
+  \;=\; \oint_{C_i} \nabla \Phi_\theta \cdot \hat{n}\, \dd s
+  \;=\; -2\pi\gamma_i .
+\label{eq:flux-network}
+\end{equation}
+On the collection wire that is $\valGaussW$ V spread over an area $\pi a^2$ of
+$0.018$ mm$^2$. To reach the boundary data, a smooth network must therefore
+sustain a mean Laplacian of $\valWireLap$ V/mm$^2$ inside a disc of radius
+$\valRadius$ mm while the PDE term of Eq.~\eqref{eq:loss} holds it near
+$\valDriftResidualAbs$ V/mm$^2$ a hair's breadth outside --- a jump of some
+$10^{7}$ across the wire radius, in the one region where no collocation point
+is ever drawn and nothing in the loss asks for it. It does the obvious thing
+instead and drives the Laplacian to zero everywhere, wire interiors included,
+which by Eq.~\eqref{eq:flux-network} sets every $\gamma_i$ to zero and returns
+it to the two free numbers of Eq.~\eqref{eq:avg-linear}.
+
+The measurement agrees: a trained plain SIREN encloses a flux of at most
+$\valPlainFlux$ V on any wire, against the $\valGaussW$ V that
+Eq.~\eqref{eq:flux} requires. The same integral evaluated on the hybrid model
+returns $2\pi\gamma_i$ to within $\valHybridFluxErr\%$ and --- as Gauss's law
+demands and a numerical artefact would not --- with no dependence on the
+contour radius.
+
+One thing this argument does \emph{not} say is that the hybrid ansatz
+introduces a source. Each $\psi_i$ is harmonic at every point of $\Omega$; its
+singularity sits at a wire centre, which is not in $\Omega$. The equation being
+solved is still $\nabla^2\Phi = 0$ there, and the residual of
+Eq.~\eqref{eq:residual-network-only} is still $\sigma \nabla^2 \Ntheta$. What
+$B_c$ supplies is not a source term but the second summand of
+Eq.~\eqref{eq:decomp}: the part of $H(\Omega)$ that a globally smooth function
+cannot contain.
+
+\subsubsection*{What is reachable, measured}
+
+The best available answer is therefore close to a straight line through five
+mutually incompatible numbers --- two face potentials and three wire
+potentials. That is a calculation, not a training run. Projecting the Dirichlet
+data onto explicit harmonic families, in the same weighted least-squares norm
+that Eq.~\eqref{eq:loss} uses and on the same boundary samples, gives
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+function space & dim & rms on faces [V] & rms on conductors [V] \\
+\midrule
+$a + by$                                & 2   & \valProjFaceLin   & \valProjWireLin \\
+$+\ \valProjNModes$ transverse modes    & \valProjDimModes & \valProjFaceModes & \valProjWireModes \\
+$+\ $one $\tilde\psi_i$ per wire        & 5   & \valProjFaceLogs  & \valProjWireLogs \\
+$+\ $two dipoles per wire               & 11  & ---               & \valProjWireDip \\
+\midrule
+trained plain SIREN                     & $\sim\!10^5$ & \valPlainFace & \valPlainWire \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+No network is involved in the first four rows; they are linear algebra on the
+function space. Read downwards: $\valProjNModes$ transverse harmonics ---
+$\valProjDimModes$ coefficients, solved exactly rather than fitted --- improve
+on a straight line by $1.4\%$. Three logarithms improve on it by a factor of
+$180$. And the trained network, with some $10^5$ parameters, does not reach the
+two-parameter straight line: its value of the objective in Eq.~\eqref{eq:loss}
+is $\valLossPlain$ against $\valLossLine$ for the best line.
+
+That last comparison is the one to keep. The failure is not of capacity, of
+optimisation, or of tuning. The network is being asked for something outside
+the space it can occupy, and it does what least squares always does with data
+outside the range of a model: it returns the orthogonal projection, spreading
+the residual over the whole of $\partial\Omega$ in whatever proportion
+minimises the norm. What it converges to is the exact solution of a
+\emph{neighbouring} boundary-value problem, the one whose data is $g$ plus that
+residual --- and since the faces and the conductors enter Eq.~\eqref{eq:loss}
+with equal weight, the residual is shared roughly equally between them. Nothing
+in a mean-square boundary term knows that $\valPlainFace$ V on a cathode is a
+ten per cent error on a smooth ramp while $\valPlainWire$ V on a wire is a
+qualitative failure. That is the sense in which the converged network
+``satisfies the wrong boundary conditions''.
+
+\subsubsection*{Multiscale, not spectral}
+
+The usual diagnosis of a struggling network is spectral bias: low frequencies
+are learned first and high ones slowly. SIREN was designed against precisely
+that, and $\omega_0$ is the knob. If that were the obstruction here, the knob
+would move it. It does not --- $\omega_0 = 10$ and $\omega_0 = 30$ give the
+same plateau to five figures, as do a hundred-fold change in the boundary
+weights, a constant learning rate, and a network four times larger --- and the
+table above settles it with no optimiser involved at all.
+
+The missing content is not a frequency. Expanded in angular harmonics about
+wire $i$, a function harmonic in the annulus around it reads
+\begin{equation}
+\Phi = \underbrace{\alpha_0}_{\text{regular}}
+     + \underbrace{\beta_0 \ln \rho}_{\text{singular}}
+     + \sum_{m \ge 1}
+       \big( \underbrace{\alpha_m \rho^{m}}_{\text{regular}}
+           + \underbrace{\beta_m \rho^{-m}}_{\text{singular}} \big)
+       \cos m\vartheta + (\sin\ \text{terms}) .
+\label{eq:branches}
+\end{equation}
+Every angular order carries two radial branches, one regular at the wire centre
+and one singular there. A source-free function has only the regular branch of
+each. Adding frequency adds terms in $m$; it never adds a singular branch. The
+deficiency is at $m = 0$ --- the lowest frequency there is. The monopole
+$\ln\rho$ is what carries the charge, and the singular $m=1$ pair
+$\rho^{-1}\cos\vartheta$, $\rho^{-1}\sin\vartheta$ is the dipole of
+Sec.~\ref{sec:basis}.
+
+Scale enters through the \emph{size} of what is missing, and it enters twice.
+The $m=0$ singular part is $\gamma_i \ln(\rho/a)$, which swings by
+$\gamma_i \Lambda$ with $\Lambda = \ln(p/2\pi a) = \valLambda$ between the wire
+surface and the cell --- $\valOffsetW$ V on the collection wire, which is why
+the plateau is hundreds of volts rather than millivolts. It is large because
+$p/a$ is $67$, not because anything oscillates quickly. One order up, with the
+monopole supplied but not the dipole, what is left is the induced dipole
+$a\langle E\rangle \approx 5$ V; that is the second plateau, $\valProjWireLogs$
+V, which no hyperparameter moves either.
+
+Finally, the PDE term actively opposes the cure. A network is not assembled
+from harmonic pieces --- $\nabla^2 \sin(\omega(w\cdot\rvec + b))
+= -\omega^2 |w|^2 \sin(\omega(w\cdot\rvec+b))$ is never zero --- so harmonicity
+is reached only by cancellation between terms.\footnote{For a single hidden
+layer the statement is exact: $\nabla^2 \Ntheta = -\omega^2 \sum_j \alpha_j
+|w_j|^2 \phi_j$ with $\phi_j$ the neuron outputs, and since the $\phi_j$ are
+linearly independent for distinct $w_j$ this vanishes identically only if every
+$\alpha_j$ does. A one-layer SIREN represents no harmonic function exactly
+except a constant. Depth softens this but does not change its character.}
+Suppose the network tries to add a feature of amplitude $A$ on a length scale
+$\ell$. It gains at most $(A/\Vref)^2$ in the boundary term; cancelling its own
+Laplacian to a relative accuracy $\epsilon$ leaves a residual $\epsilon A/\ell^2$,
+costing $(\epsilon A p^2 / \ell^2 \Vref)^2$ in the PDE term. The ratio is
+\begin{equation}
+\frac{\text{cost}}{\text{benefit}} \;\sim\; \epsilon^2 \left(\frac{p}{\ell}\right)^{4},
+\label{eq:scale-penalty}
+\end{equation}
+which at the wire scale $\ell = a$ is $\valScaleQuartic \epsilon^2$. Unless the
+network can cancel its own Laplacian to better than two parts in $10^4$, adding
+wire-scale structure \emph{raises} the loss. This is the precise sense in which
+the difficulty is multiscale: what decides it is a ratio of lengths, to the
+fourth power. It also explains the insensitivity to the boundary weight ---
+raising it by $100$ moves the break-even only to two parts in $10^3$, where a
+factor $10^7$ was needed.
+
+\subsubsection*{What the ansatz does about it}
+
+Nothing to the network. Equation~\eqref{eq:ansatz} changes the \emph{space}: it
+adjoins exactly the singular branches of Eq.~\eqref{eq:branches} that a smooth
+function cannot contain, at $m=0$ and $m=1$, as closed-form harmonic functions
+with the singularity already in the right place. What remains for $\Ntheta$ is
+a smooth, bounded, low-dynamic-range interpolation, which is what a SIREN is
+good at. The network was never the problem, and the fix is not a better
+network.
+
+\subsection{Why the residual involves only the network}
+
+$B_c$ is built so that it is \emph{harmonic for every value of} $c$. Granting
+that for a moment, applying the Laplacian to Eq.~\eqref{eq:ansatz} gives
+\begin{equation}
+\nabla^2 \Phi_\theta
+  \;=\; \underbrace{\nabla^2 B_c}_{=\,0}
+      \;+\; \sigma\, \nabla^2 \Ntheta
+  \;=\; \sigma\, \nabla^2 \Ntheta ,
+\label{eq:residual-network-only}
+\end{equation}
+where the first equality is just linearity of $\nabla^2$ (and $\sigma$ being a
+constant), and the second is the harmonicity of $B_c$. Nothing subtler happens
+between the two; the content is entirely in how $B_c$ is constructed.
+
+\paragraph{Harmonic is not constant.} It is worth being explicit that
+$\nabla^2 B_c = 0$, not $\nabla B_c = 0$. The \emph{gradient} of $B_c$ is the
+field, and it is large: just above the collection wire of
+Sec.~\ref{sec:worked} it reaches $\valBasisGrad$ V/mm. What vanishes is the
+divergence of that gradient. $B_c$ does essentially all of the work of
+representing the potential; it simply does so while satisfying Laplace's
+equation identically.
+
+\paragraph{Why ``for any $c$'' is the operative phrase.} Each term of $B_c$ is
+individually harmonic, and $B_c$ is a linear combination of them with constant
+coefficients, so $\nabla^2 B_c = \sum_i c_i \nabla^2 \psi_i + \dots = 0$
+whatever the $c_i$ are. That matters because the $c_i$ are \emph{fitted} --- in
+closed form by Eq.~\eqref{eq:warmstart} and then adjusted by the optimiser. If
+$B_c$ were harmonic only for particular coefficients, fitting them to boundary
+data would break Eq.~\eqref{eq:residual-network-only} and the boundary fit and
+the PDE would be coupled. Because it holds identically in $c$, they are not: the
+coefficients can be chosen entirely on boundary grounds, and the PDE never
+notices.
+
+\subsection{Is harmonicity required?}
+\label{sec:harmonicity}
+
+Not for correctness. One could write $\Phi = B + \sigma \Ntheta$ with any smooth
+$B$; Eq.~\eqref{eq:residual-network-only} would carry an extra $\nabla^2 B$
+term, the loss of Eq.~\eqref{eq:loss} would drive the total to zero, and a
+converged fit would be just as valid. Harmonicity is a design choice, not a
+consistency condition.
+
+It is, however, required for the three things this construction is \emph{for}:
+
+\begin{enumerate}
+\item \emph{A free warm start.} Eq.~\eqref{eq:warmstart} fits $c$ to the
+  conductor data by least squares, before any training. That is only free
+  because it cannot disturb the PDE.
+\item \emph{An error bound.} The maximum principle of
+  Eq.~\eqref{eq:maxprinciple} applies to an exactly harmonic function. It is
+  what lets a boundary error be quoted as an interior error, and it is
+  unavailable for a $B$ that is merely approximately harmonic.
+\item \emph{Numerical survival near the wires.} This is the concrete one.
+  $\nabla^2 B_c$ is analytically zero, but evaluating it by automatic
+  differentiation means differencing terms that diverge as $1/\rho^2$ at a wire.
+  At $10$ $\mu$m from the collection wire the computed value is
+  $\valBasisLapDouble$ V/mm$^2$ in double precision --- and $\valBasisLapSingle$
+  V/mm$^2$ in the \texttt{float32} the solver actually runs in. For comparison,
+  the residual of the trained network is $\valDriftResidualAbs$ V/mm$^2$. Had we
+  evaluated $\nabla^2 B_c$ rather than known it, we would have injected a
+  spurious residual some thirty times larger than the quantity being minimised,
+  precisely where half the collocation points are deliberately concentrated.
+\end{enumerate}
+
+So the honest statement is: harmonicity is not needed for the method to be
+right, but without it the warm start is not free, the error bound is not
+available, and in single precision the loss is dominated by an artefact of
+evaluating something we already know to be zero.
+
+\subsection{The basis}
+\label{sec:basis}
+
+The natural basis is the exact potential of an infinite periodic row of line
+charges through conductor $i$ at $(x_i, y_i)$:
+\begin{equation}
+\psi_i(x,y) = -\tfrac{1}{2}\,
+  \ln\!\left[\cosh\frac{2\pi (y - y_i)}{P} - \cos\frac{2\pi (x - x_i)}{P}\right].
+\label{eq:psi}
+\end{equation}
+This is harmonic away from the wire centres, exactly periodic, and carries the
+$\ln \rho$ behaviour at the wire surface --- the one feature a smooth network
+represents worst. Numerically it is evaluated as
+\begin{equation}
+\ln\!\left(\cosh u - \cos v\right)
+ = |u| - \ln 2 + \ln\!\left(1 - 2 e^{-|u|}\cos v + e^{-2|u|}\right),
+\label{eq:psi-stable}
+\end{equation}
+which is stable for $|u| \gg 1$, where the direct form overflows.
+
+\subsubsection*{Clearing the faces: what the tilde means}
+
+Equation~\eqref{eq:psi-stable} also shows the problem. As
+$|u| = 2\pi|y-y_i|/P$ grows the last term dies away and
+\begin{equation}
+\psi_i \;\longrightarrow\; -\tfrac{1}{2}\big(|u| - \ln 2\big)
+  \;=\; -\frac{\pi |y - y_i|}{P} + \tfrac{1}{2}\ln 2 ,
+\label{eq:psi-far}
+\end{equation}
+so $\psi_i$ grows \emph{linearly} with distance from its own row and never
+settles to zero. That is correct physics --- it is the two-dimensional analogue
+of the field of a charged plane not falling off --- but it means $\psi_i$ takes
+some non-zero value on the cathode and on the ground plane, where the potential
+is already fixed by the Dirichlet data.
+
+The tilde denotes the removal of whatever the column leaves on those two faces.
+Write Eq.~\eqref{eq:psi-stable} as a Fourier series in $x$, using
+$\ln(1 - 2\rho\cos v + \rho^2) = -2\sum_{q\ge1} (\rho^q/q)\cos qv$:
+\begin{equation}
+\psi_i = -\tfrac12 \big(|u| - \ln 2\big)
+        + \sum_{q \ge 1} \frac{1}{q}\, e^{-q|u|} \cos q v ,
+\qquad u = \frac{2\pi (y-y_i)}{P}, \quad v = \frac{2\pi (x-x_i)}{P} .
+\label{eq:psi-fourier}
+\end{equation}
+Every harmonic of the face data is therefore known in closed form, and so is
+the harmonic function that interpolates between two prescribed sets of them:
+\begin{equation}
+\tilde\psi_i \;=\; \psi_i \;-\; \Lambda^{(0)}_i(y)
+  \;-\; \sum_{q \ge 1} \Lambda^{(q)}_i(x,y),
+\label{eq:detrend}
+\end{equation}
+with a linear ramp at $q = 0$ and a pair of hyperbolic ramps above it,
+\begin{align}
+\Lambda^{(0)}_i(y) &= A_i + (B_i - A_i)\,
+   \frac{y - y_{\min}}{y_{\max} - y_{\min}},
+\label{eq:detrend-zero}\\[2pt]
+\Lambda^{(q)}_i(x,y) &= \frac{
+    a^{\,q}_{i,\min} \sinh q\kappa (y_{\max}-y)
+  + a^{\,q}_{i,\max} \sinh q\kappa (y-y_{\min})}
+  {q \, \sinh q\kappa H} \, \cos q v ,
+\label{eq:detrend-q}
+\end{align}
+where $\kappa = 2\pi/P$, $H = y_{\max}-y_{\min}$,
+$a_{i,f} = e^{-2\pi |y_f - y_i| / P}$ is the decay of one harmonic from row $i$
+to face $f$, and $A_i, B_i$ are the $q=0$ face values from
+Eq.~\eqref{eq:psi-far}. Two things make this work:
+
+\begin{itemize}
+\item It is \emph{legal}: each subtracted term is harmonic --- a linear function
+  of $y$, or $\sinh(q\kappa y)\cos(q\kappa x)$ --- so
+  $\nabla^2 \tilde\psi_i = \nabla^2 \psi_i = 0$ and
+  Eq.~\eqref{eq:residual-network-only} is untouched.
+\item It is \emph{exact}: $\tilde\psi_i$ vanishes on both faces by
+  construction, for any period. In practice the sum is truncated where
+  $a^q_{i,f}$ falls below $10^{-10}$, leaving $|\tilde\psi_i| \lesssim 10^{-6}$.
+\end{itemize}
+
+The $q \ge 1$ terms are negligible when $e^{-2\pi \Delta y/P} \ll 1$, and it is
+tempting to stop at $q=0$ --- as an earlier version of this work did. That is
+safe for a drift solve, where $P$ is one pitch and the factor is
+$3\times10^{-6}$ at the nearest face. It is not safe for a weighting solve,
+where $P$ is $\valTableRegions$ pitches and the same factor is $0.55$: a single
+column then leaves $0.8$ on the ground plane and the fitted basis leaves
+$7\times10^{-2}$, which propagates into everything downstream
+(Sec.~\ref{sec:validation}). The cost of carrying the harmonics is a few tens of
+extra terms in a weighting solve and one in a drift solve; the cost of dropping
+them is not obvious until it is measured.
+
+The purpose of all this is to decouple the two boundary conditions. Because
+$\tilde\psi_i$ vanishes on the faces, the cathode and ground conditions are
+carried entirely by the linear ramp $\Phi_{\mathrm{lin}}(y)$, and the basis
+coefficients are then free to be fitted to the \emph{conductor} data alone
+(Eq.~\eqref{eq:warmstart}) without disturbing the faces.
+
+\subsubsection*{The basis, and what its coefficients mean}
+
+A derivative of a harmonic function with respect to a \emph{source} coordinate
+is still harmonic, so the two dipole terms cost nothing in exactness:
+\begin{equation}
+B_c(\rvec) = \Phi_{\mathrm{lin}}(y)
+  + \sum_i \left[
+      c_i\, \tilde\psi_i
+    + d_i\, \frac{\partial \tilde\psi_i}{\partial x_i}
+    + e_i\, \frac{\partial \tilde\psi_i}{\partial y_i}
+    \right].
+\label{eq:baseline}
+\end{equation}
+
+\paragraph{$c_i$: a static line charge, not an induced one.} Near its own wire
+$\psi_i \to -\ln\rho$, and the potential of a line charge $\lambda$ is
+$(\lambda/2\pi\varepsilon_0)(-\ln\rho)$. So
+\begin{equation}
+c_i = \frac{\lambda_i}{2\pi\varepsilon_0},
+\label{eq:ci-meaning}
+\end{equation}
+the charge per unit length on conductor $i$, expressed in volts. It is a static
+property of the biased electrode configuration: the charge that \emph{produces}
+the drift field.
+
+It is worth saying plainly what it is not. The induced charge of
+Eq.~\eqref{eq:ramo}, $Q_k = -q\,\varphi_k(\rvec)$, is the charge a drifting
+electron induces on electrode $k$; it is time-dependent, it is computed from a
+\emph{weighting} potential, and it lives in a different model. The $c_i$ here
+are time-independent and belong to the drift solve. They are checkable against
+Gauss's law: the bias solver of Sec.~\ref{sec:bias} predicts
+$\gamma = \valGammaU$, $\valGammaV$, $\valGammaW$ V from the jump in the
+transverse-averaged field across each plane, and the least-squares fit returns
+$c = \valMonoU$, $\valMonoV$, $\valMonoW$ V.
+
+\paragraph{Why derivatives at all.} A single $c_i$ can only describe a row whose
+charge is distributed uniformly around each wire's circumference. But a wire
+sits in the external field of its neighbours and the faces, and a conductor in
+an external field must redistribute its surface charge to remain an
+equipotential. The leading redistribution is a dipole, and differentiating with
+respect to the source position is exactly how one is built:
+\begin{equation}
+\frac{\partial \psi_i}{\partial x_i}
+ = \lim_{\delta \to 0} \frac{\psi(\rvec;\, x_i + \delta) - \psi(\rvec;\, x_i)}{\delta},
+\label{eq:dipole-limit}
+\end{equation}
+the potential of two opposite charges a distance $\delta$ apart --- a line
+dipole along $\hat x$. Near the wire the two terms behave as $\cos\vartheta/\rho$
+and $\sin\vartheta/\rho$, the first angular harmonics, which is precisely the
+freedom needed to cancel a uniform external field across the wire.
+
+\paragraph{$d_i$ and $e_i$: the induced dipole moment.} They are the transverse
+and longitudinal components of that induced line dipole. The columns are scaled
+by the wire radius $a$, so that on the surface $\rho = a$ the term is simply
+$d_i \cos\vartheta$: the coefficient is directly the amplitude, in volts, of the
+variation the dipole adds around the wire.
+
+That makes them predictable. A cylinder of radius $a$ in a uniform external
+field $E$ acquires an induced dipole contributing $E a \cos\vartheta$ on its
+surface, so one expects $e_i = a \langle E_y\rangle_i$ with $\langle E_y\rangle_i$
+the mean of the plane-averaged fields immediately above and below plane $i$:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+plane & $a\langle E_y\rangle_i$ [V] & fitted $e_i$ [V] & \\
+\midrule
+$u$ & \valDipolePredU & \valDipoleFitU & \\
+$v$ & \valDipolePredV & \valDipoleFitV & \\
+$w$ & \valDipolePredW & \valDipoleFitW & fields equal and opposite \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+to a few parts in a thousand, with nothing fitted to make it so. The collection
+wire's dipole vanishes because \texttt{collection\_reverse\_ratio} $= 1$ makes
+the field below it equal and opposite to the field above, restoring up--down
+symmetry. The transverse dipoles come out $|d_i| \lesssim \valDipoleX$ V: there
+is no transverse external field, because the geometry is mirror-symmetric about
+every wire.
+
+That last point is worth separating from the figure that shows it.
+Figure~\ref{fig:basis} draws the basis \emph{columns}, and the transverse
+dipole column is a large, conspicuous left--right structure; what is small is
+its fitted \emph{coefficient}, so its contribution to the potential is nil. The
+column is not redundant, and the weighting solves prove it: there the sensing
+wire breaks the mirror symmetry about its neighbours, and the transverse
+dipoles are non-zero, antisymmetric about the sensing wire, and largest on the
+two wires flanking it --- $\valDipoleXWeight$ V at
+$x = \pm\valDipoleXWeightOffset$ mm, some $\valDipoleXWeightFrac\%$ of those
+wires' own monopoles --- while the wires that remain on the symmetry axis keep
+$|d_i| \lesssim \valDipoleXWeightAxis$ V.
+
+This is also why the dipole terms were decisive. Without them the basis cannot
+hold a wire surface at a constant potential against the external field across
+it, and what is left over is exactly that uncancelled $\cos\vartheta$ variation
+--- of order $a\langle E_y\rangle \sim 5$ V, which is the scale of the $2.6$ V
+residual that Sec.~\ref{sec:caveats} found immovable by any amount of network
+tuning.
+
+\subsection{Constructing the basis in general}
+\label{sec:basis-general}
+
+Equation~\eqref{eq:psi} was written down for round wires between parallel
+planes, which is the one case whose classical solution is essentially known. It
+is fair to ask whether the construction generalises, or whether every new
+electrode geometry is a fresh act of invention. It generalises, and the recipe
+is classical. What is left to judgment is only where to truncate --- and the
+ansatz is what makes that judgment cheap.
+
+\subsubsection*{The recipe}
+
+\begin{enumerate}
+\item \emph{An ambient Green's function.} Choose $G$ for the electrode-free
+  domain carrying the outer boundary conditions: transverse periodicity and the
+  two Dirichlet faces. In 2D that domain is a slab and the image series sums in
+  closed form, which is Eq.~\eqref{eq:psi}. In 3D with a doubly periodic
+  lattice it is a lattice sum, evaluated by Ewald summation. Standard
+  technology in both cases.
+
+\item \emph{One singularity per conductor.} Place a source of $G$ inside each
+  conductor. This step is not a choice: Eq.~\eqref{eq:decomp} says the
+  deficiency of a globally smooth function is exactly $N$-dimensional for $N$
+  conductors, one flux per hole in the domain. $N$ conductors, $N$ monopoles,
+  fixed by topology.
+
+\item \emph{Local enrichment at each geometric feature.} Expand the surface
+  density on each conductor and keep the leading terms. What ``leading'' means
+  is set by the local asymptotics of the shape, and those are classical:
+  \begin{itemize}
+  \item a smooth convex conductor: the multipole series about its centre. For a
+    circle these are $\rho^{-m}\cos m\vartheta$ and $\rho^{-m}\sin m\vartheta$,
+    the $d_i$ and $e_i$ of Eq.~\eqref{eq:baseline} at $m=1$.
+  \item a sharp edge --- a strip edge, an aperture rim, the side of a pad: the
+    wedge eigenfunctions $\rho^{\lambda}\sin\lambda\vartheta$ with
+    $\lambda = \pi/\alpha$ and $\alpha$ the opening angle of the field region.
+    For a vanishingly thin strip $\alpha = 2\pi$ and $\lambda = \tfrac12$: the
+    potential rises as $\sqrt\rho$ and the field diverges as $\rho^{-1/2}$. A
+    multipole series about the strip centre converges badly there; edge
+    functions are the right enrichment.
+  \item a right-angled edge, as along the rim of a pad or strip of finite
+    thickness: the same with $\alpha = 3\pi/2$ and $\lambda = \tfrac23$. (The
+    vertex of a thin plate is a genuinely 3D singularity, with no closed-form
+    exponent; see Sec.~\ref{sec:gen-geom}.)
+  \end{itemize}
+  These are exactly the functions a smooth network represents worst, which is
+  the criterion for belonging in $B_c$ at all.
+
+\item \emph{Fit $c$ by linear least squares}, Eq.~\eqref{eq:warmstart}. Every
+  term is harmonic in $\Omega$ for any coefficients, because its singularity
+  lies outside $\Omega$, so Eq.~\eqref{eq:residual-network-only} survives
+  whatever basis is chosen.
+\end{enumerate}
+
+\subsubsection*{Linearity, which is free}
+
+The design matrix of Eq.~\eqref{eq:warmstart} depends on the geometry alone and
+not on the biases, so $c$ is \emph{linear in the bias vector}: a family of bias
+settings costs one pseudo-inverse rather than one solve each. The same
+observation runs deeper than the basis. The whole boundary-value problem is
+linear in $g$, so the drift potential for any bias setting is a superposition of
+one solve per electrode held at unit potential with the rest grounded --- which
+is precisely the plane-at-unit-potential object $\Psi_p$ of
+Eq.~\eqref{eq:weighting-sum-rule}. Four such solves span every bias setting of the 2D
+model.
+
+\subsubsection*{What is rigid, and what is judgment}
+
+Rigid: the number of monopoles, which is the topology of $\Omega$; and the
+\emph{type} of singularity at each feature, which comes from local analysis
+rather than from fitting. Judgment: the truncation order, and whether to build
+the exact ambient Green's function or accept a cheaper stand-in.
+
+That judgment is low-risk, and this is the real answer to whether the method is
+best-effort. A boundary-integral method needs its basis to be \emph{complete},
+because it is the whole solution. Here $B_c$ is not the whole solution. It has
+one job, to carry the content that is not smooth; anything it gets wrong
+\emph{smoothly} is exactly what $\sigma\Ntheta$ is for, and
+Eq.~\eqref{eq:maxprinciple} still bounds the result by its boundary error. A
+deliberately incomplete $B_c$ is legitimate, provided it is incomplete only in
+the smooth directions.
+
+\subsubsection*{The truncation is self-diagnosing}
+
+There is a signature for having truncated too early, and Sec.~\ref{sec:reach}
+showed it twice. Add a family, refit in closed form, and look at the warm-start
+residual. If it falls by orders of magnitude the family was missing; if it does
+not fall, and the leftover is insensitive to every network hyperparameter, then
+some \emph{other} family is missing. Monopoles took the conductor residual from
+$\valProjWireLin$ to $\valProjWireLogs$ V, dipoles from $\valProjWireLogs$ to
+$\valProjWireDip$ V, and quadrupoles buy nothing measurable, so the expansion
+stops. Each of those tests costs a least-squares solve, not a training run.
+
+\subsubsection*{Applied to the geometries of Sec.~\ref{sec:generalise}}
+
+\emph{MicroBooNE crossed wires.} Still line sources, now tilted; the ambient
+Green's function becomes a doubly periodic lattice sum and the multipole
+structure is unchanged. The closest to a mechanical extension.
+
+\emph{DUNE vertical drift, strips and holes.} Edge families rather than
+multipoles, and for a thin strip they come for free: in elliptic coordinates the
+multipoles \emph{are} the edge functions, Eq.~\eqref{eq:strip-iso}, and the
+periodic row and its de-trending are Eqs.~\eqref{eq:strip-tau}--\eqref{eq:strip-baseline}.
+The isolated circular aperture in a conducting plane has a closed-form solution
+in oblate spheroidal coordinates, which can serve directly as the hole's basis
+function.
+
+\emph{Pixel pads.} Chebyshev-weighted single layers, which carry the
+$\lambda = \tfrac12$ edges of a thin pad, approximate its corners, and give the
+point charge of the far field as their leading term; the lattice sum and its
+de-trending are closed-form in Fourier space, Eqs.~\eqref{eq:pad-iso}--\eqref{eq:pad-baseline}.
+
+None of these is demonstrated here, and the scope caveat of
+Sec.~\ref{sec:caveats} stands: the $\valProjWireDip$ V of Sec.~\ref{sec:reach}
+is for the one geometry whose classical solution is already known. What the
+recipe claims is that the \emph{construction} is principled in each case, not
+that its accuracy transfers.
+
+\subsection{The warm start}
+\label{sec:warmstart-sec}
+
+Since $B_c$ is linear in $c$, the coefficients are first obtained in closed form
+by least squares against the conductor data, over surface samples
+$\{\rvec_m\} \subset \partial\Omega$:
+\begin{equation}
+c^\star = \arg\min_{c} \sum_m
+  \big| B_c(\rvec_m) - g(\rvec_m) \big|^2 .
+\label{eq:warmstart}
+\end{equation}
+The design matrix depends only on the geometry, so this is one factorisation and
+no gradient steps; what it leaves behind is what the loss of
+Eq.~\eqref{eq:loss} then has to remove.
+
+\paragraph{What the residual is an average over.} The number quoted for a warm
+start is the root mean square of the same summand,
+\begin{equation}
+\mathrm{RMS} = \left[ \frac{1}{N} \sum_{m=1}^{N}
+  \big( B_{c^\star}(\rvec_m) - g(\rvec_m) \big)^2 \right]^{1/2},
+\label{eq:warmstart-rms}
+\end{equation}
+over exactly the points the fit used and no others: \texttt{sampling.n\_surface}
+points per conductor, drawn uniformly in angle around each wire's
+circumference, pooled across every conductor. For the drift model that is
+$N = \valWarmPoints$ points and the residual is $\valWarmRms$ V.
+
+It is worth being clear about what that is not. It is not an average over the
+domain, not an average over a grid, and not a comparison against a reference
+solution --- there is none. It is the misfit of the analytic potential to the
+Dirichlet data, evaluated where that data is imposed. Turning it into a
+statement about the interior is exactly the job of the maximum principle,
+Eq.~\eqref{eq:maxprinciple}.
+
+Figure~\ref{fig:warmstart} shows what is being averaged. In
+Fig.~\ref{fig:warmstart}(b) the basis carries monopoles only, and the residual
+on each induction wire is a clean sinusoid in the angle with amplitude
+$a\langle E_y\rangle$ --- $\valDipolePredU$ and $\valDipolePredV$ V --- because
+the one thing a uniform line charge cannot do is hold a wire at constant
+potential across an external field. The collection wire is nearly flat, because
+its dipole vanishes with the up--down symmetry that
+\texttt{collection\_reverse\_ratio} $=1$ restores. Pooled, that is
+$\valWarmRmsMono$ V. In Fig.~\ref{fig:warmstart}(c) the dipole columns have
+removed the $m=1$ content and what remains is the next multipole, $m=2$: two
+periods around the wire, at $\valWarmRms$ V.
+
+The pooled number hides a spread worth knowing. Per wire the residual is
+$\valWarmRmsU$, $\valWarmRmsV$ and $\valWarmRmsW$ V for $u$, $v$ and $w$. The
+collection wire dominates because it carries $\valGammaW$ V of line charge
+against $\valGammaU$ V on $u$, so the same \emph{relative} shortcoming of the
+basis costs an order of magnitude more in volts.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{warm-start.pdf}
+\caption{What the warm-start residual averages over. (a) the drift potential
+near the wire planes; around each wire the residual $B_c - g$ of
+Eq.~\eqref{eq:warmstart-rms} is drawn as a radial deviation from a dashed
+circle of zero error. The circles are a drawing device at about thirteen times
+the wire radius, not the wires. (b) the same residual against angle, for a
+basis of monopoles alone: a single sinusoid per induction wire, of the
+amplitude $a\langle E_y\rangle$ that Sec.~\ref{sec:basis} predicts. (c) with
+the dipole columns included; note the change of vertical scale by more than two
+orders of magnitude, and that the leftover is the next angular harmonic.}
+\label{fig:warmstart}
+\end{figure}
+
+\subsection{What the accuracy is limited by}
+
+A useful bound comes free. If $\Phi_\theta$ is exactly harmonic --- which it is
+when $\sigma \to 0$, i.e.\ for the analytic basis alone --- then by the maximum
+principle the error against the true solution is bounded everywhere by its
+maximum error on the boundary:
+\begin{equation}
+\big\| \Phi_\theta - \Phi \big\|_{\infty,\,\Omega}
+  \;\le\; \big\| \Phi_\theta - g \big\|_{\infty,\,\partial\Omega}.
+\label{eq:maxprinciple}
+\end{equation}
+For the 2D three-plane drift model the right-hand side is $0.054$ V out of a
+$6745$ V span, i.e.\ $8 \times 10^{-6}$ in relative terms. When $\sigma \neq 0$
+the bound acquires a volume term proportional to the PDE residual, so a network
+that is \emph{not} harmonic can only degrade a baseline that already satisfies
+the boundary conditions.

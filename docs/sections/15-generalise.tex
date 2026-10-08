@@ -1,0 +1,889 @@
+\section{Generalising the method}
+\label{sec:generalise}
+
+The 2D three-plane model is a test case, not the destination. This section sets
+out how each piece of the method changes --- and, as importantly, which pieces
+do not change at all --- along five directions of generalisation.
+
+It is worth separating them at the outset. Of the four models of
+Sec.~\ref{sec:overview}, only the two potential models know anything about
+geometry. The Shockley--Ramo bookkeeping of Eq.~\eqref{eq:ramo-integral}, the
+composition of Eq.~\eqref{eq:composition} and the electronics of
+Eq.~\eqref{eq:shaper} are written in terms of a weighting potential, a response
+and a current, and are indifferent to whether the electrode that produced them
+is a wire, a strip or a pad, or whether it lives in two dimensions or three.
+
+\subsection{What is already shape-agnostic}
+\label{sec:shapes}
+
+Everything the solver needs to know about an electrode's form is expressed
+through three questions, gathered in \texttt{firep.shapes}:
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+\texttt{sdf(points)} & signed distance to the surface, negative inside \\
+\texttt{sample\_surface(n)} & points drawn on the surface \\
+\texttt{bounds()} & an enclosing box, unbounded directions marked \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The first supplies the near-surface sampling weight and the collision test, the
+second the Dirichlet boundary term of Eq.~\eqref{eq:loss}, and all three the
+adaptive step of Eq.~\eqref{eq:timestep}. Nothing downstream asks what a
+conductor \emph{is}. Adding an electrode kind therefore means adding a signed
+distance function and naming it in the schema; four are implemented:
+
+\begin{center}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+kind & parameters & unbounded along & detector \\
+\midrule
+\texttt{wire} & radius, angle & its own axis & MicroBooNE, single-phase \\
+\texttt{strip} & width, thickness, angle & its own axis & DUNE vertical drift \\
+\texttt{hole} & radius, thickness & --- & DUNE vertical drift \\
+\texttt{pad} & width, length, thickness & --- & pixel readout \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The one piece that is \emph{not} shape-agnostic is the analytic basis of
+Eq.~\eqref{eq:baseline}, which is specific to round wires. Since
+Sec.~\ref{sec:caveats} showed that on this geometry the basis does essentially
+all the work, that is not a detail: for every new shape the question ``what is
+the analytic basis here?'' is the question that decides whether the method works
+well or merely runs. Each subsection below answers it.
+
+\subsection{From two dimensions to three}
+\label{sec:gen-3d}
+
+Three things change and one, encouragingly, does not.
+
+\paragraph{The encoding.} Equation~\eqref{eq:encoding} gains a second periodic
+block,
+\begin{equation}
+\gamma(x,y,z) = \Big(\sin \tfrac{2\pi m x}{P_x},\, \cos \tfrac{2\pi m x}{P_x}\Big)_{m=1}^{M}
+\oplus \Big(\sin \tfrac{2\pi m z}{P_z},\, \cos \tfrac{2\pi m z}{P_z}\Big)_{m=1}^{M}
+\oplus \Big(\tfrac{y-y_c}{y_s}\Big),
+\label{eq:encoding3d}
+\end{equation}
+so that periodicity in both transverse directions remains exact by construction
+rather than penalised.
+
+\paragraph{The cost.} Collocation points must fill a volume rather than an area.
+At fixed density the count scales as $N^3$ rather than $N^2$, and the Laplacian
+of Eq.~\eqref{eq:residual-network-only} costs one extra backward pass per
+sample. Neither is fatal --- this is exactly the regime in which a mesh-free
+method is supposed to compete with a mesh, since no volume is ever discretised
+--- but the near-wire enrichment that Sec.~\ref{sec:ansatz} found essential
+becomes correspondingly more expensive, because the enriched region is now a
+tube rather than an annulus.
+
+\paragraph{The response tabulation.} This is the change that bites hardest
+downstream. In 2D a wire is invariant along its axis, so an impact position is
+one number and the response table of Sec.~\ref{sec:response} is indexed by
+$(x_0, w, t)$. A pad has no invariant direction, so an impact position is two
+numbers and the table becomes $(x_0, z_0, w, t)$ --- an extra dimension of
+tabulation, and the motivation for Sec.~\ref{sec:gen-learn}.
+
+\paragraph{What does not change.} The analytic basis survives, and for a
+pleasing reason. A straight conductor that is infinite along a direction
+$\hat u$ has a potential independent of the coordinate along $\hat u$, so its 2D
+solution, written in the plane perpendicular to $\hat u$, is harmonic in three
+dimensions:
+\begin{equation}
+\nabla^2_{3\mathrm{D}}\, \psi\big(\rvec_\perp\big) = \nabla^2_\perp\, \psi = 0 .
+\label{eq:basis3d}
+\end{equation}
+Equation~\eqref{eq:psi} therefore still applies to a wire plane in 3D,
+\emph{evaluated in that plane's own perpendicular frame}. Three planes at three
+stereo angles contribute three such families, each exactly harmonic, each
+carrying its own logarithm. The de-trending and the images generalise unchanged.
+Only when a conductor is bounded --- a pad, or a strip interrupted by holes ---
+does Eq.~\eqref{eq:basis3d} fail, and then the natural replacement is the 3D
+multipole series, $1/|\rvec - \rvec_i|$ and its derivatives, in place of the 2D
+logarithm and its derivatives.
+
+\subsection{Other sensitive electrode geometries}
+\label{sec:gen-geom}
+
+Figure~\ref{fig:geoms} shows the three cases as the code renders them, from the
+same signed distance functions the solver would use.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.33\textwidth]{geom-microboone.pdf}\hfill
+\includegraphics[width=0.33\textwidth]{geom-dune-vd.pdf}\hfill
+\includegraphics[width=0.33\textwidth]{geom-pixels.pdf}
+\caption{Looking along the drift at three anode styles, drawn by evaluating the
+electrode signed distance functions on a grid at each plane's own depth.
+(a) MicroBooNE: three wire planes at $\pm 60^\circ$ and $0^\circ$. (b) DUNE
+vertical drift: the grid, two induction views and a collection view on two
+perforated PCBs, with the apertures drawn as the openings they are --- the
+conductor of a \texttt{hole} is the \emph{sheet}. Fig.~\ref{fig:vd} shows the
+alignment in detail. (c) a pixel anode: one plane of pads,
+with no invariant direction at all.}
+\label{fig:geoms}
+\end{figure}
+
+\subsubsection{Crossing wire planes}
+
+MicroBooNE's induction planes sit at $\pm 60^\circ$ to its collection wires. By
+Eq.~\eqref{eq:basis3d} each plane keeps an exact analytic basis in its own
+frame, so the hybrid ansatz of Eq.~\eqref{eq:ansatz} carries over directly and
+the network is again left with the coupling between planes rather than the
+singularity at each wire. The stereo angles are commensurate, so the anode is
+periodic on a lattice that Eq.~\eqref{eq:encoding3d} can express exactly; a
+non-commensurate angle would force either a larger cell or a soft periodic
+condition, and the latter would give up the one boundary condition that is
+currently free.
+
+The cost is that a unit cell now contains several wires of each plane rather
+than one, so the conductor count --- and with it the number of basis
+coefficients and the surface-sampling budget --- grows accordingly.
+
+\subsubsection{Strips and holes}
+
+The DUNE vertical-drift anode is the interesting case, because it is
+\emph{almost} 2D. It is built from two perforated PCBs: a grid on the outer face
+of the cathode-facing board and the $u$ strips on its inner face, then the $v$
+and $w$ strips on the two faces of the second board. Charge reaches the lower
+views through holes drilled through both.
+
+The perforations are not an afterthought in the geometry; they are locked to it.
+They form a tight-packed equilateral-triangle lattice aligned with the strips,
+arranged so that the narrow gap between two strips always bisects a row of
+holes. Every hole is therefore either wholly inside a strip or split between two
+neighbours --- never straddling an edge asymmetrically. That single requirement
+fixes the lattice. If $d$ is the spacing between hole rows, then the $5.1$ mm
+collection pitch and the $7.65$ mm induction pitch must both be integer
+multiples of it, so
+\begin{equation}
+d = \frac{5.1}{2} = \frac{7.65}{3} = 2.55\ \text{mm},
+\qquad
+a = \frac{2d}{\sqrt 3} = 2.945\ \text{mm},
+\label{eq:hole-lattice}
+\end{equation}
+with $a$ the spacing along a row, set by the equilateral packing. The induction
+views are offset by half a pitch so that their gaps, too, land on rows;
+Fig.~\ref{fig:vd} shows the result for all three views on one lattice.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{dune-vd-detail.pdf}
+\caption{The DUNE vertical-drift anode as the code builds it. Dashed lines mark
+the hole rows of Eq.~\eqref{eq:hole-lattice}, spaced $d = 2.55$ mm; the white
+bands are the $0.5$ mm gaps between strips. (a) the collection view, pitch
+$2d$: one row of holes runs down the centre of each strip and the next is
+bisected by the gap. (b) an induction view, pitch $3d$, offset by half a pitch
+so that its gaps also fall on rows. (c) all four electrode layers of the two
+boards, with the perforations of the lower board. Strip pitches and the gap are
+the TDR values; the stereo angles are the choice that keeps all three views
+commensurate with one triangular lattice, and the hole radius is
+representative.}
+\label{fig:vd}
+\end{figure}
+
+For the method, the consequence is that the geometry is 2D to a very good
+approximation and 3D only through the holes. The current practice of computing a
+2D model far from the strips, using it as a boundary condition for a 3D model
+near them, and then averaging the 3D result along the strips is precisely an
+admission that the symmetry breaking is a small correction on a 2D background.
+
+That decomposition is exactly the shape of Eq.~\eqref{eq:ansatz}. Writing
+\begin{equation}
+\Phi_\theta(\rvec) = \underbrace{B_c^{2\mathrm{D}}(x, y)}_{\text{strips, exactly harmonic}}
+   \;+\; \sigma\, \underbrace{\Ntheta(x, y, z)}_{\text{what the holes break}},
+\label{eq:strips-ansatz}
+\end{equation}
+the analytic term carries the full 2D strip solution --- invariant in $z$, and
+harmonic in 3D by Eq.~\eqref{eq:basis3d} --- while the network represents only
+the $z$-dependent perturbation the holes introduce. There is no matched
+two-domain calculation and no interface to impose: one model is valid
+everywhere, and the quantity the network must represent is small by exactly the
+amount that motivated the two-domain approach in the first place. Averaging
+along the strips for use in 2D simulation code is then an integral over $z$ of a
+model that is already continuous and differentiable in $z$, rather than a
+post-processing step on a grid.
+
+What Eq.~\eqref{eq:strips-ansatz} leaves open is the form of
+$B_c^{2\mathrm{D}}$. That is the hard part, and it has an exact answer.
+It comes in two steps, as it did for the wires: first the columns for one
+isolated strip, then the periodic row with its face values cleared.
+
+\paragraph{One strip.} Put a strip of half-width $b$ and zero thickness in the
+plane $y = y_s$, centred on $x_s$, and write $\zeta = (x - x_s) + i(y - y_s)$.
+The coordinates that fit it are the \emph{elliptic} ones,
+\begin{equation}
+\zeta = b\cosh(\mu + i\nu), \qquad \mu \ge 0,\quad -\pi < \nu \le \pi,
+\label{eq:elliptic}
+\end{equation}
+in which the strip is the degenerate ellipse $\mu = 0$, traversed once along
+each face ($x - x_s = b\cos\nu$, with $\nu > 0$ on top and $\nu < 0$ below).
+Equivalently $s = e^{\mu + i\nu} = \big(\zeta + \sqrt{\zeta^2 - b^2}\big)/b$,
+taking the root with $|s| \ge 1$. The columns are
+\begin{equation}
+\phi_0 = -\mu = -\ln|s|, \qquad
+\phi_m = e^{-m\mu}\cos m\nu = \operatorname{Re} s^{-m} \quad (m \ge 1).
+\label{eq:strip-iso}
+\end{equation}
+Each is the real part of an analytic function of $\zeta$ whose only singularity
+is the segment itself, so each is harmonic outside the strip. Three properties
+make them the right columns.
+
+\begin{itemize}
+\item \emph{The fit becomes a Chebyshev fit.} On the strip, $\phi_0 = 0$ and
+  $\phi_m = T_m\big((x - x_s)/b\big)$, the Chebyshev polynomials. The conductor
+  condition of Eq.~\eqref{eq:warmstart} thus asks for a Chebyshev expansion of
+  whatever the rest of the model leaves on the strip. That remainder is smooth
+  there, because every other source lies elsewhere, so the expansion converges
+  geometrically in $m$.
+
+\item \emph{The edges are built in.} The columns are single-layer potentials
+  with Chebyshev-weighted densities,
+  \begin{equation}
+  \frac{1}{\pi}\int_{-b}^{b}
+    \frac{T_m(x'/b)}{\sqrt{b^2 - x'^2}}
+    \Big(-\ln\big|\zeta - x'\big|\Big)\dd x'
+  = \begin{cases}
+      \phi_0 - \ln(b/2), & m = 0,\\[2pt]
+      \phi_m / m, & m \ge 1,
+    \end{cases}
+  \label{eq:strip-single-layer}
+  \end{equation}
+  and the weight $1/\sqrt{b^2 - x'^2}$ is exactly the knife-edge singularity,
+  $\lambda = \tfrac12$, of Sec.~\ref{sec:basis-general}. The elliptic map puts
+  it into every column with the right strength, so the edges need no separate
+  enrichment. Once mapped, they are not what the fit has to struggle with.
+
+\item \emph{The coefficients keep their meaning.} Far away,
+  $\phi_0 = -\ln(2\rho/b) + O(b^2/\rho^2)$ is a line charge, so its coefficient
+  is $\lambda/2\pi\varepsilon_0$ exactly as in Eq.~\eqref{eq:ci-meaning} and is
+  checkable against Gauss's law in the same way. The $\phi_m$ carry no net
+  charge and fall off as $(b/2\rho)^m\cos m\vartheta$; their coefficients are
+  the amplitudes, in volts, of the $T_m$ variation they place on the strip,
+  just as the wire's dipole coefficients are the amplitudes of $\cos\vartheta$
+  on its surface.
+\end{itemize}
+
+The partner family $\operatorname{Im} s^{-m} = e^{-m\mu}\sin m\nu$ is absent on
+purpose. It takes opposite values on the two faces, a double layer: a jump in
+potential across the strip, which no thin conductor supports. Finite thickness
+brings it back. For an elliptic cross-section with semi-axes $b$ and $h$, write
+$\zeta = \ell\cosh(\mu + i\nu)$ with $\ell = \sqrt{b^2 - h^2}$. The surface is
+then $\mu_0 = \operatorname{artanh}(h/b)$, and the columns are $-\mu$ together
+with $e^{-m(\mu - \mu_0)}\cos m\nu$ and $e^{-m(\mu - \mu_0)}\sin m\nu$. At
+$h = b$, $\ell \to 0$ with $\ell e^{\mu}/2 \to \rho$, which is the wire basis of
+Eq.~\eqref{eq:baseline}: the logarithm plus multipoles scaled by the radius,
+with $d_i, e_i$ at $m = 1$. Wires, thick strips and thin strips are therefore
+one family. An etched strip is a rectangle and not an ellipse. With
+$h/b \sim 10^{-2}$ the two differ only within $h$ of the edge, and the
+self-diagnosing test of Sec.~\ref{sec:basis-general} decides whether that
+calls for a Schwarz--Christoffel column.
+
+\paragraph{A row of strips, and clearing the faces.} For strips repeating with
+period $P$ the map is
+\begin{equation}
+\tau = \frac{\sin\big(\pi\zeta/P\big)}{\sin\big(\pi b/P\big)} .
+\label{eq:strip-tau}
+\end{equation}
+It takes one period cell one-to-one onto the $\tau$ plane, sends the cell's
+strip to the segment $[-1, 1]$ and its sides to the two outer real rays, and
+reduces to $\tau = \zeta/b$ as $P \to \infty$. With $s(\tau) = \tau + \sqrt{\tau^2 - 1}$,
+$|s| \ge 1$, as before, the periodic columns are
+\begin{equation}
+\psi^{s} = -\ln|s(\tau)|, \qquad
+\phi_m = \begin{cases}
+  \operatorname{Re} s(\tau)^{-m}, & m \text{ even},\\[2pt]
+  \operatorname{Re}\big[\cos(\pi\zeta/P)\, s(\tau)^{-m}\big], & m \text{ odd}.
+\end{cases}
+\label{eq:strip-row}
+\end{equation}
+The factor on the odd columns is forced. Translating by one period sends
+$\tau \to -\tau$ and hence $s \to -s$, so on its own an odd power of $s^{-1}$
+alternates in sign from strip to strip: it would be the potential of an
+alternating row. The factor $\cos(\pi\zeta/P)$ also changes sign, has no
+singularity, and does not vanish on the strip, so the product is periodic. All
+the columns are exactly periodic and harmonic. $\psi^{s}$ vanishes on every
+strip of the row, not only on its own, and on each strip the $\phi_m$ are
+Chebyshev polynomials in $\tau$, times $\cos(\pi x/P)$ for odd $m$. For
+$b \ll P$, $\psi^{s}$ becomes the wire row of Eq.~\eqref{eq:psi} up to a
+constant.
+
+Clearing the faces then works exactly as in Eq.~\eqref{eq:detrend}; only the
+face data change. The transverse mean of $\psi^{s}$ is
+$-|u|/2 + \ln\sin(\pi b/P)$, and its harmonics are those of
+Eq.~\eqref{eq:psi-fourier} multiplied by a form factor,
+\begin{equation}
+\psi^{s} = -\frac{|u|}{2} + \ln\sin\frac{\pi b}{P}
+  + \sum_{q \ge 1} \frac{g_q}{q}\, e^{-q|u|}\cos q v,
+\qquad
+g_q = \tfrac12\Big[P_q\big(\cos\tfrac{2\pi b}{P}\big)
+               + P_{q-1}\big(\cos\tfrac{2\pi b}{P}\big)\Big],
+\label{eq:strip-fourier}
+\end{equation}
+with $P_q$ the Legendre polynomials and $g_q \to 1$ as $b/P \to 0$. The $\phi_m$
+carry no net charge, so their transverse mean, which is linear on each side of
+the row and bounded, vanishes at every height. Their harmonics have the same
+decay, $\phi_m = \sum_q \hat g_{m,q}\, e^{-q|u|}\{\cos, \sin\}\, q v$ for even
+and odd $m$ respectively, with the same coefficients above and below because
+every column is even about $y = y_s$. The $\hat g_{m,q}$ come from one FFT of
+the column along any line $y \ne y_s$, exponentially accurate because the column
+is analytic there. The de-trended columns $\tilde\psi^{s}_i$ and
+$\tilde\phi_{i,m}$ are then Eqs.~\eqref{eq:detrend}--\eqref{eq:detrend-q} with
+$A_i, B_i$ taken from the mean above, and with $a^q_{i,f}$ replaced by
+$g_q\, a^q_{i,f}$ for the monopole and by $q\,\hat g_{m,q}\, a^q_{i,f}$ for the
+modes (with $\cos qv \to \sin qv$ for odd $m$). The strip basis is
+\begin{equation}
+B_c^{2\mathrm{D}}(x, y) = \Phi_{\mathrm{lin}}(y)
+  + \sum_i \Big[ c_i\, \tilde\psi^{s}_i
+  + \sum_{m=1}^{M} c_{i,m}\, \tilde\phi_{i,m} \Big],
+\label{eq:strip-baseline}
+\end{equation}
+the exact counterpart of Eq.~\eqref{eq:baseline}. A mirror-symmetric drift solve
+needs only even $m$; a weighting solve, which breaks the mirror symmetry about
+the neighbours of the sensing strip, needs the odd ones as well, just as it
+needs the wires' transverse dipoles. Stereo views in 3D use
+Eq.~\eqref{eq:strip-baseline} in each plane's own frame, by
+Eq.~\eqref{eq:basis3d}.
+
+Two features of Eq.~\eqref{eq:hole-lattice} help. The perturbation is periodic
+on the hole lattice, so the encoding of Eq.~\eqref{eq:encoding3d} can be built
+on that lattice and make it exactly periodic rather than penalised. And because
+every gap bisects a row, the perturbation is \emph{symmetric} about each strip
+centre-line and about each gap, which halves the domain the network must
+represent and removes any net transverse dipole the holes might otherwise
+induce.
+
+The holes have an analytic family of their own. A circular aperture of radius
+$R$ in a thin conducting plane is described by the oblate spheroidal coordinates
+used for the round pad below, with the two coordinates exchanging roles: the
+conductor is the surface $\eta = 0$ and the aperture is $\xi = 0$. The field
+leaking through an aperture between different fields on its two sides has a
+closed form in those coordinates~\cite{jackson1999}. It is the natural column to
+add at each hole before asking the network for anything. That matters more
+than the phrase ``small correction'' suggests: the holes are the only path by
+which drifting charge reaches the lower views, so near the boards the
+hole-induced structure is not small in the drift solve, whatever it is in the
+strip-averaged weighting potentials.
+
+The caveat of Sec.~\ref{sec:caveats} applies with force here: a small correction
+is exactly what a SIREN was \emph{unable} to represent when that correction had
+fine structure at the conductor surface. The hole-induced perturbation is smooth
+on the scale of the hole radius, which is a millimetre rather than tens of
+microns, so it is a far more favourable target than the wire dipole was --- but
+that should be measured, not assumed.
+
+\subsubsection{Pixels}
+
+A pixel anode is a single plane of pads. Every pad is nominally a collection
+electrode, yet a pad whose neighbour collects sees a bipolar induced signal, and
+Eq.~\eqref{eq:ramo} already describes it: the neighbour's weighting potential is
+non-zero where the charge drifts, rises as the charge approaches and falls to
+zero as it lands elsewhere, giving zero net induced charge by
+Eq.~\eqref{eq:ramo-integral}. Nothing in the composition needs changing; what
+changes is what must be tabulated.
+
+Two things follow directly. The weighting problem must be solved per pad rather
+than per plane, though the lattice symmetry reduces that to one solve. The
+impact position is two-dimensional, so the response table gains an index, as
+noted in Sec.~\ref{sec:gen-3d}. The third consequence is the substantial one:
+the analytic basis must be rebuilt, because a pad is bounded in every direction
+and no longer has the invariant direction of Eq.~\eqref{eq:basis3d}.
+
+\paragraph{One pad.} There is no conformal map in three dimensions, but
+Eq.~\eqref{eq:strip-single-layer} shows what to carry over: not the map but the
+Chebyshev-weighted single layer. For a thin rectangular pad of half-sides $a$
+along $x$ and $c$ along $z$, centred on $\rvec_s$ with its normal along $y$, take
+the tensor product
+\begin{equation}
+\Pi_{jk}(\rvec) = \frac{1}{\pi^2}\int_0^\pi\!\!\int_0^\pi
+  \frac{\cos j\alpha\,\cos k\beta}
+       {\big|\rvec - \rvec_s - a\cos\alpha\,\hat x - c\cos\beta\,\hat z\big|}
+  \dd\alpha\dd\beta ,
+\label{eq:pad-iso}
+\end{equation}
+which is the potential, with $1/4\pi\varepsilon_0$ absorbed, of the surface
+density
+\begin{equation*}
+\sigma_{jk}(x', z') = \frac{T_j(x'/a)\,T_k(z'/c)}
+                           {\pi^2\sqrt{(a^2 - x'^2)(c^2 - z'^2)}} .
+\end{equation*}
+Its properties follow those of the strip. It is harmonic off the pad and continuous
+across it, the single layer a thin conductor needs. The density goes as
+$1/\sqrt{\,\cdot\,}$ along all four edges, so the $\lambda = \tfrac12$ edge is
+built in. And $\Pi_{00} \to 1/r$ with unit charge, so $c_{00} = Q/4\pi\varepsilon_0$
+is the pad's charge, while every $(j, k) \ne (0, 0)$ is neutral. A pad at a
+symmetric lattice site needs only even $j$ and $k$ in a drift solve. Off the
+pad the integrand is analytic and periodic in $\alpha$ and $\beta$, so the
+midpoint (Gauss--Chebyshev) rule converges exponentially. Near and on the pad
+it becomes nearly singular and needs product integration: the price of having
+no closed form.
+
+Two things the strip had are lost. First, $\Pi_{jk}$ is \emph{not} $T_j T_k$ on
+the pad, since Eq.~\eqref{eq:strip-single-layer} has no diagonal analogue for a
+rectangle. The conductor fit is therefore a genuine least-squares problem
+rather than a Chebyshev projection, which Eq.~\eqref{eq:warmstart} handles
+anyway. Second, at a corner the tensor density behaves as
+$(\rho_x\rho_z)^{-1/2}$. The true density at the right-angled corner of a thin
+plate has a non-separable singularity whose exponent is known only
+numerically~\cite{morrison1976}. The family approximates it rather than
+capturing it. A residual localised at the corners, after the fit and
+insensitive to $M$, is the signature that a corner column is needed.
+
+A \emph{round} pad keeps a closed form. With oblate spheroidal coordinates about
+its centre, $\varrho = R\sqrt{(1 + \xi^2)(1 - \eta^2)}$ and $y - y_s = R\xi\eta$
+(the disk is $\xi = 0$), the columns are
+\begin{equation}
+\Pi^{\circ}_{00} = \frac{2}{\pi}\operatorname{arccot}\xi, \qquad
+\Pi^{\circ}_{nm} = \frac{Q_n^m(i\xi)}{Q_n^m(i0)}\, P_n^m(\eta)\cos m\varphi ,
+\quad n - m \text{ even},
+\label{eq:disk}
+\end{equation}
+and on the disk they are the polynomials $P_n^m\big(\sqrt{1 - \varrho^2/R^2}\big)$.
+The disk is the three-dimensional case in which the fit is again diagonal. The
+parity condition keeps only the columns that are continuous across the disk,
+for the same reason the strip drops $\sin m\nu$.
+
+\paragraph{A lattice of pads, and clearing the faces.} Here the planarity of
+the pad pays off. Let the lattice have periods $P_x, P_z$, cell area
+$A = P_x P_z$, reciprocal vectors
+$\mathbf{k}_{pq} = (2\pi p/P_x,\, 2\pi q/P_z)$ and $\kappa_{pq} = |\mathbf{k}_{pq}|$.
+The Fourier transform of the Chebyshev weight is a Bessel function,
+\begin{equation*}
+\int_{-1}^{1} \frac{T_n(t)\, e^{-i\omega t}}{\sqrt{1 - t^2}} \dd t = \pi(-i)^n J_n(\omega),
+\end{equation*}
+so the lattice sum of Eq.~\eqref{eq:pad-iso} is diagonal in Fourier space:
+\begin{equation}
+\Pi^{\mathrm{per}}_{jk} = \frac{2\pi}{A}\Big[
+   -\delta_{j0}\delta_{k0}\, |y - y_s|
+   + \sum_{\mathbf{k} \ne 0} (-i)^{j+k} J_j(k_x a)\, J_k(k_z c)\,
+     e^{i\mathbf{k}\cdot(\rvec_\perp - \rvec_{s\perp})}\,
+     \frac{e^{-\kappa|y - y_s|}}{\kappa} \Big].
+\label{eq:pad-lattice}
+\end{equation}
+The first term is the charged-sheet ramp, the 3D form of Eq.~\eqref{eq:psi-far},
+and belongs to the monopole alone because $J_n(0) = \delta_{n0}$. Clearing the
+faces is then a one-line change, mode by mode: replace each mode's free-space
+dependence on $y$ by the Dirichlet Green's function of the slab,
+\begin{equation}
+\tilde\Pi_{jk} = \frac{4\pi}{A}\sum_{\mathbf{k}} (-i)^{j+k}
+     J_j(k_x a)\, J_k(k_z c)\,
+     e^{i\mathbf{k}\cdot(\rvec_\perp - \rvec_{s\perp})}\, G_\kappa(y, y_s),
+\label{eq:pad-slab}
+\end{equation}
+\begin{equation}
+G_\kappa(y, y_s) = \frac{\sinh\kappa(y_< - y_{\min})\,\sinh\kappa(y_{\max} - y_>)}
+                {\kappa\,\sinh\kappa H},
+\label{eq:slab-green}
+\end{equation}
+now including $\mathbf{k} = 0$, where
+$G_0 = (y_< - y_{\min})(y_{\max} - y_>)/H$ is the limit $\kappa \to 0$,
+and $y_< = \min(y, y_s)$, $y_> = \max(y, y_s)$. Every term vanishes on
+both faces. The difference from Eq.~\eqref{eq:pad-lattice} consists of a
+linear function of $y$ and of $\sinh(\kappa y)\,e^{i\mathbf{k}\cdot\rvec_\perp}$,
+which are the 3D forms of $\Lambda^{(0)}$ and $\Lambda^{(q)}$ in
+Eq.~\eqref{eq:detrend}. In other words, Eq.~\eqref{eq:pad-slab} is the de-trended
+column: the wire's recipe with $q\kappa$ replaced by $\kappa_{pq}$ and its $1/q$
+form factor by $J_j(k_x a)\,J_k(k_z c)/\kappa$. As $a, c \to 0$ only $(0,0)$
+survives: a lattice of point charges in a slab. The 2D counterpart, the
+periodized isolated strip, has harmonics $J_m(q\kappa b)/q$. It spans the same
+space as Eq.~\eqref{eq:strip-row} and differs from it only in how each column
+distributes charge among the strips.
+
+Equation~\eqref{eq:pad-slab} converges exponentially wherever $|y - y_s|$ is
+not small, which includes both faces, but only algebraically on the pad plane
+itself, where the terms fall as $\kappa^{-2}$. The remedy there is
+Ewald's, and it is the lattice sum already anticipated in the
+recipe of Sec.~\ref{sec:basis-general}. Split
+$1/r = \operatorname{erfc}(r/w)/r + \operatorname{erf}(r/w)/r$ at a splitting
+length $w$, sum the
+short-ranged part in real space over the few pads nearest the point with the
+quadrature of Eq.~\eqref{eq:pad-iso}, and sum the long-ranged part in Fourier
+space, where a Gaussian factor makes it converge fast. The face-clearing ramps
+involve only face values, so they are used exactly as written. The pad basis is
+\begin{equation}
+B_c^{\mathrm{pads}}(\rvec) = \Phi_{\mathrm{lin}}(y)
+   + \sum_i \sum_{j,k \le M} c_{i,jk}\, \tilde\Pi_{i,jk}(\rvec).
+\label{eq:pad-baseline}
+\end{equation}
+
+None of Eqs.~\eqref{eq:strip-iso}--\eqref{eq:pad-baseline} is implemented in
+\texttt{firep}, and the scope caveat of Sec.~\ref{sec:caveats} applies to them
+as it does to the recipe they instantiate.
+
+\subsection{Learning the response directly}
+\label{sec:gen-learn}
+
+Section~\ref{sec:response} builds the response in three stages: two potentials,
+trajectories through the first by Eq.~\eqref{eq:trajectory}, and Ramo's theorem
+along each trajectory against the second by Eq.~\eqref{eq:ramo}. Taken one
+trajectory at a time, the current is a functional of a path, and there is
+nothing in it for a network to represent. Taken over \emph{all} launch points at
+once, it is a field, and it obeys a partial differential equation of its own.
+
+\paragraph{The response as a field.} Let $X_t(\rvec)$ be the position at time $t$
+of an electron launched from $\rvec$ at $t = 0$, following
+Eq.~\eqref{eq:trajectory}, and define the induced charge as a function of launch
+point and elapsed time,
+\begin{equation}
+\mathcal{Q}_k(\rvec, t) = -q\,\varphi_k\big(X_t(\rvec)\big),
+\qquad
+r_p(x_0, x_w;\, t) = \partial_t \mathcal{Q}_k\big((x_0, y_{\mathrm{start}}), t\big),
+\label{eq:response-field}
+\end{equation}
+with $k$ the wire at $x_w$. The drift field is static, so the flow composes,
+$X_{t+s} = X_t \circ X_s$. Differentiating in $s$ at $s = 0$ gives
+\begin{equation}
+\partial_t \mathcal{Q}_k = \vvec(\rvec) \cdot \nabla \mathcal{Q}_k,
+\qquad
+\mathcal{Q}_k(\rvec, 0) = -q\,\varphi_k(\rvec),
+\qquad
+\vvec = -v_d\big(|\Evec|\big)\,\frac{\Evec}{|\Evec|},
+\label{eq:response-pde}
+\end{equation}
+the backward (Koopman) transport equation of the drift flow. Tracing
+trajectories, as Sec.~\ref{sec:response} does, is solving
+Eq.~\eqref{eq:response-pde} by characteristics. The conditions are few.
+$\mathcal{Q}_k$ is periodic in $x$. On the part of a conductor surface where
+electrons \emph{arrive}, $\vvec\cdot\hat n < 0$, the electron has already
+arrived, so there $\mathcal{Q}_k(\rvec, t) = -q\,\varphi_k(\rvec)$ for all $t$.
+A surface that repels electrons takes no condition at all, because the equation
+only looks downstream. Every transparent grid and induction wire is such a
+surface: its net charge is negative, so the field at its surface points inward
+all round and an electron starting there is pushed off toward the collection
+plane. Imposing the condition there anyway is not harmless. It is a false
+boundary layer that every path passing close to the wire must cross. For the
+same downstream reason no condition is needed on the cathode or on the ground
+plane. At $t = 0$ the current
+$\partial_t\mathcal{Q}_k = \vvec\cdot\nabla\mathcal{Q}_k = q\,\vvec\cdot\Evec_{w,k}$
+is the field form of Eq.~\eqref{eq:ramo}. As $t \to \infty$,
+$\mathcal{Q}_k \to -q\,\varphi_k(\rvec_{\mathrm{end}})$, which is
+Eq.~\eqref{eq:ramo-integral}: the sum rule becomes the long-time limit of the
+field. By Eq.~\eqref{eq:response-symmetry} one field per plane suffices,
+$\mathcal{Q}_k(\rvec, t) = \mathcal{Q}_0(\rvec - k p\,\hat x, t)$, over the
+transverse period of the weighting solve.
+
+\paragraph{Learning it.} Equation~\eqref{eq:response-pde} is linear and
+first-order, over $(x, y, t)$ in 2D and $(x, y, z, t)$ in 3D, and it can be
+posed to the same machinery as the potentials: a SIREN trained on the residual
+of Eq.~\eqref{eq:response-pde}. The initial and conductor conditions can be
+made exact rather than penalised, as the periodic one already is:
+\begin{equation}
+\mathcal{Q}_\theta(\rvec, t) = -q\,\varphi_k(\rvec)
+   + \big(1 - e^{-t/\tau}\big)\, d(\rvec)\; \sigma\,\Ntheta(\rvec, t),
+\label{eq:response-ansatz}
+\end{equation}
+with $d$ the signed distance to the nearest \emph{absorbing} surface, from
+Sec.~\ref{sec:shapes}, and $\tau$ a time scale. The weighting potential then
+plays the part $B_c$ played for the potentials, and the network carries only
+the charge induced so far.
+
+Most of the time domain is cheap, because above the wire region the drift is a
+uniform translation at speed $v_0$. For a launch point above a plane $y_R$ a few
+pitches over the topmost electrode,
+\begin{equation}
+\mathcal{Q}_k(x, y, t) =
+\begin{cases}
+  -q\,\varphi_k(x,\, y - v_0 t), & t < (y - y_R)/v_0,\\[2pt]
+  \mathcal{Q}_k\big(x,\, y_R,\, t - (y - y_R)/v_0\big), & \text{otherwise},
+\end{cases}
+\label{eq:response-translate}
+\end{equation}
+so the long-range induction of Sec.~\ref{sec:response} comes from the weighting
+model in closed form, with no truncation at a launch height. The network is
+needed only below $y_R$, over the few microseconds an electron spends there.
+
+\paragraph{The loss.} No target response is involved. As for the potentials,
+the loss is the residual of the governing equation and nothing else,
+\begin{equation}
+\mathcal{L}_{\mathcal{Q}}(\theta) = \lambda_\Omega \left\langle w(t)
+  \left(\frac{p}{q\,v_0}\Big[\partial_t \mathcal{Q}_\theta
+       - \vvec\cdot\nabla\mathcal{Q}_\theta\Big]\right)^{\!2}
+  \right\rangle_{\Omega_R \times [0,\,T]},
+\label{eq:response-loss}
+\end{equation}
+sampled over the region $\Omega_R$ below $y_R$ and the time an electron takes
+to cross it. It is made dimensionless like Eq.~\eqref{eq:loss}, so that unity
+means ``wrong by one electron over the time taken to drift one pitch''. With
+the ansatz of Eq.~\eqref{eq:response-ansatz}, the initial and conductor
+conditions hold exactly and the periodic one holds through the encoding, so
+the residual is the whole loss. This matches the potentials, whose network part
+likewise sees only the Laplace residual once $B_c$ carries the boundaries.
+Without that ansatz, Eq.~\eqref{eq:response-loss} gains penalty terms in the
+manner of Eq.~\eqref{eq:loss}:
+$\langle(\mathcal{Q}_\theta(\rvec, 0) + q\varphi_k(\rvec))^2\rangle$ at $t = 0$,
+and $\langle(\mathcal{Q}_\theta(\rvec_c, t) + q\varphi_k(\rvec_c))^2\rangle$ on
+the absorbing surfaces. No term is needed on the cathode, the ground plane or
+the plane $y_R$, because the equation only looks downstream and above $y_R$
+Eq.~\eqref{eq:response-translate} is exact. The weight $w(t)$ imposes
+causality: residuals at late times are only counted as those at earlier times
+converge, because a first-order equation in $t$ carries errors forward along
+its characteristics. This is the usual remedy for hyperbolic problems in
+physics-informed training.
+
+The earlier solutions enter only as the \emph{coefficients} of
+Eq.~\eqref{eq:response-pde}: $\vvec$ from the drift potential through
+Eq.~\eqref{eq:trajectory}, and the initial data $-q\varphi_k$ from the weighting
+potential. Both are themselves first-principles solutions. The traced response
+of Sec.~\ref{sec:response} is never a target, so it remains an independent
+check. So does the sum rule: the long-time limit
+$\mathcal{Q}_k \to -q\,\varphi_k(\rvec_{\mathrm{end}})$ of
+Eq.~\eqref{eq:ramo-integral} is not in the loss, and it tests the result for
+free, as it did for the traced response.
+
+The coefficients can be fixed at their solved values, in which case
+Eq.~\eqref{eq:response-pde} replaces trajectory tracing and tabulation. Or all
+three models can be trained together,
+\begin{equation}
+\mathcal{L} = \mathcal{L}_\Phi + \sum_k \mathcal{L}_{\varphi_k}
+  + \lambda_{\mathcal{Q}}\, \mathcal{L}_{\mathcal{Q}}\big[\vvec(\Phi),\, \varphi_k\big],
+\label{eq:joint-loss}
+\end{equation}
+with the first two terms the Laplace losses of Eq.~\eqref{eq:loss}. That is
+physics from end to end, with no computed data anywhere, and it gives a single
+model from geometry and bias to induced current. It needs care, however. The
+gradient of $\mathcal{L}_{\mathcal{Q}}$ with respect to the potentials lets
+the transport term bend them to make itself easier to satisfy. For instance,
+tilting $\vvec$ toward $\perp\nabla\varphi_k$ lets a nearly static
+$\mathcal{Q}_k$ pass the residual. The potentials' own losses resist this but do
+not forbid it. The safe default is to stop the gradient of
+$\mathcal{L}_{\mathcal{Q}}$ at $\vvec$ and $\varphi_k$, or equivalently to train
+in stages. The coupling should be released only in a fit to measured data
+(Appendix~\ref{sec:from-data}), where letting the response pull on the geometry
+is the point.
+
+\paragraph{What it buys, and what makes it hard.} The response becomes
+continuous in the launch position in every direction, so the extra table
+dimension that a pad's two-dimensional impact demands (Sec.~\ref{sec:gen-3d})
+never arises. It is differentiable in whatever the fields depend on. And
+diffusion enters as one more term in the equation rather than as a convolution
+afterwards (Sec.~\ref{sec:gen-smear}). Against that, two features of the
+solution are exactly what Sec.~\ref{sec:reach} found a smooth network represents
+worst. The long-time limit of $\mathcal{Q}_k$ is a step function of the launch
+point: it jumps across each separatrix, the unstable line midway between two
+collecting wires where the saddle of the drift field decides which wire an
+electron reaches. The jump sharpens as $t$ grows. And near a wire both $\vvec$
+and $\mathcal{Q}_k$ vary on the scale of the wire radius, now in time as well
+as space. Neither is removed by Eq.~\eqref{eq:response-ansatz}. The first is
+softened by diffusion, which smooths the step over a diffusion length.
+First-order hyperbolic equations are also a known weak point of
+physics-informed training, which is why Eq.~\eqref{eq:response-loss} carries
+the causal weight $w(t)$.
+
+\paragraph{What it took in practice.} The formulation is implemented as
+\texttt{firep.direct} (\texttt{firep learn-response}) and has been applied to the
+ProtoDUNE-SP geometry of the README, where it reproduces the traced response
+closely except for the sub-tick collection spike. Four things beyond the
+equations above turned out to matter, each of them physics rather than tuning.
+\begin{itemize}
+\item \emph{The invariant half cell.} The drift field is pitch-periodic and
+  mirror-symmetric, so $v_x = 0$ on the line through a wire and on the line
+  midway between two. No trajectory crosses either, and the half cell between
+  them can be solved on its own, with no condition on its sides. The
+  separatrix is then a side of the domain, so the step described above never
+  appears inside it. The 21-pitch field of one wire unfolds onto that half
+  cell as one output per wire offset.
+\item \emph{The weighting of the residual.} The error in $\mathcal{Q}$
+  accumulates along a characteristic as $\int R\,\dd t = \int R/|\vvec|\,\dd s$,
+  which argues for normalising the residual per unit path, by $p/|\vvec|$.
+  That was needed while the next item was wrong: per unit time, the false
+  boundary layers dominated and training was unstable. Once they were gone,
+  per unit time, as in Eq.~\eqref{eq:response-loss}, is better, because it
+  keeps the fast final approach that makes the collection spike from being
+  down-weighted (Sec.~\ref{sec:bandwidth}).
+\item \emph{Absorbing surfaces only.} The conductor condition belongs only
+  where electrons arrive. It is measured from the solved field, as the sign of
+  $\vvec\cdot\hat n$ on each wire, rather than assumed. Imposing it on the
+  repelling grid and induction wires was the largest single error.
+\item \emph{The arrival time as an input.} The kink in $\mathcal{Q}$ at
+  arrival lies on $t = T(\rvec)$, a surface that runs through the whole domain,
+  and a smooth network rounds it wherever it has been carried far from the
+  wire. The arrival time obeys its own stationary transport equation,
+  $\vvec\cdot\nabla T = -1$ with $T = 0$ on the absorbing surfaces, and is
+  learned first from that residual alone. The time-to-go $T(\rvec) - t$ is
+  constant along characteristics, so giving it to the network as an input
+  aligns the kink with a coordinate. This is the method of characteristics
+  used as a learned encoding, and it is again physics only. What that encoding
+  leaves, the wire's logarithm carried into time, is the subject of
+  Sec.~\ref{sec:bandwidth}.
+\end{itemize}
+Choosing among trained models by the Ramo sum rule, which is not in the loss,
+is legitimate for the same reason that checking against it is: it uses no
+traced response. Longer training is not automatically better by that
+measure.
+
+\subsection{Learning the smeared response}
+\label{sec:gen-smear}
+
+A network can also be put to the response in a second, different way: not
+solving for it but fitting it. The target is a response already computed, by
+Sec.~\ref{sec:response} or by Eq.~\eqref{eq:response-pde}, and possibly
+smeared by diffusion. Write
+\begin{equation}
+\mathcal{R}_\theta:\;\big(x_0,\, \mu\big) \;\longmapsto\;
+  r_p\big(x_0, x_w;\, t \mid \mu\big),
+\label{eq:surrogate}
+\end{equation}
+for a SIREN trunk taking the impact position and any conditioning variables
+$\mu$, and a linear read-out emitting a whole waveform for every wire at once.
+Emitting the waveform rather than taking $t$ as an input costs one wide output
+layer and buys two things: the wires stay consistent with one another by
+construction, and one forward pass replaces one per time sample.
+
+Figure~\ref{fig:surrogate}(a) shows the unconditioned case, $\mu = ()$, which is
+the unsmeared limit. The tabulated response of Fig.~\ref{fig:response} is
+reproduced to a relative rms of $\valSurrogateRms$, with the Ramo sum rule of
+Eq.~\eqref{eq:ramo-integral} preserved to $\valSurrogateCharge$ e. What this
+buys is not accuracy, since the table was already exact, but \emph{form}. The
+surrogate is continuous in $x_0$ and $t$, so there is no impact binning and no
+tick. It is differentiable with respect to its inputs, so a fit that varies a
+drift parameter can propagate gradients through it. And it is a few hundred
+kilobytes rather than a table.
+
+\paragraph{Smearing.} Every simulation convolves the response with the diffusion
+Gaussian of Eq.~\eqref{eq:groups}. That convolution can be moved from run time
+to training time by \emph{conditioning} on the Gaussian's widths, meaning they
+become extra inputs to the network alongside $x_0$ and the training target
+depends on them:
+\begin{equation}
+\mathcal{R}_\theta\big(x_0, \sigma_x, \sigma_t\big)
+  \;=\; \big(\mathcal{G}_{\sigma_x, \sigma_t} \ast r_p\big)(x_0, x_w;\, t).
+\label{eq:smeared}
+\end{equation}
+Here $\sigma_t = \sigma_L/v_d$ is the longitudinal width expressed in time and
+$\sigma_x$ the transverse width. Both belong to the charge, set by how far it
+has drifted, and not to the electrodes. The Gaussian's \emph{mean} needs no
+input of its own: a shift in time is a shift of the output, which convolution
+handles for free, and a transverse shift is the impact position $x_0$, which is
+already an argument. Only the widths are new information.
+
+Figure~\ref{fig:surrogate}(b--d) demonstrates this for $\sigma_t$. The target
+for a given $\sigma_t$ is the tabulated response convolved along $t$ with a
+unit-area Gaussian of that width, and the training set holds it on a grid of
+widths from $0$ to $2$ $\mu$s. With one width held out, the surrogate
+reproduces the held-out response to a relative rms of $\valSurrogateHeldRms$,
+as good as its fit to the data it saw. Panel (d) shows what that costs:
+interpolation converges as the training grid in $\sigma_t$ is refined, from
+$\valSurrogateHeldCoarse$ at a $0.2$ $\mu$s spacing to $\valSurrogateHeldRms$ at
+$\valSurrogateSigmaStep$ $\mu$s. The conditioning variable must be sampled about
+as finely as the response varies with it, which is unsurprising but worth
+measuring before trusting an interpolation.
+
+Conditioning on $\sigma_x$ is the more valuable of the two, because the
+transverse convolution is the one that mixes wires: a response already summed
+over the transverse Gaussian removes the superposition over launch positions
+from Eq.~\eqref{eq:composition} entirely, leaving a single lookup per group.
+
+\paragraph{Smearing without a convolution.} Equation~\eqref{eq:smeared} assumes
+diffusion and drift commute, which is exact only where the field is uniform.
+The field formulation of Sec.~\ref{sec:gen-learn} does not need that
+assumption. Adding diffusion to the drift turns Eq.~\eqref{eq:response-pde}
+into the backward Kolmogorov equation,
+\begin{equation}
+\partial_t \mathcal{Q}_k = \vvec\cdot\nabla\mathcal{Q}_k
+  + \mathsf{D} : \nabla\nabla \mathcal{Q}_k,
+\qquad
+\mathsf{D} = D_L\,\hat v\hat v + D_T\big(\mathsf{I} - \hat v\hat v\big),
+\label{eq:response-kolmogorov}
+\end{equation}
+whose solution is the induced charge \emph{averaged over diffusing paths}.
+Diffusion then follows the field lines through the wire region instead of being
+applied as a fixed Gaussian at a plane. In a uniform field
+Eq.~\eqref{eq:response-kolmogorov} reduces to Eq.~\eqref{eq:smeared}; near the
+anode it is strictly more general, which is the point developed in
+Sec.~\ref{sec:gen-volume}. It is also the regularisation that softens the
+separatrix step of Sec.~\ref{sec:gen-learn}.
+
+\paragraph{Fitting to data.} There is a more interesting reason to want
+Eq.~\eqref{eq:surrogate}. Its training data need not come from a simulation. A
+response fitted to \emph{measured} calibration signals would be a genuinely
+different object from anything the potential models can give: it would carry
+the detector as built rather than as drawn --- a sagging wire, a mis-set bias, a
+locally distorted field --- without any of it having to be anticipated or
+modelled. Because the forward chain of Eq.~\eqref{eq:chain} is differentiable
+end to end, that is a gradient-based fit rather than a search.
+Appendix~\ref{sec:from-data} sets out how it could be done: what is
+identifiable, which calibration source breaks which degeneracy, and why the
+object to fit is not the response itself but the few coefficients of the
+analytic basis.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{surrogate.pdf}
+\caption{Learning the response. (a) a surrogate for the tabulated response of
+the collection plane, for three impact positions; dashed is the network.
+(b) the same network given $\sigma_t$, the width in time of the longitudinal diffusion Gaussian, as an extra input and trained on the response smeared by it. (c) a width
+held out of training entirely, reproduced to $\valSurrogateHeldRms$ relative
+rms. (d) how that held-out error converges as the training grid in $\sigma_t$ is
+refined.}
+\label{fig:surrogate}
+\end{figure}
+
+\subsection{Removing the response plane}
+\label{sec:gen-volume}
+
+The chain of Sec.~\ref{sec:ionization} has a seam in it. Diffusion and
+attachment are applied analytically from the deposit down to a logical plane,
+and the field response takes over from there. The seam is placed where the field
+is uniform, which makes it defensible, but it is a seam nonetheless: it fixes a
+plane at which one description hands over to another, and it assumes the handover
+is exact.
+
+Conditioning removes it. The widths and the surviving charge are functions of the
+drift distance alone,
+\begin{equation}
+\sigma_T(L) = \sqrt{2 D_T L / v_d}, \qquad
+\sigma_L(L) = \sqrt{2 D_L L / v_d}, \qquad
+a(L) = e^{-L / (v_d \tau_e)},
+\label{eq:condition-on-L}
+\end{equation}
+so a response conditioned on them is a response valid at that drift distance:
+\begin{equation}
+\mathcal{R}_\theta\big(x_0,\, \sigma_x(L),\, \sigma_t(L)\big) \cdot a(L).
+\label{eq:volume-response}
+\end{equation}
+The attenuation factors out of the convolution and so needs no input of its own.
+There is then no response plane: a deposit anywhere in the volume is evaluated
+with the widths its own drift distance implies, and $L$ becomes a property of the
+charge rather than of the model.
+
+This is more than bookkeeping, because Eq.~\eqref{eq:smeared} is only exactly a
+convolution where the field is uniform. Within a few pitches of the anode the
+drift lines converge, the transverse spread is compressed or stretched
+depending on where in the cell the charge sits, and diffusion no longer commutes
+with the response. A model trained by \emph{computing} the smeared response ---
+propagating an extended, diffusing cloud through the real field rather than
+convolving a point response afterward, as Eq.~\eqref{eq:response-kolmogorov}
+does --- learns that non-commutation, and is
+strictly more general than any convolution can be. That is the case in which
+Eq.~\eqref{eq:volume-response} earns its keep rather than merely tidying up:
+short drifts, where the present method is at its weakest and where a seam placed
+at 10 cm cannot be placed at all.
+
+The training cost is the obvious objection: the response must be computed over a
+grid in $L$ as well as in $x_0$. But the conditioning variables are few and
+smooth, and Fig.~\ref{fig:surrogate}(d) is the measurement that says how finely
+they must be sampled.
+
+\subsection{Summary}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+generalisation & what changes & what does not \\
+\midrule
+2D $\to$ 3D & encoding, cost, tabulation & basis for infinite conductors \\
+crossing wires & cell size, conductor count & everything else \\
+strips + holes & elliptic basis; holes to network & de-trending, Ramo \\
+pixels & Chebyshev basis; 2D impact & Ramo, composition, electronics \\
+learn the response & a transport PDE replaces tracing & the potentials, Ramo \\
+learn the smeared response & one or two conditioning inputs & run-time convolution removed \\
+drop the response plane & condition on drift distance & no seam, no uniform-field assumption \\
+\bottomrule
+\end{tabular}
+\end{center}

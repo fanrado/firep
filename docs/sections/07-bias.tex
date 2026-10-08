@@ -1,0 +1,39 @@
+\section{Electrode bias}
+\label{sec:bias}
+
+The wire voltages are not free parameters; they are what makes the planes
+transparent. For a grid of wires of radius $r_w$ and pitch $p$ between regions
+of transverse-averaged field $E_{\mathrm{above}}$ and $E_{\mathrm{below}}$, the
+Bunemann--Cranshaw--Harvey condition \cite{bunemann1949} for no field line to
+terminate on the grid is
+\begin{equation}
+\frac{E_{\mathrm{below}}}{E_{\mathrm{above}}} \;\ge\; \frac{1+\varrho}{1-\varrho},
+\qquad \varrho = \frac{2\pi r_w}{p},
+\label{eq:transparency}
+\end{equation}
+which for $r_w = 0.075$ mm and $p = 5$ mm requires a ratio of $1.2081$ at each
+induction plane. The collection plane must instead be opaque, which is
+guaranteed by reversing the field immediately below it.
+
+The subtlety is that the fields in Eq.~\eqref{eq:transparency} are
+\emph{transverse averages}. Averaging $\nabla^2\Phi = 0$ across one period kills
+the $\partial^2_x$ term, so $\langle \Phi \rangle$ is piecewise linear in $y$ and
+$\langle E_y \rangle$ piecewise constant, with a kink at each plane. A wire's own
+potential is not the plane average at its height:
+\begin{equation}
+V_i = \langle \Phi \rangle(y_i) + \gamma_i \Lambda_i,
+\qquad
+\Lambda_i = \ln\frac{p}{2\pi r_w},
+\qquad
+\gamma_i = \frac{p}{2\pi}\Big(E^{\mathrm{above}}_i - E^{\mathrm{below}}_i\Big),
+\label{eq:selfpotential}
+\end{equation}
+the last relation being Gauss's law across the row. This is not a small
+correction: for the default model the collection row carries $\gamma = 144$ V and
+$\Lambda = 2.36$, so its bias sits $340$ V above its own plane-averaged
+potential. Setting the wire voltages as though they were plane potentials gives
+realised gap fields whose ratios are $1.08$ and $0.77$ against a requirement of
+$1.208$ --- the planes would not be transparent at all. Both directions of
+Eq.~\eqref{eq:selfpotential} are implemented: the forward one picks the fields
+and returns the voltages, the inverse one solves a small linear system for the
+fields given the voltages.

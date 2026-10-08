@@ -1,0 +1,98 @@
+\section{From a field response to a waveform}
+\label{sec:ionization}
+
+\subsection{Post-drift ionization}
+
+A point-like deposit that has drifted a distance $L$ arrives at the response
+plane as a three-dimensional Gaussian, diluted by attachment:
+\begin{equation}
+\sigma_L = \sqrt{2 D_L t_d},
+\qquad
+\sigma_T = \sqrt{2 D_T t_d},
+\qquad
+N = N_0\, e^{-t_d/\tau_e},
+\qquad
+t_d = \frac{L}{v_d}.
+\label{eq:diffusion}
+\end{equation}
+The longitudinal width is naturally expressed as an arrival-time width
+$\sigma_t = \sigma_L / v_d$. With $D_L = 6.63$ cm$^2$/s \cite{li2016},
+$D_T = 13.0$ cm$^2$/s and $\tau_e = 3$ ms, a $1$ m drift gives $\sigma_T = 1.26$
+mm, $\sigma_t = 0.55$ $\mu$s and $81.5\%$ survival.
+
+An arbitrary ionization pattern is then a sum of such groups, and only its
+projection onto $(x,t)$ matters in 2D, because the wires are infinite in $z$:
+\begin{equation}
+n(x,t) = \sum_g N_g\;
+  \mathcal{G}\!\left(x; x_g, \sigma_{x,g}\right)\,
+  \mathcal{G}\!\left(t; t_g, \sigma_{t,g}\right),
+\label{eq:groups}
+\end{equation}
+where $\mathcal{G}$ is a unit Gaussian truncated at $n_\sigma$ (we use $3$) and
+renormalised, so that truncation reshapes the tails without losing charge.
+Depositing every group onto one common $(x,t)$ grid before convolving means the
+cost of what follows does not grow with the number of groups.
+
+\subsection{Composition with the response}
+
+The current on a wire is a superposition over launch positions and a convolution
+in time:
+\begin{equation}
+I_{p,w}(t) = \int\!\dd x_0 \int\!\dd t'\;
+  n(x_0, t')\; r_p\!\left(x_0, x_w;\, t - t'\right).
+\label{eq:composition}
+\end{equation}
+Using Eq.~\eqref{eq:response-symmetry}, the integral over $x_0$ collapses to a
+sum of shifted convolutions over the sub-pitch tabulation, evaluated by FFT.
+Charge sitting exactly on a cell boundary is shared equally between the two
+neighbouring cells, without which the cells would be lopsided about their own
+wires and Eq.~\eqref{eq:response-symmetry} would be broken by the discretisation.
+
+\subsection{The front end}
+
+The amplifier responds to an impulse of charge $Q$ with a pulse of peak height
+$G Q$ and width set by the shaping time $\tau$:
+\begin{equation}
+V_{p,w}(t) = G \int I_{p,w}(t')\, s_\tau(t - t')\, \dd t',
+\qquad
+s_\tau(t) = \left(\frac{t}{\tau}\right)^{\!n} e^{\,n(1 - t/\tau)},
+\label{eq:shaper}
+\end{equation}
+a CR-RC$^n$ shaper normalised to unit peak at $t = \tau$. With $G = 14$ mV/fC and
+$\tau = 2$ $\mu$s this is the nominal MicroBooNE cold-electronics setting. A
+collection signal comes out unipolar and an induction signal bipolar, both
+returning to baseline, because Eq.~\eqref{eq:shaper} differentiates as well as
+integrates. The alternative reading --- an ideal charge amplifier with no
+feedback resistor, followed by a unit-area low-pass --- responds to an impulse of
+charge with a \emph{step} and is also implemented; it leaves the collection
+signal permanently raised, which an event display renders as a filled wedge
+behind the track.
+
+Finally the ADC samples and quantises:
+\begin{equation}
+a_{p,w,k} = \mathrm{round}\!\left( \frac{V_{p,w}(kT)}{\Delta} \right),
+\qquad
+T = \frac{1}{f_s},
+\qquad
+\Delta = \frac{2 V_{\mathrm{range}}}{2^{b}},
+\label{eq:adc}
+\end{equation}
+clipped to $[-2^{b-1}, 2^{b-1}-1]$. For $f_s = 2$ MHz, $b = 14$ and
+$V_{\mathrm{range}} = 1$ V, one count is $122$ $\mu$V, or $54.4$ electrons. An
+ADC samples rather than averages, which is exactly why the shaping in
+Eq.~\eqref{eq:shaper} must limit the bandwidth first.
+
+\subsection{The chain in one line}
+
+Collecting Eqs.~\eqref{eq:groups}, \eqref{eq:composition}, \eqref{eq:shaper}
+and~\eqref{eq:adc}, the readout is
+\begin{equation}
+a_{p,w,k} = \mathrm{round}\!\left[
+  \frac{G}{\Delta}\,
+  \Big( n \ast_{x,t} r_p \ast_t s_\tau \Big)\!\big(x_w, kT\big)
+\right],
+\label{eq:chain}
+\end{equation}
+with $\ast$ denoting convolution in the subscripted variables. Everything to the
+left of the rounding is linear in the deposited charge; the SIREN models enter
+only through $r_p$, and through $r_p$ only via $\Phi$ and $\varphi_p$.

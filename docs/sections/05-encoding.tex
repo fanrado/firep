@@ -1,0 +1,127 @@
+\section{Input encoding: periodicity for free}
+\label{sec:encoding}
+
+The network is not fed $(x,y)$ directly. The transverse coordinate enters only
+through sines and cosines of the domain period, and the drift coordinate through
+a single rescaled number:
+\begin{equation}
+\gamma(x,y) = \underbrace{\Big(
+  \sin \tfrac{2\pi m x}{P},\; \cos \tfrac{2\pi m x}{P}
+\Big)_{m=1}^{M}}_{2M \text{ components}}
+\;\oplus\;
+\underbrace{\Big( \tfrac{y - y_c}{y_s} \Big)}_{1 \text{ component}},
+\qquad n_0 = 2M+1 .
+\label{eq:encoding}
+\end{equation}
+
+Reading it left to right:
+
+\begin{itemize}
+\item $\gamma(x,y)$ is a \emph{vector} of length $n_0$ --- exactly the number of
+  input nodes of the MLP. It is $h^{(0)}$ in Eq.~\eqref{eq:siren-in}.
+\item The subscripted parenthesis $(\,\cdot\,)_{m=1}^{M}$ means: evaluate the
+  enclosed pair for each harmonic $m = 1, 2, \dots, M$ and list the results.
+  That contributes $2M$ components, a sine and a cosine for each $m$.
+\item $M$ is the number of transverse harmonics, a hyper-parameter
+  (\texttt{model.encoding.x\_harmonics}, default 4). Raising it lets the network
+  resolve finer transverse structure directly rather than having to build it up
+  through depth.
+\item $\oplus$ denotes \emph{concatenation}: stacking the components on the left
+  and those on the right into one longer vector. It is not addition and not a
+  direct sum of spaces, just ``and then these''.
+\item $P$ is the transverse period of the domain, a \emph{length} in mm --- one
+  wire pitch when a single wire per plane is modelled, $N_w p$ for $N_w$ wires.
+  It is unrelated to the weight matrices $W^{(\ell)}$.
+\item $y_c$ and $y_s$ centre and scale the drift coordinate onto roughly
+  $[-1,1]$, the range the initialisation of Eq.~\eqref{eq:siren-init} assumes.
+\end{itemize}
+
+So for $M = 4$, $\gamma$ has $2\times4+1 = 9$ components and the first weight
+matrix is $128 \times 9$.
+
+The point of Eq.~\eqref{eq:encoding} is that $x$ appears \emph{only} inside
+$2\pi m x / P$ with integer $m$. Shifting $x$ by one period changes every
+argument by an integer multiple of $2\pi$ and so changes nothing. Every function
+the network can represent is therefore periodic, whatever the weights:
+Eq.~\eqref{eq:periodic} is a property of the architecture rather than a penalty
+competing with the others in the loss. It cannot be violated, and it costs
+nothing to enforce.
+
+\subsection{What the periodicity means for each solve}
+\label{sec:periodic-meaning}
+
+The period in Eq.~\eqref{eq:encoding} is $P$, the width of the \emph{domain} ---
+not the wire pitch. Those are the same thing for a drift solve and are not for a
+weighting solve, and the difference is worth being explicit about, because the
+encoding imposes exact periodicity either way and it is only physically exact in
+one of the two cases.
+
+\paragraph{The drift solve.} Every wire of a plane sits at the same potential,
+so translating the whole configuration by one pitch maps it onto itself. The
+drift potential genuinely satisfies $\Phi(x+p) = \Phi(x)$, one wire per plane is
+modelled, $P = p$, and Eq.~\eqref{eq:encoding} enforces a true symmetry for
+free.
+
+\paragraph{The weighting solve.} Here one wire is at unit potential and the rest
+are grounded, so $\varphi_p$ is emphatically \emph{not} invariant under a shift
+of one pitch --- it is peaked on its own sensing wire and falls away from it
+(Fig.~\ref{fig:periodicity}a). Nothing about the encoding claims otherwise: the
+weighting domain is $N_w = 21$ pitches wide, so $P = N_w p$ and the encoding
+enforces periodicity at $105$ mm, not at $5$ mm.
+
+What that periodicity does assert is still an approximation, and it is worth
+naming. A solve periodic at $N_w p$ represents the weighting potential not of
+one sensing wire in an infinite grounded plane, but of an infinite \emph{array}
+of sensing wires spaced $N_w p$ apart:
+\begin{equation}
+\varphi^{\,\mathrm{periodic}}(x,y)
+  = \sum_{k=-\infty}^{\infty} \varphi^{\,\mathrm{isolated}}(x - k N_w p,\; y).
+\label{eq:image-array}
+\end{equation}
+The object we want is the $k = 0$ term. The rest are images, and they are
+harmless only if $\varphi^{\,\mathrm{isolated}}$ has decayed by half a period.
+Figure~\ref{fig:periodicity}(c) measures the price: against a $N_w = 161$
+reference, the $N_w = 21$ solve used throughout this note differs by at most
+$\valWeightArrayErr$ anywhere above the collection plane. That is the number
+that justifies 21 wires, and it is a convergence test rather than an assumption.
+
+\paragraph{Where the pitch-scale symmetry does live.} The translational
+invariance one expects on physical grounds is real, but it is a statement about
+the \emph{family} of weighting potentials rather than about any one of them.
+Moving the sensing wire moves its weighting potential with it,
+\begin{equation}
+\varphi^{(n)}(x, y) = \varphi^{(0)}(x - n p,\; y),
+\label{eq:weighting-covariance}
+\end{equation}
+which is covariance, not invariance: no single $\varphi^{(n)}$ is $p$-periodic,
+but the set of them is closed under a shift by $p$. This is exactly the relation
+that Sec.~\ref{sec:response} uses to get the response of every wire from one
+trajectory, Eq.~\eqref{eq:response-symmetry}. It is applied when the response is
+tabulated, not inside the network, because it relates \emph{different} solves
+rather than constraining one.
+
+Summing Eq.~\eqref{eq:weighting-covariance} over a full period turns covariance
+back into invariance and gives a check that costs nothing. Every wire of a plane
+at unit potential is the same thing as the whole plane at unit potential, so
+\begin{equation}
+\sum_{n=0}^{N_w-1} \varphi^{(0)}(x - n p,\, y) = \Psi_p(x, y),
+\qquad \Psi_p(x + p,\, y) = \Psi_p(x, y),
+\label{eq:weighting-sum-rule}
+\end{equation}
+with $\Psi_p$ the solution of a quite different boundary-value problem --- plane
+$p$ held at $1$ V, everything else grounded. Figure~\ref{fig:periodicity}(b)
+shows both sides: the sum of the 21 shifted copies is $p$-periodic to
+$10^{-7}$, and agrees with an independent solve of $\Psi_p$ to $2\times10^{-5}$.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{periodicity.pdf}
+\caption{Periodicity in a weighting solve. (a) the weighting potential of one
+sensing wire is localised on it and is \emph{not} periodic at the pitch (dotted
+lines, 5 mm apart). (b) summed over all 21 wires of the period it becomes
+$p$-periodic, and coincides with an independent solve holding the whole plane at
+unit potential --- Eq.~\eqref{eq:weighting-sum-rule}, dashed. (c) the cost of
+the finite array of Eq.~\eqref{eq:image-array}: deviation from an $N_w = 161$
+reference, at heights chosen to avoid the interiors of the induction wires.}
+\label{fig:periodicity}
+\end{figure}

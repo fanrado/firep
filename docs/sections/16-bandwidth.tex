@@ -1,0 +1,177 @@
+\section{Bandwidth, sampling and the collection spike}
+\label{sec:bandwidth}
+
+The response learned directly in Sec.~\ref{sec:gen-learn} reproduces the traced
+one closely except in one place: the spike on the collecting wire in the last
+tens of nanoseconds before the electron arrives. This section asks what limits
+it. The answer turns on an analogy with sampling theory that is closer than it
+first looks, and the remedy has the same logic as the analytic part $B_c$ of the
+hybrid ansatz.
+
+\subsection{A SIREN is a generated Fourier dictionary}
+
+The first layer of a SIREN is a set of plane waves
+$\sin(\omega_0(\mathbf{w}\cdot\rvec + b))$ with frequencies $\omega_0\mathbf{w}$.
+Every later layer computes the sine of a combination of sines, and the
+Jacobi--Anger expansion
+\begin{equation}
+\sin(\beta\sin\theta) = 2\sum_{k\ge 0} J_{2k+1}(\beta)\,\sin\big((2k+1)\theta\big)
+\label{eq:jacobi-anger}
+\end{equation}
+shows what that does: each layer turns its input frequencies into integer
+combinations of them, weighted by Bessel functions. That is frequency-modulation
+synthesis. The output is a sparse, non-uniform Fourier series whose frequencies
+are generated from those of the first layer~\cite{yuce2022}. The resemblance to
+an FFT is real in one respect: both reach a large set of frequencies through a
+few multiplicative stages. It stops there. An FFT is an exact linear change of
+basis; a SIREN is a learned, nonlinear, sparse approximation, which has only the
+frequencies it finds.
+
+\subsection{Four limits}
+
+That picture separates four bandwidths, and a fit works only when they are
+ordered correctly.
+\begin{itemize}
+\item \emph{Representable.} $J_n(\beta)$ decays faster than exponentially once
+  $n > \beta$. This is Carson's rule for FM bandwidth~\cite{carson1922}: with
+  finite weights, a SIREN is effectively band-limited, at a limit set by
+  $\omega_0$ and the weight norms.
+\item \emph{Trainable.} Gradient descent fits low frequencies first, the spectral
+  bias of neural networks~\cite{rahaman2019}. The neural-tangent-kernel picture
+  explains why and shows $\omega_0$, like the scale of random Fourier
+  features~\cite{tancik2020}, setting where the kernel's eigenvalues fall off.
+  How the loss weights the domain decides where that trainable bandwidth is
+  spent.
+\item \emph{Required.} A jump has Fourier coefficients falling as $1/k$ and a
+  kink as $1/k^2$; a feature of width $\delta$ needs bandwidth of order
+  $1/\delta$.
+\item \emph{Sampled.} The residual is enforced only at collocation points. Where
+  the network's bandwidth exceeds the local density of points it can satisfy the
+  equation at the points and oscillate between them: aliasing, softened but not
+  removed by redrawing the points every step.
+\end{itemize}
+The requirement is that what is required fits inside what is trainable, which
+fits inside what is representable, and that the sampling resolves what is
+representable wherever it is used.
+
+\subsection{What the spike is}
+
+Near an absorbing wire of radius $a$ the weighting potential goes as $\ln\rho$,
+and an electron closes the last stretch at nearly constant speed $v$. At a
+time-to-go $s = T(\rvec) - t$ it is at $\rho - a \approx v s$, so
+\begin{equation}
+\mathcal{Q}_k \;\approx\; 1 - c\,\ln\!\Big(1 + \frac{v\,s}{a}\Big)
+\qquad (s \to 0^+) .
+\label{eq:spike-log}
+\end{equation}
+The collection spike is the wire's logarithm carried along the characteristics
+into time, regularised at the scale $a/v$: tens of nanoseconds, against a traced
+full width at half maximum of $\bwTracedFwhm$~ns and a peak of
+$\bwTracedPeak$~e/$\mu$s on a 0.02~$\mu$s tick. Resolving that within a
+20~$\mu$s window needs a bandwidth ratio in the thousands.
+
+The classical treatment of a Fourier series with a singularity is to subtract
+the singularity analytically and expand only the smooth remainder, whose
+coefficients then decay fast~\cite{eckhoff1995}. That is what $B_c$ does for the
+potentials, with the logarithm at each wire, and what the time-to-go input of
+Sec.~\ref{sec:gen-learn} does for the arrival kink: $\mathrm{relu}(s)$ puts the
+kink on a coordinate. It does not remove the logarithm of
+Eq.~\eqref{eq:spike-log}, and that is what was left unresolved.
+
+\subsection{Which limit binds}
+
+Table~\ref{tab:bandwidth} and Fig.~\ref{fig:spikes} test each limit in turn, on
+the PDSP geometry, each run trained for the same number of steps and compared
+with the traced response. The rms errors are over the whole impact table on the
+0.1~$\mu$s tick; the spike columns are on a 0.02~$\mu$s tick, where its shape is
+visible rather than averaged over a bin.
+
+\begin{table}[htbp]
+\centering
+\small
+\bandwidthTable
+\caption{What limits the collection spike. Each row changes one thing from the
+row it follows, as described in the text. The last row is the new default.}
+\label{tab:bandwidth}
+\end{table}
+
+\paragraph{Not the representable bandwidth.} Doubling $\omega_0$ leaves the
+spike where it was ($\bwPeakB$~e/$\mu$s, $\bwFwhmB$~ns) and makes the induction
+planes noisier. Keeping it and giving it four times the batch and pool makes the
+spike broader still ($\bwFwhmC$~ns), so a denser sampling of the same
+bandwidth is no help either. An earlier collapse at this $\omega_0$ was
+caused by the wrong conductor condition and the missing arrival input, not by
+the frequency itself.
+
+\paragraph{The trainable bandwidth, through the weighting.} Measuring the
+residual per unit time instead of per unit path gives more weight to the fast
+final approach, which the per-path measure down-weights by $(v_0/|\vvec|)^2$. The
+spike sharpens to $\bwPeakD$~e/$\mu$s and $\bwFwhmD$~ns and every waveform
+improves. Per-path weighting was needed only while the false conductor condition
+of Sec.~\ref{sec:gen-learn} was destabilising training.
+
+\paragraph{The singularity, supplied analytically.} Adding
+$\ln(1 + \mathrm{relu}(s)/\tau_a)$ as an input, with $\tau_a$ of the order of
+$a/v$, is the response's counterpart of the $\psi$ columns. It resolves the
+spike: $\bwPeakE$~e/$\mu$s and $\bwFwhmE$~ns. It also makes the network ring in
+the last fraction of a microsecond, visibly on the induction planes, and the
+$u$ error rises to $\bwRmsUE$\%.
+
+\paragraph{Sampling matched to the bandwidth.} The ringing is the fourth limit.
+The logarithmic input has a bandwidth of order $1/s$, and almost no collocation
+points fell within a few tens of nanoseconds of any point's arrival, so between
+the points the network was unconstrained. Drawing a quarter of each batch at
+times near each point's own learned arrival, $t = T(\rvec) \pm s$ with $s$
+log-uniform, removes most of it. On its own, without the logarithmic input,
+that sampling achieves nothing ($\bwPeakF$~e/$\mu$s, $\bwFwhmF$~ns): there is no
+extra bandwidth for it to resolve.
+
+\paragraph{Together.} Per-time weighting, the logarithmic input and matched
+sampling give the new default: $u$, $v$, $w$ errors of $\bwRmsUH$, $\bwRmsVH$
+and $\bwRmsWH$\% of the peak, the spike at $\bwPeakH$~e/$\mu$s and
+$\bwFwhmH$~ns, the $v$ dip at $\bwDipH$ against $\bwTracedDip$~e/$\mu$s, and at
+most $\bwAdcMaxH$\% at the 0.5~$\mu$s ADC period. On the 0.1~$\mu$s tick the
+collection peak is $\bwTickPeakH$ against $\bwTickPeakTraced$~e/$\mu$s. The Ramo
+sum rule, which is in no loss, gives \bwSumH~e on the collecting wire against
+\bwTracedSum~e traced. The price is on $u$: its error is above that of per-time
+weighting alone ($\bwRmsUD$\%), because the residual ringing sits on the
+induction planes. The choice of default favours the collection signal, which
+carries the charge. Figure~\ref{fig:direct-compare} shows the result near the
+wires.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{spike-experiments.pdf}
+\caption{The collection spike and the induction signals before it, learned
+under four of the settings of Table~\ref{tab:bandwidth}, against the traced
+response (black), for a launch at a quarter pitch. Only the logarithmic input
+reaches the spike's height and width; without matched sampling it rings, most
+visibly on $u$.}
+\label{fig:spikes}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{direct-compare.pdf}
+\caption{The response learned directly with the new defaults (dashed) against
+the traced response, on the 0.1~$\mu$s tick, over the last 8~$\mu$s of the
+drift, for launches at three offsets within the collecting wire's cell and one
+over the neighbouring wire.}
+\label{fig:direct-compare}
+\end{figure}
+
+\subsection{The rule}
+
+The remedies are one rule with three parts: \emph{supply the bandwidth
+analytically, sample densely where it is supplied, and weight the loss where it
+matters}. The Laplace solves were already built this way without saying so.
+The $\ln\rho$ columns of $B_c$ supply the singular bandwidth at each wire, and the
+log-radial annuli of Sec.~\ref{sec:sampling} are exactly the matched sampling:
+points spaced like the singularity they must constrain. Raising $\omega_0$
+or the number of points uniformly is the wrong lever, because it adds
+bandwidth where none is needed and sampling where none is supplied. For a new
+electrode shape or a new learned quantity, the same three questions apply:
+where does the solution have structure finer than the network can train, what
+analytic term carries it, and are the points dense enough where that term acts?
+
+\clearpage

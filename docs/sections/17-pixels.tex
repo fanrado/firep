@@ -1,0 +1,1455 @@
+\section{Pixel anodes in three dimensions}
+\label{sec:pixels}
+
+A pixel anode replaces wires by a plane of pads, and with them the last
+invariant direction. This section sets out the three-dimensional solver built
+for it and the problems met on the way. It then reproduces a finite-difference
+field response computed by a colleague with pochoir, the first step of a design
+study. That study asks whether the pad's shape and size alone, without a
+focusing grid above the pads, can reduce the spread of arrival times between
+drift paths and sharpen the collection pulse.
+
+\subsection{The reference}
+
+The pochoir calculation is fully specified by its generator and run metadata,
+and it is reproduced as it stands, not as a physical anode:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lp{0.74\textwidth}@{}}
+\toprule
+pads & 3.8 mm squares, corners trimmed to about 0.4 mm radius, 4.4 mm pitch, 0.1 mm thick at $y = 10.0$--$10.1$ mm \\
+drift solve & one pitch, periodic sides, cathode $-7000$ V at $y = 149.9$ mm, zero-slope bottom face at $y = 0$ \\
+weighting solve & $9\times 9$ pads, centre pad at 1, others 0; grounded bottom, zero-slope top and sides \\
+medium & uniform, no dielectric, nothing below the pads but free space \\
+drift & BNL mobility at 87 K, launched 138 mm above the pads, $0.05$ $\mu$s ticks \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+Two features are easy to misread. What pochoir calls a \texttt{fix} edge is a
+zero-slope (Neumann) edge, not a fixed value. And its pads are 3.8 mm, not the
+3.5 mm of the design brief; the reproduction uses 3.8 mm, and the change is one
+number.
+
+\subsection{Symmetry and the cosine encoding}
+
+Every quantity is invariant under the dihedral group of the square about the
+centre pad, the eight rotations and reflections. For the drift solve the cell
+is also periodic with one pitch. A double cosine series of period $L$,
+\begin{equation}
+f(x, z) = \sum_{m,n\ge 0} a_{mn}\cos(mkx)\cos(nkz),\qquad k = 2\pi/L,\quad a_{mn} = a_{nm},
+\label{eq:cosine-cell}
+\end{equation}
+has all of that by construction. It also has zero normal derivative on the cell
+sides, which for a drift cell is periodicity combined with the mirror symmetry,
+and for a weighting domain is exactly pochoir's zero-slope wall. The same series
+restricted to a finite number of symmetrised terms,
+$C_{mn} = \cos(mkx)\cos(nkz) + \cos(nkx)\cos(mkz)$, is the network's encoding.
+It is the three-dimensional counterpart of Eq.~\eqref{eq:encoding}, and it
+makes the symmetry and the side conditions exact rather than penalised. The
+pad-surface fit uses only the wedge $0 \le z \le x$, one eighth of the cell.
+
+\subsection{The analytic part: a spectral single layer}
+\label{sec:pixel-ssl}
+
+This subsection builds $B_c$ for a plane of flat pads. Figure~\ref{fig:pixel-basis}
+shows each ingredient on the real $5\times5$ weighting domain.
+
+\paragraph{Coordinates.} The height $y$ is measured up from the bottom face of
+the domain at $y = 0$. The pads lie in the plane $y \approx 10$~mm, and the far
+face is at $y = T = 149.9$~mm. The coordinates $x$ and $z$ span the pad plane,
+with the origin at the centre of the centre pad. The transverse domain is the
+square $|x|, |z| \le L/2$: $L$ is one pitch for the drift solve and $N$ pitches
+for an $N\times N$ weighting solve (Fig.~\ref{fig:pixel-basis}a,b). A point on
+pad $i$, whose centre is $(x_i, z_i)$, also has local coordinates
+$(\xi, \zeta) = (x - x_i, z - z_i)$.
+
+\paragraph{Why a single layer.} The pads are the only conductors inside the
+domain, and each pad is replaced by the surface charge that it carries. The
+potential of a surface charge spread over a plane $y = y_p$ is called a
+\emph{single layer}. Whatever the distribution of that charge, a single layer
+solves Laplace's equation at every point off the plane. Across the plane the
+potential is continuous and only $\partial V/\partial y$ jumps, in proportion to
+the local charge density. In the gaps between pads the density is zero, so
+there the potential is harmonic across the plane as well. Every choice of pad
+charge therefore gives an exact solution of Laplace's equation throughout the
+volume above and below the pads. One condition remains to be met: on every pad
+the potential must equal that pad's voltage. $B_c$ is a weighted sum of single
+layers, and the weights are chosen to meet that condition.
+
+\paragraph{The densities and the edge factor.} The pad charge is expanded in a
+small family of densities, each defined on one pad in its local coordinates,
+\begin{equation}
+\sigma_j(\xi,\zeta) =
+\begin{cases}
+P_j(\xi,\zeta)\, e^{-d/s_j} \big/ \sqrt{d}, & d > 0 \text{ (on the pad)},\\
+0, & \text{off the pad}.
+\end{cases}
+\label{eq:pad-density}
+\end{equation}
+Here $d(\xi, \zeta)$ is the distance from the point in to the nearest point of the
+pad's outline, so $d = 0$ on the outline. $P_j = (\xi/a)^p (\zeta/a)^q$ is a
+monomial in the local coordinates, scaled by the pad half-width $a = 1.9$~mm.
+$s_j$ is an optional band width; $s_j = \infty$ means no band. The three
+factors play separate roles (Fig.~\ref{fig:pixel-basis}c):
+\begin{itemize}
+\item The \emph{edge factor} $1/\sqrt{d}$ is the known behaviour of the charge
+density on a thin conducting plate near its edge: at a distance $d$ inside a
+straight edge, the density diverges as $d^{-1/2}$~\cite{jackson1999}.
+Polynomials alone would need very many terms to approach a divergence, so the
+divergence is put in by hand. On the fine grid, $d$ is floored at half a grid
+spacing so that the sampled density stays finite.
+\item The \emph{polynomial} $P_j$ then describes only the smooth variation of the
+density across the pad, including tilts ($p$ or $q$ odd) towards or away from a
+neighbouring pad.
+\item The \emph{band} $e^{-d/s_j}$ confines a density to within about $s_j$ of
+the outline. It is needed where a neighbour at a different potential piles the
+charge up along the facing edge (Sec.~\ref{sec:pixel-problems}).
+\end{itemize}
+A sharp corner would need more. At the vertex of a polygonal plate the density
+diverges with a different exponent from the one along a straight edge, and that
+exponent is known only numerically~\cite{morrison1976}; a second, corner factor
+would be needed to capture it. The rounded square has no vertex. Seen from
+distances small compared with the corner radius of 0.4~mm, every point of its
+outline looks like a straight edge, so $1/\sqrt{d}$ is the right edge behaviour
+all the way round. At the scale of the radius itself the density varies
+smoothly, which the polynomials and bands can follow. The edge factor alone
+thus captures every divergence that the density has. Disks and annuli have smooth outlines too, so
+switching to them changes only the distance function $d$, and
+Eq.~\eqref{eq:pad-density} carries over unchanged.
+
+\paragraph{Classes and symmetrisation.} The eight rotations and reflections of
+the square about the centre pad (the group $D_4$) carry pads onto pads. A
+\emph{class} $c$ is a set of pads that these operations map into one another:
+the centre pad alone; the four pads that share an edge with the centre pad; the
+four that share a corner with the centre pad; and so on outwards
+(Fig.~\ref{fig:pixel-basis}a). The drift cell has \pixDClasses{} class, the
+$5\times5$ domain \pixWFClasses{}, and the $9\times9$ domain \pixWNClasses{}. A
+density $\sigma_j$ is placed on one pad of class $c$, its representative, and
+the result is then averaged over the eight operations of $D_4$. The average puts
+a correctly rotated and reflected copy of $\sigma_j$ on every pad of the class
+(Fig.~\ref{fig:pixel-basis}d). The symmetrised density is written $\sigma_{c,j}$.
+
+\paragraph{Modes.} The symmetrised density $\sigma_{c,j}$ is expanded in the
+same double cosine series, Eq.~\eqref{eq:cosine-cell}, that carries the symmetry
+and the zero-slope sides:
+\begin{equation}
+\sigma_{c,j}(x, z) = \sum_{m,n \ge 0} a^{(c,j)}_{mn} \cos(mkx)\cos(nkz),
+\qquad k = 2\pi/L .
+\end{equation}
+Each term $(m, n)$ of this series is a \emph{mode}, the transverse pattern
+$\cos(mkx)\cos(nkz)$ with wave number $\kappa_{mn} = k\sqrt{m^2 + n^2}$. The
+coefficients $a^{(c,j)}_{mn}$ come from sampling $\sigma_{c,j}$ on a fine square
+grid over the whole domain and taking one two-dimensional FFT of the samples
+(Fig.~\ref{fig:pixel-basis}e). A sheet at height $y_p$ whose density is a single
+mode has the potential $g_\kappa(y, y_p)\cos(mkx)\cos(nkz)$. The height profile
+$g_\kappa$ is the slab Green's function, the solution of
+$(\partial_y^2 - \kappa^2)\,g_\kappa = -2\,\delta(y - y_p)$ that meets the
+conditions on the two faces. For the drift solve (zero slope at $y = 0$, $V = 0$
+at $y = T$) and for the weighting solve ($V = 0$ at $y = 0$, zero slope at
+$y = T$) the profiles are
+\begin{align}
+g^{\text{drift}}_\kappa &= \frac{2\cosh(\kappa y_<)\,\sinh\!\big(\kappa(T - y_>)\big)}{\kappa\cosh(\kappa T)},
+& g^{\text{drift}}_0 &= 2(T - y_>),\\
+g^{\text{weight}}_\kappa &= \frac{2\sinh(\kappa y_<)\,\cosh\!\big(\kappa(T - y_>)\big)}{\kappa\cosh(\kappa T)},
+& g^{\text{weight}}_0 &= 2y_<,
+\end{align}
+with $y_< = \min(y, y_p)$ and $y_> = \max(y, y_p)$. Off the sheet each profile
+falls as $e^{-\kappa|y - y_p|}$ (Fig.~\ref{fig:pixel-basis}f), so fine
+transverse detail dies away within a distance of about $1/\kappa$ of the pads.
+
+\paragraph{Columns.} The potential of one symmetrised density $\sigma_{c,j}$ on
+one sheet $y_p$ is then
+\begin{equation}
+\phi_{c,j,p}(x, y, z) = \sum_{m,n = 0}^{M} a^{(c,j)}_{mn}\,
+g_{\kappa_{mn}}(y, y_p)\cos(mkx)\cos(nkz),
+\label{eq:pixel-column}
+\end{equation}
+where the series is truncated at $m, n \le M$, so $(M+1)^2$ modes are kept. A
+thick pad is modelled as two sheets, its bottom and top faces at
+$y_p = 10.0$ and $10.1$~mm (Sec.~\ref{sec:pixel-problems}), and each sheet has
+its own set of densities. The analytic part is
+\begin{equation}
+B_c(x, y, z) = V_0 + \sum_{c,j,p} w_{c,j,p}\, \phi_{c,j,p}(x, y, z),
+\label{eq:pixel-bc}
+\end{equation}
+with $V_0$ the value held on the fixed face: $-7000$~V on the cathode for the
+drift solve, and 0 on the bottom face for weighting. The weights $w_{c,j,p}$
+are fitted by least squares so that $B_c$ equals each pad's voltage at points
+on both faces of the pads. Tabulated at those fit points, each $\phi_{c,j,p}$ is
+one column of the fit's design matrix, and each weight multiplies one column.
+We therefore call $\phi_{c,j,p}$ a \emph{column} of the basis. Every mode meets
+both face conditions and the zero-slope sides, so every column does too, and so
+does any weighted sum of columns. The fit has only the pads to satisfy. On the
+sheets themselves the truncated series of Eq.~\eqref{eq:pixel-column} converges
+poorly, and the fit takes the columns' values there from an inverse FFT over
+the whole fine grid instead (Sec.~\ref{sec:pixel-problems}). This construction
+is the Chebyshev single layer of Sec.~\ref{sec:gen-geom}, generalised to any
+flat outline.
+
+\paragraph{Sizes.} The drift cell has one class. Each of its two sheets carries
+\pixDPerSheet{} densities: monomials up to total degree 6 that survive the
+symmetry on the centre pad, each without a band and in six bands from 0.02 to
+1~mm. That gives \pixDCols{} columns. (The terms $(p, q)$ and $(q, p)$
+symmetrise to the same density; the rank-revealing least-squares solver is
+indifferent to the repeat.) Its series is truncated at
+$M = \pixDM$, or \pixDModes{} modes, and the FFT grid is
+$\pixDGrid^2$ points (\pixDGridUm~$\mu$m spacing). The fit reaches
+\pixDRms~V rms on the pad surfaces (at most \pixDMax~V) of the 7000~V span.
+The $9\times9$ weighting domain uses \pixWNCols{} columns over its
+\pixWNClasses{} classes, with the richest set of densities on the sensing pad
+and its nearest neighbours. It keeps $M = \pixWNM$ (\pixWNModes{} modes) on a
+$\pixWNGrid^2$ grid and fits to \pixWNRms{} of the unit potential (at most
+\pixWNMax). The $5\times5$ domain uses \pixWFCols{} columns and $M = \pixWFM$
+(\pixWFModes{} modes), and fits to \pixWFRms.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-basis.pdf}
+\caption{The ingredients of the spectral single layer, computed on the
+$5\times5$ weighting domain.
+(a)~Plan view of the pad plane. Pads of one colour form one class; the solid
+pad is the class's representative, on which each density is placed. The
+hatched wedge is the eighth of the domain on which the fit points lie.
+(b)~Side view: the pads as two sheets, and the conditions on the two faces for
+each kind of solve.
+(c)~Densities across a pad: the edge factor alone, with bands, and with an odd
+polynomial.
+(d)~One column's density: the term $(p, q, s) = (1, 0, 0.2)$ on class $c_1$
+after symmetrisation, which places rotated copies on all four pads of the class.
+(e)~The cosine coefficients of that density, one per mode; the white square is
+the truncation $m, n \le M$.
+(f)~The height profile $g_\kappa(y, y_p)$ of a few modes.}
+\label{fig:pixel-basis}
+\end{figure}
+
+\subsection{Problems met, and what fixed them}
+\label{sec:pixel-problems}
+
+Each of these was found by a check, not by inspection, and each changed the
+answer by far more than the tolerance it was eventually brought within.
+
+\paragraph{The pad has a thickness.} A single sheet at the pad's mid-plane put
+the effective plane about 0.04 mm too high. The bulk potential was then off by
+2~V, and more field leaked through the gaps. pochoir's pad is two voxel layers,
+so the pad is modelled as two sheets, its top and bottom faces, each with its
+own densities. The bulk offset fell to a few tenths of a volt.
+
+\paragraph{The same term on every pad of a class cancels.} Placing an odd local
+term, such as the one that tilts the charge on a neighbour of the sensing pad,
+on every pad of an orbit with the same local orientation made it cancel under
+the 180-degree rotation. The code then dropped it as identically zero, and the
+fit could not put charge on the edge of a neighbour that faces the sensing pad.
+The weighting residual stalled at $5\times10^{-2}$ whatever the basis. Placing
+the term on one representative pad, and letting the symmetrisation make the
+orbit, took it to a few $10^{-3}$ at once.
+
+\paragraph{Charge piles up across the gaps.} Between a pad at 1 and a
+neighbour at 0 the charge is concentrated within about a gap width, 0.6 mm, of
+the facing edges. Polynomials spanning the whole pad cannot do that, so the
+basis carries the same polynomials confined to bands of widths from 0.02 to
+1~mm inside the edge. The richest basis is needed only for the sensing pad and
+its nearest neighbours, so it depends on the ring of the class.
+
+\paragraph{A single layer converges slowly on its own sheet.} Off a sheet each
+mode is damped by $e^{-\kappa|y - y_p|}$. On it nothing is damped, and with a
+$1/\sqrt{d}$ edge density the terms fall only as $\kappa^{-3/2}$. The truncated
+series therefore converges only through cancellation, and a fit to it is
+poisoned by truncation error over the whole pad, not only at its edges. The
+surface fit instead uses each column's potential on the sheet planes from an
+inverse FFT over the whole fine grid (\pixDGridUm~$\mu$m spacing for the drift
+cell), one FFT per column. Off the sheets the truncated series agrees with
+those exact layers to round-off from 0.3 mm up and to $10^{-6}$ from 0.1 mm,
+and differs at the $10^{-3}$ level only within 0.05 mm of the pads.
+
+\paragraph{Round-off masquerading as a column.} Terms that the symmetry removes
+on the centre pad leave round-off at $10^{-16}$ of their size. Kept, they were
+rescaled by the least-squares normalisation into columns with enormous
+coefficients. Nothing broke until two exact evaluations of the same solution
+disagreed off-centre. Such terms are now dropped against their pre-symmetry
+size.
+
+\subsection{Against pochoir}
+
+\paragraph{The drift field.} Far above the pads the uniform field is
+\pixEOurs~V/mm against pochoir's \pixEPochoir. On pochoir's own voxel grid the
+potentials agree to \pixDriftDiffNear~V rms at $y = 10.5$~mm (0.4 mm above the
+pad tops), \pixDriftDiffBulk~V at 15~mm and \pixDriftDiffFar~V at 40~mm, against
+a 7000~V span. Right at the pad edges they differ by more, where pochoir's outline is a
+staircase of 0.1 mm voxels.
+
+\paragraph{The weighting field, and a finite-difference far field that never
+converged.} Near the pads the two agree: on the axis 0.1 mm above the sensing
+pad the weighting potential is \pixAxisOursNear{} against \pixAxisPochoirNear,
+and 1.9 mm above it \pixAxisOursTwelve{} against \pixAxisPochoirTwelve. Far
+above they do not, and the difference is pochoir's.
+
+With a grounded bottom and zero-slope top and sides, no field line can leave
+through the top or the sides. Gauss's law then makes the plane-averaged
+weighting potential constant above the pads, and the solution here gives
+\pixPlateau{} at every height. pochoir's plane average instead falls away, to
+\pixPochoirMeanThirty{} at 20 mm above the pads and \pixPochoirMeanHundred{} at
+90 mm. Its boundary conditions do not allow that. It was started from zero and
+given $5\times10^6$ Jacobi iterations on a grid 1500 layers deep, and the far
+field never filled in. Its drift solve, with 26 times more iterations on a much
+smaller grid, did converge.
+
+For the response this means a small, slow induction, about 0.01 e spread over
+the first 100 mm of the drift, which pochoir produces and a converged solution
+of the same problem does not. The converged solution instead starts every
+electron at the plateau. So a launch collected on the sensing pad induces
+\pixCollectOurs~e here and \pixCollectP~e in pochoir. Either way it is an
+artefact of the zero-slope top: a grounded cathode would make the far field
+decay linearly to zero instead (Fig.~\ref{fig:pixel-weight}). The plateau also
+depends on the domain size, \pixPlateauFive{} for $5\times5$ against \pixPlateau{}
+for $9\times9$, so with these walls the weighting domain must be large for the
+far field to mean anything.
+
+\paragraph{Paths and currents.} Drifted through the analytic field with pochoir's
+mobility, pochoir's 100 launch points reach 20 mm above the anode at
+\pixTwentyOurs~$\mu$s, against \pixTwentyP~$\mu$s. Over the interior of the
+sensing pad the induced currents agree to \pixInteriorRms\% of the peak, and
+the centre-pad collection pulse peaks at \pixCentrePeakOurs{} against
+\pixCentrePeakP~e/$\mu$s (Figs.~\ref{fig:pixel-currents} and
+\ref{fig:pixel-table}).
+
+\paragraph{The weighting domain: $5\times5$ against $9\times9$.} The same
+launches with the $5\times5$ weighting solve are the dotted curves of
+Fig.~\ref{fig:pixel-currents}. On the sensing pad and its edge neighbour the
+two domains agree to \pixFiveCentreDiff\% and \pixFiveNextDiff\% of the peak.
+Further out they do not: over the diagonal pad the $5\times5$ current is off
+by \pixFiveDiagDiff\% of its peak, and two pads away by \pixFiveTwoAwayDiff\%.
+Those pads sit next to the $5\times5$ domain's zero-slope walls, which are too
+close. The same walls raise the plateau to \pixPlateauFive, so a collected
+launch's current integrates to \pixCollectFive~e instead of \pixCollectOurs~e:
+4\% of the signal becomes an unphysical step when the electron is created. This
+matches the finding with pochoir that $9\times9$ differs markedly from
+$5\times5$ while $17\times17$ adds little. The $9\times9$ domain is used from
+here on.
+
+They part at the cell corner, and the difference bears directly on the design
+question. A launch over the gap crossing collects in a pulse peaking at
+\pixCornerPeakOurs~e/$\mu$s here and \pixCornerPeakP~e/$\mu$s in pochoir, which
+is spread over about a microsecond. The launches' collection times (99\% of the
+induced charge) span \pixColMinOurs--\pixColMaxOurs~$\mu$s here, a spread of
+\pixColSpreadOurs~$\mu$s, and \pixColMinP--\pixColMaxP~$\mu$s in pochoir, a
+spread of \pixColSpreadP~$\mu$s (Fig.~\ref{fig:pixel-dispersion}). The analytic
+solution's arrival times do not move by more than a few nanoseconds under a
+fourfold change of resolution and basis. pochoir's 0.6 mm gap is six voxels
+wide, its corners are staircases, and its tracer zeroes the velocity on
+conductor voxels. For this geometry, then, the time dispersion is
+\pixColSpreadOurs~$\mu$s, not \pixColSpreadP, and the corner pulse is sharp.
+
+\subsection{What the network adds}
+
+Nothing, here. A SIREN on the symmetric encoding, trained on the Laplace
+residual, the pad-surface residual and the face conditions, leaves the drift
+cell's pad-surface residual at \pixSirenAfter~V rms (at most \pixSirenMaxAfter~V),
+against \pixSirenBefore~V (\pixSirenMaxBefore~V) for the single layer alone. A
+larger network, more harmonics and a higher first-layer frequency do not move
+it either. What the single layer leaves is confined to the pad edges, which is
+the structure Sec.~\ref{sec:bandwidth} found a smooth network cannot take up.
+For flat pads the analytic part is the solution. The network earns its place
+where the analytic part stops being exact: a pad that is not flat, such as the
+hemisphere in the design study, or physical boundary conditions without a
+closed-form slab.
+
+\IfFileExists{figs/pixel-gap.tex}{
+\subsection{Drift lines in the gaps, and what lies under the pads}
+\label{sec:pixel-gap}
+
+Paths stepped through pochoir's drift field that enter a gap between pads
+sometimes pass below the pad plane, where a detector has its PCB. Those paths
+are unphysical, and two causes have been suggested: the stepping and
+interpolation, or the missing PCB. The single layer separates the two. Its field
+is exact at any point, so a line can be traced with no discretisation error,
+and the PCB can be added to the model exactly.
+
+\paragraph{Three models of the region under the pads.} The PCB enters only
+through the slab Green's function of Sec.~\ref{sec:pixel-ssl}. With a
+dielectric of relative permittivity $r$ below the pads' bottom face $y_0$,
+each mode's one-dimensional problem stays analytic: $V$ and
+$\varepsilon\,\partial V/\partial y$ are continuous at $y_0$, and the profile
+above the surface changes from $\cosh$ to $\cosh + r\tanh(\kappa y_0)\sinh$.
+Three cases are solved, each fitted as before:
+\begin{itemize}
+\item \emph{free space} ($r = 1$): pochoir's geometry, with nothing under the
+pads down to the zero-slope face at $y = 0$;
+\item \emph{uncharged FR4} ($r = 4.4/1.505$): a fresh insulator, on which the
+electrons whose lines meet the gap surface land and stay;
+\item \emph{charged PCB} ($r = 0$): the steady state that such landings build
+up. Charge accumulates on the gap surface until no more field lines end on it,
+so the surface becomes zero-slope, $\partial V/\partial y = 0$, wherever there
+is no pad. That limit does not depend on the PCB's permittivity.
+\end{itemize}
+
+\paragraph{Exact lines.} The lines are traced on the exact field, tabulated
+on a lattice of 2.5~$\mu$m (5~$\mu$m in the corner study) by one inverse FFT
+per plane over the full fine grid. The derivatives are spectral, with no
+finite differences. The stepper is RK4 in time on the drift velocity, with each
+step at most 2~$\mu$m long, so a line slows down correctly near a stagnation
+point. Halving the step to 0.5~$\mu$m moves no landing point by more than
+\gapShiftFine~$\mu$m, and doubling the lattice spacing moves none by more than
+\gapShiftHalf~$\mu$m. These lines are converged.
+
+\paragraph{Free space: the lines really go under.} Figure~\ref{fig:pixel-gap-centre}
+(left) shows one gap in the plane through the pad centres. The field lines
+that pass the pad plane between pads cannot end below it, because there is no
+charge there, so they return upwards onto the pads' undersides. The flux
+through the gap surface is \gapFluxFree\% of the drift flux, so \gapFluxFree\%
+of uniformly spread ionisation collects on the undersides. The line on the
+midline itself runs into a stagnation point \gapSaddleDepth~mm below the pads
+($y = \gapSaddle$~mm, Fig.~\ref{fig:pixel-gap-deep}). Lines near it pass close
+to that point and are slow there: their drift time from $y = 12.5$~mm rises
+from 1.6~$\mu$s to over \gapTmaxFree~$\mu$s at 0.1~$\mu$m from the midline
+(Fig.~\ref{fig:pixel-gap-precision}, right). In pochoir's geometry the paths
+that go below the pads are therefore physics, not a stepper artefact. The
+free-space model is what is wrong.
+
+\paragraph{What the sampling does.} Resampling the same exact field at
+pochoir's 0.1~mm voxels, with trilinear interpolation, moves the landing points
+by up to \gapShiftVox~$\mu$m (Fig.~\ref{fig:pixel-gap-precision}, centre).
+Lines that should land at the bottom of the pad's side, or just under its
+edge, are pushed about 0.1~mm further in along the underside. The separatrix
+moves too, so two of the lines near the midline land on the other pad. The step size hardly matters: 20~$\mu$m steps on the voxel field give
+\gapShiftVoxCoarse~$\mu$m, against \gapShiftVox~$\mu$m for 2~$\mu$m steps. The
+0.1~mm field representation, one voxel for the pad thickness and six across
+the gap, sets the precision near the pads; the Runge--Kutta stepper does not.
+(Figure~\ref{fig:pixel-drift} is drawn by \texttt{matplotlib}'s streamplot on
+a 33--40~$\mu$m grid of the in-plane field, and it shows the same effect in
+miniature. It is an illustration, not a trace.)
+
+\paragraph{With a PCB.} On a fresh FR4 board (Fig.~\ref{fig:pixel-gap-centre},
+right), the higher permittivity draws more flux into the dielectric:
+\gapFluxFresh\% of the electrons land on the gap surface and are lost to the
+pads. In the charged steady state (centre panel) none are lost. Lines arrive at
+the zero-slope surface tangentially and slide along it to the pad edges, and
+only the lines near the midline, which meet a stagnation point on the surface
+itself, are delayed, by at most \gapTmaxCharged~$\mu$s in total from
+$y = 12.5$~mm. Through the rounded corners (Fig.~\ref{fig:pixel-gap-corner})
+the lines also move in $z$. In free space the lines near the midline travel
+along the gap channel, below the pad plane and towards smaller $|z|$, before
+returning onto the undersides. With a charged PCB they slide along the surface,
+some towards the crossing of the two gaps, and land on the edges round the
+corner.
+
+\paragraph{The proper treatment.} The PCB should be part of the model, and
+which one depends on the field:
+\begin{itemize}
+\item The \emph{drift field} of a detector in steady operation is the charged
+limit, a zero-slope gap surface. It needs no permittivity, and in this method
+it is a one-parameter change ($r = 0$). A fresh or strongly conducting surface
+lies between that limit and the uncharged dielectric, and the charging time
+depends on the surface and bulk resistivity of the board at 87~K, which is
+not modelled here.
+\item The \emph{weighting field} is a property of the electrode geometry and the
+dielectrics, not of any static charge. Shockley--Ramo holds in linear
+dielectrics with the weighting potential solved with the same permittivity
+map~\cite{he2001}. The weighting solve therefore needs the true $r$ (and the
+board's back-plane), whatever charge sits on the surface.
+\end{itemize}
+The stepper needs only to resolve the field that it is given. Near the pads
+that means a field representation much finer than the 0.1~mm gap structure,
+not a higher-order integrator.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-gap-centre.pdf}
+\caption{Drift lines through one gap in the plane $z = 0$ through the pad
+centres, for the three models of the region under the pads, coloured by drift
+time from $y = 12.5$~mm. Pads are dark, the PCB tan; $\times$ marks a landing on
+the PCB surface. Thin lines start at $y = 12.5$~mm; thick lines pass through
+the gap at mid-thickness, densely near its midline.}
+\label{fig:pixel-gap-centre}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.62\textwidth]{pixel-gap-deep.pdf}
+\caption{Free space under the pads, $z = 0$: how far below the pad plane the
+lines through the gap go before they return onto the undersides.}
+\label{fig:pixel-gap-deep}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-gap-corner.pdf}
+\caption{Lines launched along $z = 1.8$~mm, 0.1~mm inside the pads' edges,
+where the rounded corners trim each pad to $|x| \le 1.765$~mm. Top: the paths
+projected on the $(x, y)$ plane. The solid pad is its extent at $z = 1.8$~mm;
+the hatched part is the corner's projection, pad that exists only at smaller
+$|z|$. Bottom: the same paths in plan view, with the pad outlines and landing
+points.}
+\label{fig:pixel-gap-corner}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-gap-precision.pdf}
+\caption{Left and centre: the free-space lines through the gap traced on the
+exact field with two step sizes, on a lattice twice as coarse, and on
+pochoir's 0.1~mm voxels with fine and coarse steps; the landing point is
+measured round the pad edge from the top face, down the side and in along the
+underside. Right: drift time from $y = 12.5$~mm against where the line crosses
+the gap, for the three models.}
+\label{fig:pixel-gap-precision}
+\end{figure}
+
+}{}
+
+\IfFileExists{figs/pixel-rado.tex}{
+\subsection{Against a pochoir solve with a PCB}
+\label{sec:pixel-rado}
+
+A later pochoir calculation by R.~Fan adds the PCB and uses the LArPix-v2a
+pad design. It is reproduced here from its store and its source:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lp{0.74\textwidth}@{}}
+\toprule
+pads & 3.5 mm squares, corners rounded at 0.7 mm radius, 4.4 mm pitch; three voxels thick with their tops at $y = 10.0$ mm \\
+PCB & a no-flux surface: on the pad-top plane, the gap nodes are mirrored so that $\partial V/\partial y = 0$ there; no permittivity; in both solves \\
+drift solve & one pitch, periodic sides, cathode $-7500$ V at $y = 160.0$ mm \\
+weighting solve & $5\times5$ pads, centre pad at 1; far face grounded at $y = 159.9$ mm; zero-slope sides \\
+drift & BNL mobility at 87 K, launched at $y = 159.9$ mm on a 0.1 mm grid, linear field interpolation \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+This is the charged-PCB model of Sec.~\ref{sec:pixel-gap} with the pads flush
+with the insulator. In firep it is the $r = 0$ slab with one pad sheet on its
+surface, used for both solves: zero slope below and the far face fixed. The fits
+reach \radoDRms~V rms (at most \radoDMax~V) for the drift cell and
+\radoWFRms{} (at most \radoWFMax) for the $5\times5$ weighting domain.
+
+\paragraph{Agreement.} The uniform field far from the pads is \radoEOurs{}
+against \radoEPochoir~V/mm, and the drift reaches 20~mm above the pads at
+\radoTwentyOurs~$\mu$s against \radoTwentyP. The drift potentials differ by
+\radoDriftDiffNear~V rms 0.2~mm above the pads and \radoDriftDiffBulk~V at
+5~mm. The weighting potential above the sensing pad is \radoAxisNearOurs{}
+against \radoAxisNearP{} 0.1~mm up and \radoAxisTwoOurs{} against
+\radoAxisTwoP{} at 2~mm. Over the interior of the pad the induced currents agree
+to \radoInteriorRms\% of the peak, and the centre launch peaks at
+\radoCentrePeakOurs{} against \radoCentrePeakP~e/$\mu$s
+(Fig.~\ref{fig:pixel-rado-currents}). The 99\% collection times span
+\radoColMinOurs--\radoColMaxOurs~$\mu$s here and \radoColMinP--\radoColMaxP~$\mu$s
+in pochoir (Fig.~\ref{fig:pixel-rado-dispersion}). With the PCB modelled, the
+two calculations now agree on the time dispersion to 0.1~$\mu$s. As before,
+the pulse from the gap crossing is sharper here, \radoCornerPeakOurs{} against
+\radoCornerPeakP~e/$\mu$s, because the voxels smear it.
+
+\paragraph{The far weighting field is unconverged.} With zero-slope sides and
+PCB surface and a grounded far face, Gauss's law makes the plane-averaged
+weighting potential fall linearly with height above the pads. Here it does, at
+\radoSlopeOurs~per mm. pochoir's plane average falls at \radoSlopeTwentyP~per
+mm at 20~mm and \radoSlopeOneFiftyP~per mm at 150~mm, and 90~mm above the pads
+it is \radoMeanHundredP{} against \radoMeanHundredOurs{}
+(Fig.~\ref{fig:pixel-rado-weight}). The solve stopped when the largest change
+per Jacobi sweep fell below $2\times10^{-8}$. For the slowest mode of a
+1600-layer grid, one sweep removes only about $2\times10^{-7}$ of that mode's
+error, so the stopping rule permits errors up to about 0.1. The near field,
+which shapes the pulses, is unaffected. The far field sets the slow induction
+of distant launches: two pads away the currents differ at the tens-of-percent
+level (Fig.~\ref{fig:pixel-rado-currents}).
+
+\paragraph{Domain size, and the fix that followed.} A $9\times9$ weighting
+solve of the same model changes the near field little (\radoAxisTwoNine{}
+against \radoAxisTwoOurs{} at 2~mm). The far field changes much more
+(\radoAxisTwentyNine{} against \radoAxisTwentyOurs{} at 10~mm), and so does the
+current induced by distant launches: two pads away, its peak is less than half
+the $5\times5$ value. The later pochoir work found the same, and traced it to
+the zero-slope sides of the weighting solve. Mirror walls make a $5\times5$
+patch act like an infinite array of collecting pads, so the weighting potential
+plateaus near the pad-area fraction instead of decaying sideways. That work
+then grounded the side walls. The firep equivalent is a transverse series whose
+modes vanish on the walls, $\cos\big((2m+1)\pi x/L\big)$, still symmetric about
+the centre pad. It is a small change, not yet made.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-rado-currents.pdf}
+\caption{Current induced on the centre pad for six launches in the model with
+the PCB: pochoir (solid), firep with the same $5\times5$ weighting domain
+(dashed) and with a $9\times9$ domain (dotted).}
+\label{fig:pixel-rado-currents}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-rado-weight.pdf}
+\caption{Weighting potential against height, in the model with the PCB. Left:
+the plane average, which Gauss's law makes linear in height; pochoir's
+curvature is an unconverged far field. Right: the potential above the sensing
+pad, with a $9\times9$ domain for comparison.}
+\label{fig:pixel-rado-weight}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-rado-dispersion.pdf}
+\caption{Launches over one quarter of the sensing pad's pitch square, in the
+model with the PCB: the time by which 99\% of the charge is induced, here and
+in pochoir, and the peak current here.}
+\label{fig:pixel-rado-dispersion}
+\end{figure}
+}{}
+
+\IfFileExists{figs/pixel-hybrid.tex}{
+\subsection{The standard design: against the latest pochoir solves}
+\label{sec:pixel-hybrid}
+
+R.~Fan's latest solves of the standard LArPix-v2a pad are the pochoir reference
+for the standard design from here on. There are three, with $5\times5$, $9\times9$
+and $17\times17$ pads in the weighting domain. The model is that of
+Sec.~\ref{sec:pixel-rado}, with two changes. The pads, 3.5~mm with 0.7~mm corner
+radius at 4.4~mm pitch, are three voxels thick about $y = 10.0$~mm, and the
+no-flux PCB surface is on their top plane at $y = 10.1$~mm (the solved potential
+is mirrored there). And each field is solved on two grids and stitched: 0.4~mm
+voxels over the whole 160~mm depth, and 0.1~mm voxels over the first 40~mm, whose
+top face takes its values from the coarse solve. The cathode is at $-7500$~V at
+$y = 160$~mm. In the weighting solve the far face and the bottom face are at 0~V
+and the side walls are zero-slope. In firep this is again the $r = 0$ slab, now
+with the pad sheet at 10.1~mm, and one drift solve serves all three stores. The
+fits reach \hybDRms~V for the drift cell, and \hybFiveRms, \hybNineRms{} and
+\hybSeventeenRms{} for the three weighting domains.
+
+\paragraph{Currents.} Over the sensing pad the currents agree to
+\hybFiveInteriorRms\% of the peak in the $5\times5$ domain and \hybNineInteriorRms\%
+in the $9\times9$ (Fig.~\ref{fig:pixel-hybrid-currents}). The centre launch peaks
+at \hybNineCentrePeakOurs{} against \hybNineCentrePeakP~e/$\mu$s. The slow
+induction on distant pads, which is where the domain size shows, agrees too. Two
+pads away the peak current is \hybFiveTwoAwayOurs, \hybNineTwoAwayOurs{} and
+\hybSeventeenTwoAwayOurs~e/$\mu$s here, and \hybFiveTwoAwayP, \hybNineTwoAwayP{}
+and \hybSeventeenTwoAwayP{} in pochoir, for the three domains. Both calculations
+thus find a large change from $5\times5$ to $9\times9$ and a small one from
+$9\times9$ to $17\times17$. The 99\% collection times over the pad spread by
+\hybNineColSpreadOurs~$\mu$s here and \hybNineColSpreadP~$\mu$s in pochoir. As
+before, the pulse near the gap crossing is sharper here,
+\hybNineCornerPeakOurs{} against \hybNineCornerPeakP~e/$\mu$s, because the
+voxels smear it. The $17\times17$ solve here spreads its modes over a 75~mm
+domain and is the least resolved at the pad: its centre peak,
+\hybSeventeenCentrePeakOurs~e/$\mu$s, is 1\% above the $9\times9$ value.
+
+\paragraph{Fields.} The weighting potential above the sensing pad agrees to
+$10^{-3}$ in all three domains, \hybNineAxisNearOurs{} against
+\hybNineAxisNearP{} 0.1~mm up and \hybNineAxisTwoOurs{} against
+\hybNineAxisTwoP{} at 2~mm for $9\times9$ (Fig.~\ref{fig:pixel-hybrid-weight}).
+The two-grid solve has greatly improved the far field. For $5\times5$ the plane
+average now falls at \hybFiveSlopeTwentyP~per mm at 20~mm and
+\hybFiveSlopeOneFiftyP~per mm at 150~mm, against Gauss's constant
+\hybFiveSlopeOurs. It is not yet converged, and less so the larger the domain:
+for $17\times17$ the slope falls from \hybSeventeenSlopeTwentyP{} to
+\hybSeventeenSlopeOneFiftyP~per mm, against \hybSeventeenSlopeOurs. The
+field magnitude in the lower row of the figure shows this directly: firep's
+plane-averaged field is flat from the pads to the far face, while pochoir's
+is too high below about 20~mm, dips at the stitch of its two grids at 40~mm
+and falls off above. Above the sensing pad the fields agree to within a few
+per cent up to about 20~mm, and firep's then settles onto the plane
+average's constant. The drift
+potential agrees to \hybDriftNear~V rms just above the pads. Higher up, the two
+differ by a nearly uniform offset: \hybDriftBulk~V at 5~mm, \hybDriftStitch~V at
+25~mm and \hybDriftAbove~V at 35~mm, falling to \hybDriftFar~V at 90~mm, out of
+7500~V. At a field of 50~V/mm, 13~V is 0.26~mm of drift. That is the size of the
+shift in pad plane between the grids: on the 0.4~mm grid the pads and the
+insulator occupy the planes 9.6--10.4~mm, and the fine grid takes its top face
+from that coarse solve. The far field is correspondingly \hybEP{} against
+\hybEOurs~V/mm, and the drift reaches 20~mm above the pads at \hybTwentyP{}
+against \hybTwentyOurs~$\mu$s. The near field and the currents are unaffected
+at this level.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-hybrid-currents.pdf}
+\caption{The standard pad: current induced on the centre pad for six launches,
+from R.~Fan's latest pochoir solves (solid) and from firep (dashed), for
+$5\times5$, $9\times9$ and $17\times17$ weighting domains.}
+\label{fig:pixel-hybrid-currents}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-hybrid-weight.pdf}
+\caption{The standard pad: the weighting potential (top) and the magnitude of
+the weighting field (bottom) against height, pochoir (squares) and firep
+(circles, lines), for the three weighting domains. Left: the plane average,
+whose potential Gauss's law makes linear in height and so its field constant.
+Right: above the sensing pad; the inset shows the field above 20~mm, where it
+should meet the plane average's (dotted). Pochoir's fields are central
+differences on its 0.1~mm voxels.}
+\label{fig:pixel-hybrid-weight}
+\end{figure}
+}{}
+
+\IfFileExists{figs/pixel-shapes.tex}{
+\subsection{Pad shape and size}
+\label{sec:pixel-shapes}
+
+The design question is whether the pad's shape and size alone, with no
+focusing grid, can reduce the spread of arrival times between drift paths and
+sharpen the current pulse. Ten pads at 4.4~mm pitch are compared: the
+3.8~mm rounded square of Sec.~\ref{sec:pixels}; flat disks of 3.8, 2.5 and
+1.0~mm diameter; hemispheres of the same three diameters; pixels made of four
+and of five flat 1.1~mm dots ganged together; and a flat ring.
+
+\paragraph{Boundary conditions.} All seven use the treatment of the PCB found in
+Sec.~\ref{sec:pixel-gap}, not pochoir's free space. The drift field is that of
+a charged-up board: the surface between pads, $y = 10.0$~mm, is zero-slope. The
+weighting field has the FR4 dielectric ($\varepsilon_r = 4.4$ against 1.505)
+under the pads and ground 10~mm below them. The rest is as in
+Sec.~\ref{sec:pixels}: cathode at $-7000$~V at $y = 149.9$~mm, a $9\times9$
+weighting domain with a zero-slope far face and sides, and launches at
+$y = 148$~mm. Flat pads are 0.1~mm thick and lie on the board. Hemispheres
+stand on it.
+
+\paragraph{Hemispheres.} A dome is not flat, so its charge cannot be put on
+horizontal sheets at the conductor's own surface. Instead each dome carries a
+stack of six horizontal disk sheets inside it, from its base up to three
+quarters of its radius. Each sheet has 0.8 times the dome's radius at that
+height and a smooth density, $(1 - \rho^2/\rho_k^2)^2$ times low-order
+polynomials, with no edge factor. These sources sit inside the conductor, the
+method of fundamental solutions~\cite{fairweather1998}. The potential outside is
+harmonic by construction and is fitted to the pad voltage at points on the dome
+surface. On a zero-slope board a dome and its mirror image form a whole sphere,
+so there is no edge to resolve, and the fit converges fast. On fresh points of
+the dome surface the drift fit is good to \shapeHemiLDriftRms~V for the
+3.8~mm dome and \shapeHemiSDriftRms~V for the 1.0~mm dome, out of 7000~V. It
+stays at that level when the modes or the number of sheets are doubled. The weighting fits reach \shapeHemiLWeightRms{} and
+\shapeHemiSWeightRms. In the flat-pad solves the same numbers are
+\shapeDiskLDriftRms~V and \shapeDiskLWeightRms{} for the 3.8~mm disk.
+
+\paragraph{The launches.} For each pad, eleven launches run from above the pad
+centre along the diagonal to the corner shared with its three neighbours. The
+last of them starts exactly over that corner, a stagnation point on the charged
+board, and is never collected; diffusion would share it among the four pads.
+The average response is taken over launches on a 0.05~mm grid covering the
+pitch square above the pad. By symmetry one eighth of the square is traced,
+990 launches, weighted to stand for the whole square. Dispersion is measured by
+the spread of the time by which 99\% of each launch's charge is induced: its
+area-weighted rms over the square, and the width that holds 90\% of the square.
+The full range is not used, because launches ever closer to the shared corner
+come ever closer to its stagnation point and take ever longer.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+pad & 99\% time, rms & 90\% width & average peak & single-launch peaks \\
+ & ($\mu$s) & ($\mu$s) & (e/$\mu$s) & (e/$\mu$s) \\
+\midrule
+3.8 mm rounded square & \shapeSqSd & \shapeSqNinety & \shapeSqAvgPeak & \shapeSqPeakMin--\shapeSqPeakMax \\
+3.8 mm flat disk & \shapeDiskLSd & \shapeDiskLNinety & \shapeDiskLAvgPeak & \shapeDiskLPeakMin--\shapeDiskLPeakMax \\
+2.5 mm flat disk & \shapeDiskMSd & \shapeDiskMNinety & \shapeDiskMAvgPeak & \shapeDiskMPeakMin--\shapeDiskMPeakMax \\
+1.0 mm flat disk & \shapeDiskSSd & \shapeDiskSNinety & \shapeDiskSAvgPeak & \shapeDiskSPeakMin--\shapeDiskSPeakMax \\
+3.8 mm hemisphere & \shapeHemiLSd & \shapeHemiLNinety & \shapeHemiLAvgPeak & \shapeHemiLPeakMin--\shapeHemiLPeakMax \\
+2.5 mm hemisphere & \shapeHemiMSd & \shapeHemiMNinety & \shapeHemiMAvgPeak & \shapeHemiMPeakMin--\shapeHemiMPeakMax \\
+1.0 mm hemisphere & \shapeHemiSSd & \shapeHemiSNinety & \shapeHemiSAvgPeak & \shapeHemiSPeakMin--\shapeHemiSPeakMax \\
+four 1.1 mm dots & \shapeQuadSd & \shapeQuadNinety & \shapeQuadAvgPeak & \shapeQuadPeakMin--\shapeQuadPeakMax \\
+five 1.1 mm dots & \shapeQuintSd & \shapeQuintNinety & \shapeQuintAvgPeak & \shapeQuintPeakMin--\shapeQuintPeakMax \\
+3.3/1.1 mm ring & \shapeRingSd & \shapeRingNinety & \shapeRingAvgPeak & \shapeRingPeakMin--\shapeRingPeakMax \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{What decides the dispersion.} The rounded square has the smallest
+spread by a wide margin, \shapeSqSd~$\mu$s rms, and the tallest average pulse
+(Figs.~\ref{fig:pixel-shapes-square}--\ref{fig:pixel-shapes-summary}). Over a
+charged board an electron that misses the pad must travel sideways, in the weak
+field just above the insulator, until it reaches a conductor. The time that
+takes grows with the distance from where it arrives at the pad plane to the
+nearest pad edge. The square covers the most of the cell, and its farthest
+point, the shared corner, is only 0.59~mm from a pad's rounded corner. A disk of the same
+width leaves the corners of the cell bare, 1.21~mm from its edge, and its
+spread more than doubles. Smaller disks leave more bare board, and the spread
+grows steadily, to \shapeDiskSSd~$\mu$s rms for 1.0~mm.
+
+A hemisphere adds a second, geometric spread. Its top stands a radius above
+the board, so launches over the pad centre are intercepted up to a radius
+earlier than launches that reach the base, about 1.2~$\mu$s earlier for the
+3.8~mm dome. Every hemisphere spreads the arrivals by about
+\shapeHemiMSd~$\mu$s rms, and all three have the lowest average pulses of the
+seven. For the smallest dome the height effect is small, but that pad also
+leaves the most board bare.
+
+\paragraph{Sharp single pulses, broad average.} Shrinking the pad sharpens each
+launch's pulse. The 1.0~mm disk peaks at up to \shapeDiskSPeakMax~e/$\mu$s,
+because the electron's last approach converges on a small conductor. But the
+launches arrive over a longer time, so the average over the square falls. For
+a single pad per pixel the two goals of the design study pull in opposite
+directions, and over a charged board the full-coverage square is the best of
+the single pads for dispersion and for the average pulse.
+
+\paragraph{Four ganged dots.} A pixel can also be several small conductors
+wired together. Four flat dots at $(\pm1.1, \pm1.1)$~mm about the pixel centre
+put every dot of the anode on one 2.2~mm lattice. With 1.1~mm dots the gap
+between neighbouring dots equals their diameter, within a pixel and across its
+boundary alike (Fig.~\ref{fig:pixel-shapes-quad}, left). The drift fit reaches
+\shapeQuadDriftRms~V and the weighting fit \shapeQuadWeightRms: the four dots
+are one electrode, and the same single-layer basis serves.
+
+This pixel gives the tallest and narrowest average pulse of all eight,
+\shapeQuadAvgPeak~e/$\mu$s with a full width at half maximum of
+\shapeQuadFwhm~$\mu$s, against \shapeSqAvgPeak~e/$\mu$s and \shapeSqFwhm~$\mu$s
+for the square. Its single-launch pulses are sharp,
+\shapeQuadPeakMin--\shapeQuadPeakMax~e/$\mu$s, because every electron ends on a
+small conductor. No launch point is more than 1.0~mm from a dot, against
+2.6~mm from the shared corner of its cell to the 1.0~mm disk. The collection
+times spread by \shapeQuadSd~$\mu$s rms, between the 3.8 and 2.5~mm disks and
+three times the square's. The price is set at two stagnation points on the
+board, the shared corner and now also the pixel centre between its own dots.
+A launch 0.02~mm off the centre creeps for 1.7~$\mu$s before it reaches a dot
+(Fig.~\ref{fig:pixel-shapes-quad}, centre). Diffusion would move such electrons
+off the stagnation point sooner. Because the four dots are ganged, the charge
+they lose to one another stays on the pixel.
+
+\paragraph{Five dots, and a ring.} Two variants test that reading. The first
+adds a fifth 1.1~mm dot at the pixel centre, which removes the central
+stagnation point; the centre dot's gap to the others is $1.1\sqrt2 - 1.1
+\approx 0.46$~mm. The second is a flat ring. Along the axes through the pixel
+centres a ring of outer and inner radii $r_o$ and $r_i$ is conductor over
+$2(r_o - r_i)$ of each 4.4~mm pitch, and neighbouring rings are $4.4 - 2r_o$
+apart. Half conductor and a gap equal to the hole give $r_o - r_i = 1.1$~mm and
+$r_o + r_i = 2.2$~mm: a ring of 3.3~mm outside and 1.1~mm inside diameter, with
+1.1~mm gaps (Figs.~\ref{fig:pixel-shapes-quint} and \ref{fig:pixel-shapes-ring}).
+The fits reach \shapeQuintDriftRms~V and \shapeQuintWeightRms{} for the five
+dots and \shapeRingDriftRms~V and \shapeRingWeightRms{} for the ring.
+
+The fifth dot does what it was put there for: the launch over the pixel centre
+is now collected at once, not after a 1.7~$\mu$s creep. It changes the spread
+little, \shapeQuintSd{} against \shapeQuadSd~$\mu$s rms, because the late
+arrivals near the shared corner remain. And it lowers the average pulse, to
+\shapeQuintAvgPeak~e/$\mu$s with a \shapeQuintFwhm~$\mu$s width, against
+\shapeQuadAvgPeak{} and \shapeQuadFwhm. Electrons over the centre now arrive a
+little earlier than those that go to the corner dots, and the average spreads
+in time. The ring behaves like a single pad with a stagnation point in its
+hole: a spread of \shapeRingSd~$\mu$s rms and an average peak of
+\shapeRingAvgPeak~e/$\mu$s, both worse than the square's. Of these three
+multi-part designs, the four-dot pixel remains the one whose average pulse
+beats the square.
+
+So splitting the pad into dots trades a little dispersion for a markedly
+sharper average response, the first design here to improve on the square's
+average pulse. The dot size and lattice are free parameters, and a finer
+lattice of smaller dots would shorten the longest sideways path further. The
+focusing grid, which brings electrons to the pads without making them travel
+over bare board, remains the other route. It is not studied here.
+
+\paragraph{Caveats.} The weighting solve's zero-slope far face and sides keep a
+plateau of about 0.012, so each collected launch induces
+\shapeSqCollected~e rather than 1 (Sec.~\ref{sec:pixels}); grounded walls would
+remove it (Sec.~\ref{sec:pixel-rado}). The FR4 permittivity at 87~K and the
+10~mm board are assumptions. The launches do not diffuse, which would smooth
+the single-launch pulses. The largest hemisphere's currents carry a ripple of a
+few percent before arrival, whose cause is not yet traced.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.75\textwidth]{pixel-shapes-square.pdf}
+\caption{The 3.8~mm rounded square over a charged PCB: currents on the pad from
+eleven launches along the diagonal, from over the centre (dark) to the shared
+corner (light, dotted: never collected), and the average over launches spread
+uniformly over the pitch square (black).}
+\label{fig:pixel-shapes-square}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-shapes-waveforms.pdf}
+\caption{As Fig.~\ref{fig:pixel-shapes-square}, for flat disks (top) and
+hemispheres (bottom) of 3.8, 2.5 and 1.0~mm diameter, on a common scale.}
+\label{fig:pixel-shapes-waveforms}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-shapes-quad.pdf}
+\caption{The four-dot pixel. Left: the layout, four ganged 1.1~mm dots per
+4.4~mm pixel on a uniform 2.2~mm lattice, with the diagonal launch line.
+Centre: currents on the pixel from the diagonal launches, the first nudged
+0.02~mm off the pixel centre's stagnation point, and the average over the
+pitch square. Right: that average beside those of the 3.8~mm square and the
+1.0~mm disk.}
+\label{fig:pixel-shapes-quad}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-shapes-quint.pdf}
+\caption{As Fig.~\ref{fig:pixel-shapes-quad}, for the five-dot pixel: the
+four-dot pattern with a fifth 1.1~mm dot at the pixel centre. The first
+diagonal launch starts over the centre dot.}
+\label{fig:pixel-shapes-quint}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-shapes-ring.pdf}
+\caption{As Fig.~\ref{fig:pixel-shapes-quad}, for a flat ring of 3.3~mm outer
+and 1.1~mm inner diameter. Along the axes through the pixel centres the gap
+between rings equals the hole and the line is half conductor. The first
+diagonal launch is nudged 0.02~mm off the stagnation point in the hole.}
+\label{fig:pixel-shapes-ring}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-shapes-summary.pdf}
+\caption{Left: the response averaged over the pitch square for the pads of
+Sec.~\ref{sec:pixel-shapes} and the nominal grid of Sec.~\ref{sec:pixel-grid}
+(drift field held); the grid variants appear as points.
+Centre: its peak against the rms spread of the 99\% collection time. Right: the
+sharpest single-launch pulse against the width that holds 90\% of the 99\%
+times.}
+\label{fig:pixel-shapes-summary}
+\end{figure}
+}{}
+
+\IfFileExists{figs/pixel-shapes.tex}{
+\subsection{A focusing grid}
+\label{sec:pixel-grid}
+
+The other route to the design goals is a second electrode: a grid held just
+above the pads, with round through-holes centred over them, biased so that the
+field lines pass through the holes to the pads. The nominal design puts a thin
+grid 3.2~mm above the pads' top faces, with 1.9~mm radius holes, 2000~V below the
+pads. It sits over the standard 3.5~mm pad with 0.7~mm corners, 0.1~mm thick on
+the charged board, with FR4 under the pads and a $9\times9$ weighting domain, as
+in Sec.~\ref{sec:pixel-shapes}. The same pad without a grid is the reference.
+
+\paragraph{The drift field above the grid is held.} The nominal drift field,
+500~V/cm, is a hard limit: a detector can run lower but not easily higher. With
+the cathode fixed, a grid 2000~V below the pads lowers the field above it, to
+about 37~V/mm for the nominal design, so the grid's own bias must make up
+the difference. Only potential differences matter, so each grid design here
+holds the field above the grid at the no-grid value, 50.05~V/mm. For the nominal
+grid that is a cathode at $-8837$~V with the grid at $-2000$~V and the pads at
+0. Equivalently, the cathode stays at $-7000$~V, the grid is biased to
+$-163$~V and the pads to $+1837$~V. In the weighting solve the grid, like every
+electrode but the sensing pad, is at 0~V. The same designs with the cathode
+fixed at $-7000$~V are kept as a second series, to show what the lower field
+costs.
+
+\paragraph{Implementation.} The grid is one more sheet of the single layer, at
+$y = 13.3$~mm. Its densities are tiles, one per pad cell: the cell outside the
+hole, with the $1/\sqrt{d}$ edge factor at the hole's rim and the same
+polynomial and band terms as the pads, placed on one representative cell of
+each class and symmetrised. The fit has its own nodes on the grid plane, with
+the grid's voltage as their target, beside the pad nodes on the pad planes. The
+tracer stops a path that crosses the grid plane outside a hole. The nominal
+drift fit holds the grid to \shapeGridEfiftyDriftRms~V rms of its 2000~V, the
+pads as before; it is least good for the lowest grid (\shapeGridEfiftyHlowDriftRms~V)
+and the largest holes (1.5~V), whose bars between holes are only 0.2~mm wide.
+The weighting fit reaches \shapeGridEfiftyWeightRms.
+
+\paragraph{Results.} The grid is transparent: in every variant no launch over
+the pitch square ends on it. Against the bare standard pad the nominal grid
+(Fig.~\ref{fig:pixel-shapes-grid}):
+\begin{itemize}
+\item makes every launch's pulse alike, peaking at
+\shapeGridEfiftyPeakMin--\shapeGridEfiftyPeakMax~e/$\mu$s against
+\shapeStdPeakMin--\shapeStdPeakMax~e/$\mu$s without it. The grid shields the
+pad until the electron passes through a hole, and every electron then crosses
+the same strong gap field to the pad;
+\item raises the average pulse a little, to \shapeGridEfiftyAvgPeak{} against
+\shapeStdAvgPeak~e/$\mu$s;
+\item removes the weighting field's far-field plateau from the signal: a
+collected launch induces \shapeGridEfiftyCollected~e against \shapeStdCollected,
+because the grounded grid screens the pad from the drift volume;
+\item but doubles the spread of collection times, to \shapeGridEfiftySd~$\mu$s
+rms against \shapeStdSd, and so widens the average pulse, to
+\shapeGridEfiftyFwhm~$\mu$s at half maximum against \shapeStdFwhm.
+\end{itemize}
+The spread arises above the grid. An electron over a grid bar must move sideways
+to reach a hole, in the weak drift field, and the farther it has to go the
+later it arrives. Below the grid the pulses are nearly identical, so the
+collection itself varies little from launch to launch.
+
+\paragraph{The scan.} One parameter at a time about the nominal design
+(Fig.~\ref{fig:pixel-shapes-gridscan}). With the field above the grid held, the
+grid-to-pad bias hardly changes the spread (\shapeGridEfiftyVlowSd{} and
+\shapeGridEfiftyVhighSd~$\mu$s rms at 1000 and 3000~V), nor does the grid's
+height (\shapeGridEfiftyHlowSd{} and \shapeGridEfiftyHhighSd~$\mu$s at 1.6 and
+4.8~mm). A higher bias or a lower grid does sharpen the pulses: at 1.6~mm the
+average peaks at \shapeGridEfiftyHlowAvgPeak~e/$\mu$s with a
+\shapeGridEfiftyHlowFwhm~$\mu$s width, the tallest of the grid designs. The
+hole size matters most, because it sets how far electrons over the bars must
+travel: the spread is \shapeGridEfiftyRlowSd~$\mu$s rms with 1.5~mm holes and
+\shapeGridEfiftyRhighSd~$\mu$s with 2.1~mm holes. With the cathode fixed
+instead, a more negative grid lowers the field above it further, and the spread
+grows with the bias, to \shapeGridVhighSd~$\mu$s rms at $-3000$~V.
+
+In this model, then, the grid trades time spread for uniform pulses and a
+screened far field. It does not bring the spread below the bare pad's, but its
+largest holes come closest. The next grid parameters to explore follow from
+that: holes as large as the bars allow, and holes shaped like the pads.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-shapes-grid.pdf}
+\caption{The nominal focusing grid over the 3.5~mm standard pad: 3.2~mm above
+the pads, 2000~V below them, 1.9~mm radius holes, with the drift field held at
+500~V/cm above it. Left: the layout; the grid is shaded brown, its holes
+outlined. Centre: currents from the diagonal launches and the average over the
+pitch square. Right: that average beside the bare pad's and others'.}
+\label{fig:pixel-shapes-grid}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-shapes-gridscan.pdf}
+\caption{The grid scan: the spread of 99\% collection times, the peak of the
+average response and the sharpest single-launch pulse, against the grid's bias
+below the pads, its height and its hole radius, one at a time about the nominal
+design. Solid: the drift field held at 500~V/cm above the grid; dashed: the
+cathode fixed at $-7000$~V instead. Horizontal lines: the bare 3.5~mm pad and
+the 3.8~mm square.}
+\label{fig:pixel-shapes-gridscan}
+\end{figure}
+}{}
+
+\IfFileExists{figs/pixel-opt.tex}{
+\subsection{Optimising the grid design by differentiation}
+\label{sec:pixel-opt}
+
+The grid scan of Sec.~\ref{sec:pixel-grid} moves one parameter at a time.
+Because every stage of firep is a torch computation, the design can instead be
+optimised directly: the objective and its gradient with respect to all the
+design parameters come from one forward and one backward pass. This subsection
+sets up that problem for the rounded-square pad with a round-holed grid, and
+solves it.
+
+\paragraph{The problem.} The parameters are
+$\theta = (a, r, h, \Delta V)$: the pad's half-width (its corner radius is
+$0.4a$), the grid's hole radius, its height above the pads, and its bias below
+them. The drift field above the grid is held at 500~V/cm, as in
+Sec.~\ref{sec:pixel-grid}. The objective is the rms duration of the current on
+the pad, averaged over launches spread uniformly over its pitch square, after
+smearing with longitudinal diffusion:
+\begin{equation}
+J(\theta) = \Big[\textstyle\int (t - \bar t)^2\, \bar I_\sigma(t)\,dt \big/ \int \bar I_\sigma(t)\,dt\Big]^{1/2},
+\qquad \bar I_\sigma = G_{\sigma_t} * \sum_i w_i\, I_i(t;\theta).
+\label{eq:pixel-objective}
+\end{equation}
+The kernel $G_{\sigma_t}$ is a Gaussian of rms $\sigma_t = \sqrt{2 D_L t_d}/v_d =
+\optSigmaT~\mu$s, for $D_L = \optDL$~cm$^2$/s over the $t_d = 86~\mu$s drift.
+One smooth number thus covers both goals of the design study. It grows with the
+spread of arrival times between launches and with the width of each launch's
+pulse, and diffusion sets its floor. Minimising it also raises the average
+pulse, whose integral is fixed. Bounds keep at least 0.4~mm between pads and
+across the grid's bars ($1.5 \le a \le 2.0$ and $1.3 \le r \le 2.0$~mm), with
+$1 \le h \le 5$~mm and $500 \le \Delta V \le 3000$~V. A penalty keeps the field
+between grid and pads, $\Delta V/h$, below $E_{\max} = \optEmax$~V/mm. That
+limit is an assumption standing in for the breakdown strength of the gap, and a
+real design would set its own.
+
+\paragraph{A model for the loop.} The full model of Sec.~\ref{sec:pixel-grid}
+takes about 55 minutes per design, most of it in the $9\times9$ weighting solve
+and the 1001 launches. The loop uses a reduced model instead:
+\begin{itemize}
+\item a $5\times5$ weighting domain, adequate for the sensing pad's own current
+(Sec.~\ref{sec:pixels});
+\item coarser grids ($661^2$ and $881^2$ nodes, 60 and 88 modes), with
+\optColsD{} and \optColsW{} basis columns fitted to \optRowsD{} and \optRowsW{}
+nodes;
+\item a single pad sheet flush with the charged board, and a thin grid;
+\item 66 launches on a 0.2~mm grid over one eighth of the pitch square, started
+6~mm above the grid (the field above it is uniform, and the grid screens the
+pad from the rest of the drift);
+\item RK4 in steps of 10~ns over 12~$\mu$s.
+\end{itemize}
+The fits hold the grid to \optNomFitDrift\% of its voltage and the weighting
+potential to \optNomFitWeight.
+
+\paragraph{Differentiating through the model.} Four ideas make the whole
+pipeline differentiable~\cite{griewank2008}.
+\begin{itemize}
+\item \emph{Reverse mode.} Automatic differentiation propagates the derivative
+of one output, $J$, back through every operation to all the inputs at once.
+The gradient then costs a small multiple of the forward pass, whatever the
+number of parameters. Finite differences instead need two forward passes per
+parameter.
+\item \emph{The scaling identity.} The pad's and the grid's charge densities
+carry the $1/\sqrt d$ edge singularity, sampled on a fixed grid. Differentiating
+such a sampled density with respect to where its edge sits is ill-posed: the
+naive derivative is a sum of samples of $d^{-3/2}$, which grows without bound as
+the grid is refined, while the true derivative is finite. Instead every density
+is built as an exact scaling about its pad's (or hole's) centre,
+$g(x) = f\big((x - c)/s\big)$ with $s = a$ or $r$. Then
+\begin{equation}
+\frac{\partial S}{\partial s} = \frac{2}{s}\, S
+- \frac{i}{s}\big(k_x \mathcal{F}[\xi\, g] + k_z \mathcal{F}[\zeta\, g]\big),
+\label{eq:scaling-identity}
+\end{equation}
+with $S = \mathcal{F}[g]$ its spectrum and $(\xi, \zeta)$ the offset from the
+centre. That gives the exact derivative from FFTs of regular functions. The
+grid's charge is built from terms of this kind: the cell's tile minus a disk
+scaled by $r$, and bands at the hole's rim scaled by $r$. The bands carry a
+fixed taper $E$ that vanishes on the cell's sides, which adds the regular term
+$\mathcal{F}[f\, \xi\cdot\nabla E]/s$.
+\item \emph{Forward tangents and a linearised fit.} Only three parameters, $a$,
+$r$ and $h$, change the fit's design matrix. So its derivatives with respect to
+them are propagated forward, as three tangent matrices: the columns' own
+derivatives, and the motion of the fit nodes, which scale with the pad or the
+hole. The height enters the slab Green's function analytically. The fit is
+then linearised about the current point, $D(\theta) \approx D + \sum_i \delta\theta_i\,
+\partial_i D$, and solved by regularised normal equations. So the fitted
+coefficients, and everything downstream, are ordinary torch expressions whose
+value and first derivative are exact at the point. The voltages enter the
+targets and the fixed-face value linearly.
+\item \emph{A differentiable drift.} The paths are integrated by RK4 in torch.
+A landing is interpolated to the board's surface, so that the landing point
+depends smoothly on the parameters. The trace is checkpointed in blocks of 40
+steps~\cite{griewank1992}, recomputing the forward states in the backward pass
+to hold the memory to \optPeakGb~GB. The induced charge, the diffusion smearing
+(a convolution) and the objective follow.
+\end{itemize}
+
+\paragraph{What cannot be differentiated.} Two features of the physics defeat
+a pointwise derivative, and each shows up as a failure mode.
+\begin{itemize}
+\item \emph{Stagnation points.} Above the middle of each grid bar there is a
+stagnation point, and a launch placed exactly on it never moves. Near such a
+point, neighbouring paths separate exponentially and so do their sensitivities:
+a launch grid that touched the cell's sides gave gradients of $10^{60}$. The
+launch grid therefore avoids the symmetry lines. As a guard, a path sliding on
+the charged board keeps its dependence on the field but not its chain of
+position sensitivities, as in truncated backpropagation through time; with the
+launch grid used here no path slides.
+\item \emph{Landing events.} Whether a path near the pad's edge lands on the pad
+or on the board beside it flips discretely with $a$ and $r$. With a finite set
+of launches the objective is therefore slightly rough. Automatic differentiation
+gives the derivative of its smooth part, and finite differences depend on their
+step. For $a$ at coarse resolution, central differences range from 0.007 to
+0.021 over steps of 0.005 to 0.05~mm, against 0.020 from the gradient.
+\end{itemize}
+At the nominal design and the loop's resolution, the gradient agrees with
+central differences of step 0.05~mm (50~V) to 2--5\%:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & automatic differentiation & central difference \\
+\midrule
+$\partial J/\partial a$ ($\mu$s/mm) & \optGradA & \optFdA \\
+$\partial J/\partial r$ ($\mu$s/mm) & \optGradR & \optFdR \\
+$\partial J/\partial h$ ($\mu$s/mm) & \optGradH & \optFdH \\
+$\partial J/\partial \Delta V$ ($\mu$s/V) & \optGradV & \optFdV \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{The optimiser.} L-BFGS-B~\cite{byrd1995} is a quasi-Newton method
+with simple bounds. It builds an approximate inverse Hessian from the last few
+gradient differences, so it needs only the objective and its gradient, and it
+converges far faster than gradient descent on a smooth problem. The parameters
+are scaled to $[0, 1]$ over their bounds. Starting from the nominal design, it
+stopped after \optNit{} iterations and \optNfev{} evaluations, \optMinutes~minutes
+in all, when the relative change in $J$ fell below its tolerance
+(Fig.~\ref{fig:pixel-opt}). Several trial points overshot the field limit,
+and the penalty turned them back; the line search recovered each time.
+
+\paragraph{The optimum.} In the reduced model:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & nominal & optimum \\
+\midrule
+pad size $2a$ (mm) & \optNomA & \optOptA \\
+hole radius $r$ (mm) & \optNomR & \optOptR \\
+grid height $h$ (mm) & \optNomH & \optOptH \\
+grid bias $\Delta V$ (V) & \optNomV & \optOptV \\
+grid-to-pad field (V/mm) & \optNomField & \optOptField \\
+$J$, rms duration with diffusion ($\mu$s) & \optNomWidth & \optOptWidth \\
+peak of the average (e/$\mu$s) & \optNomPeak & \optOptPeak \\
+peak / rms duration & \optNomRatio & \optOptRatio \\
+pad capacitance (pF) & \optNomCap & \optOptCap \\
+launches caught by the grid (\%) & 0 & \optCaught \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+The field limit binds: the optimum raises the bias and lowers the grid until
+the gap field reaches $E_{\max}$, because a faster crossing of the gap shortens
+every pulse. It also shrinks the holes. Smaller holes screen the pad better from the
+electron's approach above the grid, and the optimum's average does rise more
+sharply (Fig.~\ref{fig:pixel-opt}, right), which this objective rewards along
+with a small spread. The pad shrinks a little.
+$J$ falls by \optGain\%. That is modest, and it says the nominal design already
+sits near the best that round holes allow under this field limit. With
+$\sigma_t = \optSigmaT~\mu$s of diffusion in $J$, the geometry's own
+contribution, taking the two in quadrature, falls from about 0.49 to
+0.45~$\mu$s.
+
+\paragraph{Validation in the full model.} The optimum was then solved and traced
+in the full model of Sec.~\ref{sec:pixel-grid}: a $9\times9$ weighting domain,
+the finer grids, 0.1~mm pads, launches from 148~mm on a 0.05~mm grid. The same
+objective there is the rms duration of the diffusion-smeared average within
+3~$\mu$s of its peak, which leaves out the far-field induction:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & $J$ ($\mu$s) & smeared peak & single-launch peaks & 99\% times, rms \\
+ & & (e/$\mu$s) & (e/$\mu$s) & ($\mu$s) \\
+\midrule
+3.8~mm square, no grid & \shapeSqWidthDiff & \shapeSqPeakDiff & \shapeSqPeakMin--\shapeSqPeakMax & \shapeSqSd \\
+3.5~mm pad, no grid & \shapeStdWidthDiff & \shapeStdPeakDiff & \shapeStdPeakMin--\shapeStdPeakMax & \shapeStdSd \\
+nominal grid & \shapeGridEfiftyWidthDiff & \shapeGridEfiftyPeakDiff & \shapeGridEfiftyPeakMin--\shapeGridEfiftyPeakMax & \shapeGridEfiftySd \\
+optimised grid & \shapeGridOptWidthDiff & \shapeGridOptPeakDiff & \shapeGridOptPeakMin--\shapeGridOptPeakMax & \shapeGridOptSd \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+The full model confirms the direction and about half the size of the gain: $J$
+falls from \shapeGridEfiftyWidthDiff{} to \shapeGridOptWidthDiff~$\mu$s, and the
+smeared peak rises from \shapeGridEfiftyPeakDiff{} to
+\shapeGridOptPeakDiff~e/$\mu$s. The reduced model predicted \optNomWidth{} to
+\optOptWidth. It also puts the grid in a new light. Once diffusion is included,
+both grid designs beat the bare pads by a wide margin, \shapeGridOptWidthDiff{}
+against \shapeSqWidthDiff~$\mu$s for the best bare pad. The bare pad's response
+carries a long rise as the electron approaches it, and the grid screens that
+rise off. The spread of 99\% collection times, which ignores the approach, ranks
+them the other way, and the optimum widens it slightly, to
+\shapeGridOptSd~$\mu$s rms. Which measure matters depends on how the signal is
+used. The shape of the pulse a readout samples is closer to $J$, and hit timing
+on the collection edge is closer to the spread. The optimiser takes whichever
+objective is given it, so this choice belongs to the detector's use, not to the
+method.
+
+\paragraph{Compute.} On one NVIDIA RTX 4090 (float64, torch 2.6), one
+evaluation of the reduced model with its gradient costs:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+stage & seconds \\
+\midrule
+build both solves' designs and tangents (FFTs) & \optTBuild \\
+linearised fits & \optTFit \\
+trace, induction, smearing, objective (forward) & \optTTrace \\
+backward pass (reverse-mode gradient) & \optTBackward \\
+\midrule
+total, value and 4-parameter gradient & \optTTotal \\
+value alone (forward) & \optForward \\
+gradient by central differences (8 forward passes) & \optFdSeconds \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+Peak GPU memory is \optPeakGb~GB. The backward pass costs about twice the
+forward trace, as reverse mode should with checkpointing. With four parameters
+the gradient already costs less than finite differences, and its cost stays the
+same as parameters are added, while finite differences grow by two forward
+passes per parameter. The whole optimisation, \optNfev{} evaluations, took
+\optMinutes~minutes, about half the time of one design in the full model.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-opt.pdf}
+\caption{Optimising the grid design. Left: the objective, the rms duration of
+the diffusion-smeared average response, at each evaluation, and the best so
+far. Centre: the four parameters, scaled to their bounds. Right: the average
+response of the nominal and the optimised design, before and after diffusion,
+aligned at their peaks.}
+\label{fig:pixel-opt}
+\end{figure}
+}{}
+
+\IfFileExists{figs/pixel-opt.tex}{
+\subsection{The signal induced on neighbours}
+\label{sec:pixel-neighbour}
+
+An electron collected on one pad also induces charge on its neighbours while
+it approaches. The neighbour's charge rises and then returns to zero when the
+electron lands elsewhere: its current is bipolar and integrates to nothing. But
+each pad is read out when its own integrated charge crosses a threshold, and the
+transient can matter. For a track, the neighbour collects its own charge at
+about the same time. A transient coinciding with that collection distorts its
+charge and threshold time. On a neighbour that collects nothing, a rise plus a
+positive noise fluctuation can make it trigger spuriously.
+
+\paragraph{A metric.} The neighbour's charge for an electron collected on the
+centre pad is the neighbour's weighting potential along the path. By
+translation, that is the centre pad's weighting potential along the same path
+shifted by one pitch, so it needs no second trace. The metric $X$ is:
+\begin{enumerate}
+\item that charge, averaged over launches spread uniformly over the collecting
+pad's pitch square (as a track's charge would be);
+\item smeared by the same longitudinal diffusion as $J$;
+\item its peak-to-peak swing within $\pm1.5~\mu$s of the collecting pad's peak,
+which is when a neighbour on the same track collects.
+\end{enumerate}
+It is per electron collected, and computed for the edge and the diagonal
+neighbour. Away from the collection time the neighbour's charge changes slowly,
+and its threshold has long since settled, so the window leaves that out. It also
+leaves out a small baseline that the finite weighting domain's zero-slope walls
+put on the neighbour's charge. With a $9\times9$ domain in place of the $5\times5$
+of the loop, the baseline at the launch height falls from \optDomFiveCombBase\%
+to \optDomNineCombBase\% for the combined optimum below, while $X$ changes from
+\optDomFiveCombXe\% to \optDomNineCombXe\%, and at the nominal design from
+\optDomFiveNomXe\% to \optDomNineNomXe\%. $X$ is differentiable like $J$.
+
+\paragraph{The optimisations.} Two more objectives were optimised from the
+nominal design, under the same bounds and field limit: the neighbour signal
+alone, $X$, and a combined objective that weighs both goals equally at the
+nominal design, $J/J_{\rm nom} + X/X_{\rm nom}$
+(Fig.~\ref{fig:pixel-opt-neighbour}). They took \optCombNfev{} and \optNbrNfev{}
+evaluations, \optCombMinutes{} and \optNbrMinutes~minutes.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & nominal & optimum for $J$ & combined & optimum for $X$ \\
+\midrule
+pad size $2a$ (mm) & \optNomA & \optOptA & \optCombA & \optNbrA \\
+hole radius $r$ (mm) & \optNomR & \optOptR & \optCombR & \optNbrR \\
+grid height $h$ (mm) & \optNomH & \optOptH & \optCombH & \optNbrH \\
+grid bias $\Delta V$ (V) & \optNomV & \optOptV & \optCombV & \optNbrV \\
+grid-to-pad field (V/mm) & \optNomField & \optOptField & \optCombField & \optNbrField \\
+$J$ ($\mu$s) & \optNomWidth & \optOptWidth & \optCombWidth & \optNbrWidth \\
+$X$, edge neighbour (\%) & \optNomXe & \optOptXe & \optCombXe & \optNbrXe \\
+$X$, diagonal neighbour (\%) & \optNomXd & \optOptXd & \optCombXd & \optNbrXd \\
+pad capacitance (pF) & \optNomCap & \optOptCap & \optCombCap & \optNbrCap \\
+launches caught by the grid (\%) & \optNomCaught & \optOptCaught & \optCombCaught & \optNbrCaught \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+The neighbour signal is where the grid pays. The combined optimum lowers the
+grid to \optCombH~mm, narrows its holes to \optCombR~mm and keeps the field at
+its limit. It cuts the edge neighbour's swing from \optNomXe\% to
+\optCombXe\% of the collected charge, nearly sixfold, for a pulse 2\% wider
+than the nominal. Presumably a low grid with small holes screens the neighbours
+from the electron until it is within about a grid height of its pad, so that the
+unscreened part of its approach is short and fast.
+
+The objective for $X$ alone goes further, to \optNbrXe\%, but pays in width,
+\optNbrWidth~$\mu$s. Its holes reach their lower bound, and at
+\optNbrField~V/mm below the grid it begins to lose electrons to it
+(\optNbrCaught\% of the launches). The optimum for $J$ alone, found without regard
+to the neighbours, already lowers $X$ to \optOptXe\% as a side effect of its
+lower grid and smaller holes. The
+evaluations of the two runs trace the trade-off between the goals
+(Fig.~\ref{fig:pixel-opt-neighbour}, right). The combined optimum sits near its
+knee, where $X$ has fallen most of the way and $J$ has barely moved.
+
+\paragraph{Validation in the full model.} The optima were solved and traced
+in the full model, with the neighbour's charge computed from a second trace of
+the 990 face launches. The two models agree on $X$ to a few percent:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & $X$ edge & $X$ diagonal & $J$ & 99\% times, rms & caught by the grid \\
+ & (\%) & (\%) & ($\mu$s) & ($\mu$s) & (\%) \\
+\midrule
+3.8~mm square, no grid & \shapeSqXe & \shapeSqXd & \shapeSqWidthDiff & \shapeSqSd & -- \\
+3.5~mm pad, no grid & \shapeStdXe & \shapeStdXd & \shapeStdWidthDiff & \shapeStdSd & -- \\
+nominal grid & \shapeGridEfiftyXe & \shapeGridEfiftyXd & \shapeGridEfiftyWidthDiff & \shapeGridEfiftySd & \shapeGridEfiftyLost \\
+optimum for $J$ & \shapeGridOptXe & \shapeGridOptXd & \shapeGridOptWidthDiff & \shapeGridOptSd & 0.0 \\
+combined optimum & \shapeGridOptCombXe & \shapeGridOptCombXd & \shapeGridOptCombWidthDiff & \shapeGridOptCombSd & \shapeGridOptCombLost \\
+optimum for $X$ & \shapeGridOptNbrXe & \shapeGridOptNbrXd & \shapeGridOptNbrWidthDiff & \shapeGridOptNbrSd & \shapeGridOptNbrLost \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+A bare pad puts \shapeStdXe\% of the collected charge on each edge neighbour,
+and \shapeStdXd\% on each diagonal one, as a transient around its collection.
+The nominal grid halves that, and the combined optimum brings it to
+\shapeGridOptCombXe\% and \shapeGridOptCombXd\%: about thirteen times less than
+the bare pad on an edge neighbour, and fifteen times less on a diagonal one.
+Its $J$ is \shapeGridOptCombWidthDiff~$\mu$s, still far below the bare pads'.
+What it gives up is the spread of 99\% times, \shapeGridOptCombSd~$\mu$s rms,
+which a low grid with small holes widens, as in Sec.~\ref{sec:pixel-grid}. The
+optimum for $X$ alone loses \shapeGridOptNbrLost\% of its launches to the grid
+in the full model, nearly twice the reduced model's estimate; it is the one design
+here whose transparency the loop's resolution does not capture well.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-opt-neighbour.pdf}
+\caption{The signal induced on neighbours. Left: the charge on the edge
+(solid) and diagonal (dashed) neighbour per electron collected on the centre
+pad, averaged over its pitch square and smeared by diffusion, for the nominal
+design and the three optima, aligned at the collecting pad's peak. Centre: the
+collecting pad's average response. Right: $J$ against the edge neighbour's
+swing $X$ at every evaluation of the combined and the neighbour-only
+optimisations, with the nominal design and the optima.}
+\label{fig:pixel-opt-neighbour}
+\end{figure}
+}{}
+
+\subsection{Next}
+
+Three things follow. The weighting solve should have grounded side walls, as
+the later pochoir work found, which in firep means a transverse series that
+vanishes on the walls. The weighting domain should grow to $17\times17$ to
+confirm that $9\times9$ has converged. And the designs point two ways: finer lattices of ganged dots
+(Sec.~\ref{sec:pixel-shapes}), and grids with larger or pad-shaped holes
+(Sec.~\ref{sec:pixel-grid}).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-drift-slice.pdf}
+\caption{The drift potential and the electron drift lines in the plane through
+the pad centres. Below the pads, the field that leaks through the gaps curls
+back onto their undersides.}
+\label{fig:pixel-drift}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-weight9-slice.pdf}\\[4pt]
+\includegraphics[width=\textwidth]{pixel-weight-height.pdf}
+\caption{Top: the weighting potential of the centre pad, $9\times9$ domain.
+Bottom: the plane-averaged weighting potential and the potential on the axis,
+against height, here and in pochoir. The plateau is what the zero-slope top and
+sides require; pochoir's fall-off is an unconverged far field.}
+\label{fig:pixel-weight}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-currents.pdf}
+\caption{Current induced on the centre pad for six launches: pochoir (solid),
+here with the $9\times9$ weighting domain (dashed) and with the $5\times5$
+domain (dotted). They agree over the pad; at the gap crossing pochoir's pulse
+is smeared by its discretisation; far away the slow induction differs by
+pochoir's unconverged far field, and the $5\times5$ domain's walls are too
+close for the diagonal pad and the one two pads away.}
+\label{fig:pixel-currents}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-table.pdf}
+\caption{The current on the centre pad against launch position along a line
+through it and against time, from pochoir, from firep, and their difference.}
+\label{fig:pixel-table}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{pixel-dispersion.pdf}
+\caption{Launches collected on the centre pad: the time by which 99\% of the
+charge is induced, here and in pochoir, and the peak current here. The late
+and sharp pulses are at the cell edges and corners.}
+\label{fig:pixel-dispersion}
+\end{figure}
+
+\clearpage
