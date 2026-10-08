@@ -612,7 +612,8 @@ significant deviation of the nominal APA from the nominal model.  In the fit
 windows the learned correction trades U ($\lrnomdcjddPriorHoldRelU\% \to
 \lrnomdcjddHoldRelU\%$ held out) against V ($\lrnomdcjddPriorHoldRelV\% \to
 \lrnomdcjddHoldRelV\%$).  It does so by emptying the 0.4 and 0.5 pitch bins
-(Fig.~\ref{fig:paths-lrnom}), which is unphysical.
+(no figure shown; with time nuisances, below, the composition stays near
+the prior), which is unphysical.
 
 \noindent The control teaches two things:
 \begin{itemize}
@@ -624,17 +625,99 @@ windows the learned correction trades U ($\lrnomdcjddPriorHoldRelU\% \to
   very sensitive to the 1--2 tick residual jitter of the measured tracks:
   U leaves 56--76\% there and 3\% with the nuisances.
 \end{itemize}
-Learner~2 therefore needs per-channel (or along-track) time nuisances before
-its per-path content can be trusted.  Until then, its track-level prediction
-is the result: for the bad APA it is robust in both scorings.
+
+\paragraph{Along-track time nuisances.}
+The measured track's drift time wanders from the straight fitted beam by a
+tick or two, like the bends but smaller.  That is a property of a position
+on the track, not of a plane.  Learner~2 therefore gets one smooth function
+$\tau(s)$ per shot (\texttt{learner2\_tn.py}, \texttt{real\_l2\_fit\_tn}):
+\[
+  y_c\bigl(t + \tau(s_c)\bigr) = \sum_k w_k\,S_{kc}(t) + \text{noise}.
+\]
+\begin{itemize}
+\item $\tau(s)$ is estimated on the collection plane, channel by channel, by
+  correlating the data with the current model, then smoothed by a running
+  median along $s$.
+\item It is applied to every plane at each channel's $s$, so plane-to-plane
+  timing (field-response information) stays with the composition.
+\item The fit alternates between $\tau$ and the weights.  The Gram matrices
+  do not depend on $\tau$; only the correlations do.
+\item Every composition scored, including the prior and the held-out
+  evaluations, gets its own $\tau$.
+\item The noise floor of the fit windows is estimated from each channel's
+  window start, which precedes any signal.
+\end{itemize}
+
+\begin{table}[H]
+  \centering
+  \caption{Learner 2 with along-track time nuisances: residual relative to
+    the signal per plane, fitted and held-out shots, with the noise floor
+    of the fit windows.  $\tau_{\mathrm{rms}}$ is the fitted drift-time
+    wander.}
+  \label{tab:realfit-tn}
+  \small
+  \begin{tabular}{@{}llrrrrrr@{}}
+    \toprule
+    & & \multicolumn{3}{c}{fitted shots} & \multicolumn{3}{c}{held-out shots} \\
+    anode & composition & U & V & W & U & V & W \\
+    \midrule
+    0 (bad) & prior & $\lrbaddcjddTPriorFitRelU$ & $\lrbaddcjddTPriorFitRelV$ & $\lrbaddcjddTPriorFitRelW$
+            & $\lrbaddcjddTPriorHoldRelU$ & $\lrbaddcjddTPriorHoldRelV$ & $\lrbaddcjddTPriorHoldRelW$ \\
+            & \Lfr{2}{\fr{data}} ($\lambda=\lrbaddcjddTFitLambda$) & $\lrbaddcjddTFitRelU$ & $\lrbaddcjddTFitRelV$ & $\lrbaddcjddTFitRelW$
+            & $\lrbaddcjddTHoldRelU$ & $\lrbaddcjddTHoldRelV$ & $\lrbaddcjddTHoldRelW$ \\
+            & noise floor & $\lrbaddcjddTFitFloorU$ & $\lrbaddcjddTFitFloorV$ & $\lrbaddcjddTFitFloorW$
+            & $\lrbaddcjddTHoldFloorU$ & $\lrbaddcjddTHoldFloorV$ & $\lrbaddcjddTHoldFloorW$ \\
+    2 (control) & prior & $\lrnomdcjddTPriorFitRelU$ & $\lrnomdcjddTPriorFitRelV$ & $\lrnomdcjddTPriorFitRelW$
+            & $\lrnomdcjddTPriorHoldRelU$ & $\lrnomdcjddTPriorHoldRelV$ & $\lrnomdcjddTPriorHoldRelW$ \\
+            & \Lfr{2}{\fr{data}} ($\lambda=\lrnomdcjddTFitLambda$) & $\lrnomdcjddTFitRelU$ & $\lrnomdcjddTFitRelV$ & $\lrnomdcjddTFitRelW$
+            & $\lrnomdcjddTHoldRelU$ & $\lrnomdcjddTHoldRelV$ & $\lrnomdcjddTHoldRelW$ \\
+            & noise floor & $\lrnomdcjddTFitFloorU$ & $\lrnomdcjddTFitFloorV$ & $\lrnomdcjddTFitFloorW$
+            & $\lrnomdcjddTHoldFloorU$ & $\lrnomdcjddTHoldFloorV$ & $\lrnomdcjddTHoldFloorW$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\noindent On the bad APA the nuisances take out the timing part of the
+residual.  U falls to $\lrbaddcjddTFitRelU\%$ (it was
+$\lrbaddcjddFitRelU\%$), with $\tau_{\mathrm{rms}} = \lrbaddcjddTFitTauRms$
+ticks.  The correction is the same as without them:
+\begin{itemize}
+\item held-out W falls from $\lrbaddcjddTPriorHoldRelW\%$ to
+  $\lrbaddcjddTHoldRelW\%$, against a noise floor of
+  $\lrbaddcjddTHoldFloorW\%$;
+\item the bin weights are $\lrbaddcjddTFitSumA$, $\lrbaddcjddTFitSumB$,
+  $\lrbaddcjddTFitSumC$, $\lrbaddcjddTFitSumD$, $\lrbaddcjddTFitSumE$ and
+  $\lrbaddcjddTFitSumF$, again depleted near half pitch;
+\item re-simulated, the learned response scores W $\shdcjddLtwotWRes\%$ in
+  the shape comparison, with W$-$V timing $\tmdcjddLtwotWV$ ticks.
+\end{itemize}
+The W correction is therefore robust to how the track's timing is treated.
+V stays above its floor (about 18\% against 6--8\%).  Neither per-channel
+amplitudes nor unsmoothed $\tau$ reduce that, so it is a remaining shape
+difference in the collection signal over these long windows.  The shape
+comparison, with $\pm40$-tick windows, does not see it.
+
+On the control the nuisances expose a different problem.  $\tau$ comes from
+W, the collection plane, and with it U gets worse (residual about 100\%).
+In the data, U lags W by about 3.5 ticks more than \fr{P-nom} or \Gnom\
+predict (Table~\ref{tab:timing}).  That lag correlates with the track's
+slope across the wires (correlation $\tmdcjddPnomCtrlUCorr$), which is the
+signature of a misplaced beam (Sec.~\ref{sec:trackfit}), not of the field.
+The control's beams are the bad APA's fits extrapolated into anode~2.  The
+regularisation then keeps the control's composition at its prior
+($\lambda = \lrnomdcjddTFitLambda$; weights $\lrnomdcjddTFitSumA$ to
+$\lrnomdcjddTFitSumF$ per bin), which is physical, and the re-simulated
+correction stays at the noise floors in the shape comparison.  A sharper
+control needs the beams fitted on anode~2 itself, with W collection peaks
+and U and V zero crossings.
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=\textwidth]{paths-lrbad-r32933}
   \caption{The bad APA: central-wire currents on W (top) and V (bottom) at the
     six impact positions, for \GbadT, the correction learned from run 32933
-    and its prior \Pbfr{$\vfl$} (firep currents shifted by 3.75\,$\mu$s to
-    Garfield's time origin).}
+    (with along-track time nuisances) and its prior \Pbfr{$\vfl$} (firep
+    currents shifted by 3.75\,$\mu$s to Garfield's time origin).}
   \label{fig:paths-lrbad}
 \end{figure}
 
@@ -642,6 +725,7 @@ is the result: for the bad APA it is robust in both scorings.
   \centering
   \includegraphics[width=\textwidth]{paths-lrnom-r32933}
   \caption{The control (anode 2): as Fig.~\ref{fig:paths-lrbad} for \Gnom,
-    the correction learned from run 32933 and its prior \fr{P-nom}.}
+    the correction learned from run 32933 (with time nuisances; held at its
+    prior by the regularisation) and its prior \fr{P-nom}.}
   \label{fig:paths-lrnom}
 \end{figure}

@@ -856,6 +856,38 @@ azimuth-scan groups, whose x ranges differ by 130 mm, show it at the same x.
   along-track time nuisances in learner 2, and data that sample impacts
   differently (other angles, other periscope, cosmic rays).
 
+### Along-track time nuisances (`learner2_tn.py`, `real_l2_fit_tn`)
+
+- **Model:** y_c(t + τ(s_c)) = Σ w_k S_kc(t), with one smooth τ(s) per shot.
+  τ is estimated on the collection plane by per-channel correlation with the
+  current model, then smoothed by a running median over ±7 channels in s.
+  It is applied to every plane at each channel's s, so plane-to-plane timing
+  stays with the FR.
+- **Fit:** alternates τ and NNLS (4 iterations); the Gram matrices do not
+  depend on τ. Every scored composition, including the prior and held-out
+  evaluations, gets its own τ.
+- **Noise floor:** estimated from each window's first 40 ticks, which
+  precede the signal. The windows' floors are high: the bad APA's W 49–55%,
+  V 6–8%.
+- **Data:** `real_l2_data.py` also stores padded windows (±8 ticks) and each
+  channel's s.
+- **Bad APA (λ = 0.03):**
+  - τ_rms 1.33 ticks;
+  - U 21→10% (floor 3%), V about 18–20% (floor 6–8%), held-out W 105→69%
+    (floor 49%);
+  - weights 1.13, 1.31, 1.08, 0.66, 0.67, 0.40, much as without τ, so the W
+    correction is robust;
+  - re-simulated L2T scores W 41.9% in the shape comparison, W−V −0.14 tick.
+  - V's excess is not timing (unsmoothed τ gives the same) and not amplitude
+    (per-channel amplitudes take it only to 18%): it is a remaining
+    collection-shape difference over long windows.
+- **Control:** U gets worse with τ from W (about 100%). In the data, U lags W
+  by about 3.5 ticks relative to P-nom and G-nom, correlated with the
+  track's slope (−0.5), which means the beams extrapolated into anode 2 are
+  misplaced. λ = 1 holds the composition at the prior (weights 0.76–0.97).
+  **Next: fit the beams on anode 2 itself** (track_fit with W collection
+  peaks and U/V zero crossings) before the control can test corrections.
+
 ### Laser run conditions and quality categories (pending, from David Rivera)
 
 Some runs had **intentionally changing laser conditions**: attenuation,

@@ -65,6 +65,8 @@ rule note:
         f"{FIGS}/l2r-lrnom-r32933.tex",
         f"{FIGS}/paths-lrbad-r32933.tex",
         f"{FIGS}/paths-lrnom-r32933.tex",
+        f"{FIGS}/l2t-lrbad-r32933.tex",
+        f"{FIGS}/l2t-lrnom-r32933.tex",
         f"{FIGS}/fr-frgb.tex",
         f"{FIGS}/laser-coverage.tex",
         f"{FIGS}/firep-landing.tex",
@@ -1007,7 +1009,8 @@ rule real_depos:
 REAL_FR = {"G-nom": GOOD, "G-bad": UNTUNED, "G-bad-T": BAD,
            "P0": f"{R}/prior/vw0.json.bz2", "Pfloat": f"{R}/prior/vwfloat.json.bz2",
            "Pbfloat": f"{R}/prior/vwfloatm4.71b.json.bz2",
-           "L2": "runs/real/{run}/l2/lrbad/learned.json.bz2"}     # learned from the run itself
+           "L2": "runs/real/{run}/l2/lrbad/learned.json.bz2",      # learned from the run itself
+           "L2T": "runs/real/{run}/l2/lrbad/learned-tn.json.bz2"}  # ... with time nuisances
 
 
 def real_fr(run, fr, table=None):
@@ -1401,6 +1404,57 @@ rule real_l2_fit:
         " && cp {params.d}/l2-{params.t}Fit.pdf {output.pdf}"
 
 
+# The same fits with along-track time nuisances tau(s) (learner2_tn.py): the
+# measured track's drift time wanders by a tick or two; one smooth tau(s)
+# per shot, from the collection plane, moves every plane's data.
+rule real_l2_fit_tn:
+    input:
+        data=f"{R}/real/{{run}}/l2/{{tag}}/data.npz",
+        fit=f"{R}/real/{{run}}/l2/{{tag}}/windows-fit.npz",
+        hold=f"{R}/real/{{run}}/l2/{{tag}}/windows-hold.npz",
+        cols=f"{R}/real/{{run}}/l2/{{tag}}/columns.json",
+        prior=f"{R}/real/{{run}}/l2/{{tag}}/prior-weights.json",
+        script="scripts/learner2_tn.py",
+    output:
+        weights=f"{R}/real/{{run}}/l2/{{tag}}/weights-tn.json",
+        tex=f"{FIGS}/l2t-{{tag}}-{{run}}.tex",
+        pdf=f"{FIGS}/l2t-{{tag}}-{{run}}.pdf",
+    log:
+        f"{R}/logs/real_l2_fit_tn-{{run}}-{{tag}}.txt",
+    params:
+        d=lambda w: RL2(w.run, w.tag),
+        coll=lambda w: "V" if REAL_L2[w.tag]["anode"] == 0 else "W",
+        t=lambda w: w.tag + real_tag(w.run)[2:] + "T",
+    shell:
+        "{ENV}; L2=\"{PY} {input.script} {input.data}\";"
+        " C=\"--columns {input.cols} --collection {params.coll} --balance\";"
+        " $L2 {input.fit} {params.d} --tag {params.t}Fit $C --weights-out {output.weights}"
+        " --prior-weights {input.prior} --lams {REAL[l2_lams]} --hold-windows {input.hold} > {log}"
+        " && $L2 {input.hold} {params.d} --tag {params.t}Hold $C --weights-in {output.weights}"
+        " --weights-out {params.d}/wt-hold.json >> {log}"
+        " && $L2 {input.fit} {params.d} --tag {params.t}PriorFit $C --weights-in {input.prior}"
+        " --weights-out {params.d}/wt-pf.json >> {log}"
+        " && $L2 {input.hold} {params.d} --tag {params.t}PriorHold $C --weights-in {input.prior}"
+        " --weights-out {params.d}/wt-ph.json >> {log}"
+        " && cat {params.d}/l2-{params.t}Fit.tex {params.d}/l2-{params.t}Hold.tex"
+        " {params.d}/l2-{params.t}PriorFit.tex {params.d}/l2-{params.t}PriorHold.tex > {output.tex}"
+        " && cp {params.d}/l2-{params.t}Fit.pdf {output.pdf}"
+
+
+rule real_l2_learned_fr_tn:
+    input:
+        fine=lambda w: f"{FR_}/resp/response-{REAL_L2[w.tag]['basis']}.npz",
+        weights=f"{R}/real/{{run}}/l2/{{tag}}/weights-tn.json",
+        cfg=FDRIFT,
+        script="scripts/component_fr.py",
+        helper="scripts/firep_to_wct.py",
+    output:
+        f"{R}/real/{{run}}/l2/{{tag}}/learned-tn.json.bz2",
+    shell:
+        "{ENV}; {PY} {input.script} {input.fine} {output} --config {input.cfg}"
+        " --weights {input.weights}"
+
+
 rule real_l2_learned_fr:
     input:
         fine=lambda w: f"{FR_}/resp/response-{REAL_L2[w.tag]['basis']}.npz",
@@ -1418,7 +1472,7 @@ rule real_l2_learned_fr:
 # The learned responses path by path, beside their priors and Garfield.
 rule real_l2_paths:
     input:
-        learned=f"{R}/real/{{run}}/l2/{{tag}}/learned.json.bz2",
+        learned=f"{R}/real/{{run}}/l2/{{tag}}/learned-tn.json.bz2",
         prior=lambda w: REAL_L2[w.tag]["prior_fr"],
         garfield=lambda w: BAD if w.tag == "lrbad" else GOOD,
         script="scripts/path_compare.py",
@@ -1468,7 +1522,8 @@ rule real_depos_fit_ctrl:
 
 
 CTRL_FR = {"G-nom": GOOD, "P-nom": f"{R}/prior/vw820m4.71b.json.bz2",
-           "L2-nom": "runs/real/{run}/l2/lrnom/learned.json.bz2"}
+           "L2-nom": "runs/real/{run}/l2/lrnom/learned.json.bz2",
+           "L2T-nom": "runs/real/{run}/l2/lrnom/learned-tn.json.bz2"}
 
 
 rule real_sim_fit_ctrl:

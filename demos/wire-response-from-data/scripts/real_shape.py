@@ -59,7 +59,7 @@ from rawdata import masked_rows, PLANES, RealFrames, Aligner, sim_frame, best_la
 
 LETTERS = {"G-nom": "Gnom", "G-bad": "Gbad", "G-bad-T": "GbadT", "P0": "Pzero",
            "Pfloat": "Pfloat", "Pbfloat": "Pbfloat", "L2": "Ltwo", "P-nom": "Pnom",
-           "L2-nom": "Ltwonom"}
+           "L2-nom": "Ltwonom", "L2T": "Ltwot", "L2T-nom": "Ltwotnom"}
 
 
 def lag_scan(d, m, lag, up=10):
