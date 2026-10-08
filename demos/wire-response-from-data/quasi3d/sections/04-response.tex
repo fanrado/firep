@@ -34,22 +34,55 @@ book-keeping of the landing of Sec.~\ref{sec:landing}.
 \item \emph{Bad APA, W floating.}  No net charge in either model, as it
   should be.  At $V_W = 0$, aligned W collection is 1 in two narrow bands.
   The slices spread it to 0.1--0.15\,e at every W impact.
-\item \emph{Good APA, W.}  The slices move charge to the neighbouring W wire
-  near the cell edge.  An electron starting 0.45 pitch from a W wire is
-  collected by its neighbour roughly half the time.  The crossed 3D model
-  shows the same effect, somewhat weaker.  With nominal biases,
-  \qdMovedCrossed\% of electrons from random starts at the response plane end
-  on a W wire other than the nearest (\qdMovedEdge\% of those starting in the
-  outer tenth of the pitch), against \qdMovedAligned\% in the aligned model.
-  The sum over wires stays one electron.
+\item \emph{Good APA, W.}  On the nearest W wire the net charge falls from 1 to
+  about 0.55\,e over the outer 0.15 pitch of the cell.  The charge is not
+  lost: the dashed curve, the sum over all W wires, stays at one electron at
+  every impact (0.994\,e; the shortfall is the start-height offset described
+  below).  The rest is collected by the \emph{neighbouring} W wire.  The
+  landing plots (Figs.~\ref{fig:average}--\ref{fig:averagev}) cannot show this,
+  because they record which plane an electron ends on, not which wire.  The
+  crossed 3D model shows the same effect, somewhat weaker.  With nominal
+  biases, \qdMovedCrossed\% of electrons from random starts at the response
+  plane end on a W wire other than the nearest (\qdMovedEdge\% of those
+  starting in the outer tenth of the pitch), against \qdMovedAligned\% in the
+  aligned model.
 \end{itemize}
+
+\paragraph{Why the neighbouring wire collects.}  In the aligned model the
+lines $x = \pm p/2$, midway between W wires, are planes of mirror symmetry of
+the whole stack.  Every field line that starts on one side of them ends on
+that side, so an electron always lands on the W wire nearest its start.
+Shifting U and V (slices) or crossing them (3D) breaks that symmetry.
+Passing the U and V grids, an electron is drawn toward the nearest gap of
+each grid, and these gaps no longer sit over the W cell boundary.  The paths
+are deflected sideways by up to about a tenth of a pitch (the paths of
+Fig.~\ref{fig:paths-good} weave visibly through U and V).  The boundary
+between neighbouring W wires' catchments at the response plane therefore
+moves away from $x = \pm p/2$, by an amount that depends on the local U and
+V phase.  Averaged along W, it is smeared over the outer $\sim$0.15 pitch.
+For a W-indexed response this means that the paths starting near the cell
+edge are mixtures of collection on the nearest wire and on its neighbour.
+The aligned model has no such mixtures.
+
+\paragraph{Offsets on the all-wire totals.}  Electrons start at
+$y = 100$\,mm, not at the cathode, and the weighting potential summed over a
+whole plane is not zero there.  A plane's total net charge is therefore its
+summed weighting potential where the electron ends minus its value at the
+start.  That gives the constant offsets of the dashed curves: about
+$-0.09$\,e for U, $-0.02$\,e for V and $-0.006$\,e for W, the same in every
+model.  The nearest-wire curves barely feel it, because a single wire's
+weighting potential at 100\,mm is small.
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=\textwidth]{q3d-fr-charge}
-  \caption{Net induced charge on the nearest wire of each plane against the
-    impact relative to that plane: aligned 2D (points) and phase slices
-    averaged along W (line).}
+  \caption{Net induced charge against the impact relative to each plane's
+    nearest wire.  Aligned 2D: nearest wire (squares) and sum over all wires
+    of the plane (crosses).  Phase slices averaged along W: nearest wire
+    (solid) and sum over all wires (dashed).  Where the nearest-wire charge on
+    the good APA's W falls at the cell edge, the all-wire sum stays at one
+    electron: the neighbouring wire collects it.  The all-wire sums carry a
+    constant offset from starting at $y = 100$\,mm (see text).}
   \label{fig:frcharge}
 \end{figure}
 

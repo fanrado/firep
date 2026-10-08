@@ -141,6 +141,8 @@ def main():
             d3 = data[case]["3d"]
             c = 0.5 * (d3["bins"][1:] + d3["bins"][:-1])
             ax.step(c, d3["charge"][j, k0], where="mid", color=C3D, lw=1.8, label="full 3D")
+            ax.step(c, d3["charge"][j].sum(axis=0), where="mid", color=C3D, lw=1.0, ls="--",
+                    label="full 3D, all wires of the plane")
             for s in PLANES:
                 ax.step(c, data[case][s]["charge"][j, k0], where="mid", color=CSLICE[s], lw=1.0,
                         ls="-" if s == pl else ":", label=f"slices across {NAME[s]}")

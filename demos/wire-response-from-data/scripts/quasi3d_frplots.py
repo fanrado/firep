@@ -118,7 +118,11 @@ def main():
             ax.plot(d["aligned_impact"], d["aligned_integrated"][j, k0], "s", ms=3,
                     color=C_ALIGNED, label="aligned 2D")
             ax.step(centres, d["charge"][j, k0], where="mid", color=C_SLICE, lw=1.4,
-                    label="phase slices, averaged")
+                    label="phase slices, averaged: nearest wire")
+            ax.step(centres, d["charge"][j].sum(axis=0), where="mid", color=C_SLICE, lw=1.0,
+                    ls="--", label="phase slices: all wires of the plane")
+            ax.plot(d["aligned_impact"], d["aligned_integrated"][j].sum(axis=0), "x", ms=3,
+                    color=C_ALIGNED, label="aligned 2D: all wires")
             ax.axhline(0, color="#cccccc", lw=0.6)
             ax.set_title(f"{CASE_TITLE[case]}: {PLANE_NAME[pl]}", fontsize=8)
             ax.spines[["top", "right"]].set_visible(False)
@@ -126,7 +130,7 @@ def main():
                 ax.set_xlabel(f"impact relative to the {PLANE_NAME[pl]} wire [pitch]")
             if j == 0:
                 ax.set_ylabel("net induced charge [e]")
-    axs[0, 0].legend(frameon=False, fontsize=7)
+    axs[-1, 0].legend(frameon=False, fontsize=7, loc="center")
     fig.tight_layout()
     fig.savefig(figs / "q3d-fr-charge.pdf")
     plt.close(fig)
