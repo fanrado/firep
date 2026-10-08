@@ -146,6 +146,11 @@ def main():
                          "instead of fitting it per shot")
     ap.add_argument("--lines", help="take each shot's port and starting direction from this "
                     "track_fit CSV instead of LASER.csv (e.g. the true beams of a simulation)")
+    ap.add_argument("--collection", default="V", help="the collection plane (V on the bad APA, "
+                    "W on a nominal one)")
+    ap.add_argument("--induction", default="U", help="induction planes used, comma separated")
+    ap.add_argument("--offsets", help="fixed hit offsets of the induction planes relative to the "
+                    "collection plane, e.g. U=2.1 or U=1.0,V=3.0 (ticks)")
     ap.add_argument("--free-port", action="store_true",
                     help="fit the port's offset across the beam too (the CSV port may be off)")
     a = ap.parse_args()
@@ -153,8 +158,14 @@ def main():
     store = wmod.load(a.wires)
     segs = segments(store, a.anode)
     plane_of = {0: "U", 1: "V", 2: "W"}
-    U = next(v for k, v in segs.items() if plane_of[k] == "U")
-    V = next(v for k, v in segs.items() if plane_of[k] == "V")
+    byname = {plane_of[k]: v for k, v in segs.items()}
+    COL = byname[a.collection]
+    IND = [(P, byname[P]) for P in a.induction.split(",")]
+    OFFS = dict((kv.split("=")[0], float(kv.split("=")[1])) for kv in a.offsets.split(",")) \
+        if a.offsets else {}
+    if a.duv is not None:
+        OFFS.setdefault(IND[0][0], a.duv)
+    U, V = IND[0][1], COL                                   # for the example figure
     c = laser.read_csv(a.laser)
     lines = None
     if a.lines:
@@ -181,17 +192,16 @@ def main():
         dip0 = np.arcsin(-u0[1])
 
         def port(par):
-            """The port moved by par[4] across the beam: along u x (1,0,0), which has no
+            """The port moved by par[3] across the beam: along u x (1,0,0), which has no
             drift (x) component.  The other port coordinates are not identifiable: a move
             along the beam's (y,z) projection is a slide along the beam plus an x shift,
             which T0 absorbs."""
             u = direction(par[0], par[1])
             e = np.cross(u, [1.0, 0.0, 0.0])
-            return o + par[4] * e / np.linalg.norm(e)
+            return o + par[3] * e / np.linalg.norm(e)
 
         def predict(par, plane):
-            az, dip, T0, dUV, _, _ = par
-            u = direction(az, dip)
+            u = direction(par[0], par[1])
             oo = port(par)
             segs_p, xp = plane
             cr = crossings(segs_p, oo, u)
@@ -200,11 +210,13 @@ def main():
                 return chans, np.array([])
             s = np.array([min(cr[ch]) for ch in chans])
             x = oo[0] + s * u[0]
-            return chans, T0 + (x - xp) / vdt
+            return chans - 2560 * a.anode, par[2] + (x - xp) / vdt     # rows of the anode frame
 
-        # initial T0: align the CSV beam's predicted V ticks with the data's V peaks
-        par = np.array([az0, dip0, 0.0, 0.0, 0.0, 0.0])
-        chV, tV = predict(par, V)
+        # par: az, dip, T0, port offset, then one hit offset per induction plane
+        nI = len(IND)
+        par = np.r_[az0, dip0, 0.0, 0.0, np.zeros(nI)]
+        # initial T0: align the CSV beam's predicted collection ticks with the data's peaks
+        chV, tV = predict(par, COL)
         if len(chV) < 20:
             continue
         best = None
@@ -221,7 +233,7 @@ def main():
         par[2] = best[1]
 
         for half in (60, 20):
-            chV, tV = predict(par, V)
+            chV, tV = predict(par, COL)
             hV = hits(d, sig, k0, chV, tV, half, "peak")
             mV = ~np.isnan(hV)
             if mV.sum() < 20:
@@ -229,52 +241,64 @@ def main():
             selV, yV = chV[mV], hV[mV]
 
             def resid(q3):
-                q = np.array([q3[0], q3[1], q3[2], 0.0, 0.0, 0.0])
-                cV, pV = predict(q, V)
+                q = par.copy()
+                q[:3] = q3
+                q[3] = 0.0
+                cV, pV = predict(q, COL)
                 mapV = dict(zip(cV, pV))
                 r = np.array([yv - mapV.get(ch, np.nan) for ch, yv in zip(selV, yV)])
                 return np.where(np.isnan(r), 50.0, r)
 
             fit = least_squares(resid, par[:3], loss="soft_l1", f_scale=2.0,
                                 x_scale=[0.01, 0.01, 10.0])
-            par = np.array([*fit.x, 0.0, 0.0, 0.0])
+            par[:3] = fit.x
         if mV.sum() < 20:
             continue
-        # add U: mode of residuals around the V-fitted beam, then joint fits
-        chU, tU = predict(par, U)
-        hU = hits(d, sig, k0, chU, tU, a.u_window, "bipolar")
-        mU = ~np.isnan(hU)
-        uspread = float("nan")
-        selU, yU = chU[mU], hU[mU]
-        if mU.sum() >= 10:
-            rU = yU - tU[mU]
-            hist, edges = np.histogram(rU, bins=np.arange(-a.u_window, a.u_window + 4, 4))
-            j = int(np.argmax(hist))
-            par[3] = 0.5 * (edges[j] + edges[j + 1])
-            keep = np.abs(rU - par[3]) < 15
-            selU, yU = selU[keep], yU[keep]
+        # add the induction planes: each offset starts at the mode of its residuals
+        # around the collection-fitted beam, then joint fits
+        sel = {}
+        for j, (P, plane) in enumerate(IND):
+            chI, tI = predict(par, plane)
+            hI = hits(d, sig, k0, chI, tI, a.u_window, "bipolar")
+            mI = ~np.isnan(hI)
+            if mI.sum() < 10:
+                sel[P] = (chI[:0], hI[:0])
+                continue
+            rI = hI[mI] - tI[mI]
+            hist, edges = np.histogram(rI, bins=np.arange(-a.u_window, a.u_window + 4, 4))
+            k = int(np.argmax(hist))
+            par[4 + j] = 0.5 * (edges[k] + edges[k + 1])
+            keep = np.abs(rI - par[4 + j]) < 15
+            sel[P] = (chI[mI][keep], hI[mI][keep])
 
-            def residj(q):
-                cV, pV = predict(q, V)
-                cU, pU = predict(q, U)
-                mV_, mU_ = dict(zip(cV, pV)), dict(zip(cU, pU))
-                r1 = np.array([yv - mV_.get(ch, np.nan) for ch, yv in zip(selV, yV)])
-                r2 = np.array([yu - mU_.get(ch, np.nan) - q[3] for ch, yu in zip(selU, yU)])
-                r = np.concatenate([r1, r2])
-                return np.where(np.isnan(r), 50.0, r)
+        def residj(q):
+            cV, pV = predict(q, COL)
+            mV_ = dict(zip(cV, pV))
+            rr = [np.array([yv - mV_.get(ch, np.nan) for ch, yv in zip(selV, yV)])]
+            for j, (P, plane) in enumerate(IND):
+                cI, pI = predict(q, plane)
+                mI_ = dict(zip(cI, pI))
+                ch_, y_ = sel[P]
+                rr.append(np.array([yi - mI_.get(ch, np.nan) - q[4 + j] for ch, yi in zip(ch_, y_)]))
+            r = np.concatenate(rr)
+            return np.where(np.isnan(r), 50.0, r)
 
-            scale = np.array([0.01, 0.01, 10.0, 5.0, 20.0, 20.0])
-            # stages: the offset free first (it starts at the mode); then, with
-            # --duv, the offset fixed and the port (with --free-port) taking up
-            # the U-V disagreement
-            stages = [[0, 1, 2, 3] + ([4] if a.free_port else [])]
-            if a.duv is not None:
-                stages += [[0, 1, 2] + ([4] if a.free_port else [])] * 2
+        have = [j for j, (P, _) in enumerate(IND) if len(sel[P][0]) >= 10]
+        scale = np.r_[0.01, 0.01, 10.0, 20.0, 5.0 * np.ones(nI)]
+        # stages: the offsets free first (from their modes); then, with fixed
+        # offsets, those fixed and the port (with --free-port) taking up the
+        # disagreement between planes
+        fixed = {j: OFFS[P] for j, (P, _) in enumerate(IND) if P in OFFS}
+        stages = [[0, 1, 2] + [4 + j for j in have] + ([3] if a.free_port else [])]
+        if fixed:
+            stages += [[0, 1, 2] + [4 + j for j in have if j not in fixed]
+                       + ([3] if a.free_port else [])] * 2
+        if have:
             for st, free in enumerate(stages):
-                if len(selU) < 10:
-                    break
-                if a.duv is not None and 3 not in free:
-                    par[3] = a.duv
+                if st > 0:
+                    for j, v in fixed.items():
+                        par[4 + j] = v
+                free = np.array(free)
 
                 def rj(qf, free=free):
                     q = par.copy()
@@ -283,31 +307,45 @@ def main():
 
                 fit = least_squares(rj, par[free], loss="soft_l1", f_scale=2.0, x_scale=scale[free])
                 par[free] = fit.x
-                cU2, tU2 = predict(par, U)
-                hU2 = hits(d, sig, k0, cU2, tU2 + par[3], 20, "bipolar")
-                m2 = ~np.isnan(hU2)
-                if m2.sum() >= 10:
-                    selU, yU = cU2[m2], hU2[m2]
+                for j, (P, plane) in enumerate(IND):
+                    cI2, tI2 = predict(par, plane)
+                    hI2 = hits(d, sig, k0, cI2, tI2 + par[4 + j], 20, "bipolar")
+                    m2 = ~np.isnan(hI2)
+                    if m2.sum() >= 10:
+                        sel[P] = (cI2[m2], hI2[m2])
                 fit = least_squares(rj, par[free], loss="soft_l1", f_scale=2.0, x_scale=scale[free])
                 par[free] = fit.x
-            if len(selU) >= 10:
-                uspread = float(1.4826 * np.median(np.abs(residj(par)[len(selV):])))
-        else:
-            par[3] = float("nan")
-        mU = np.ones(len(selU), bool)
-        cVf, pVf = predict(par, V)
+        rall = residj(par)
+        spreads, nI_hits, off = {}, {}, 0
+        off = len(selV)
+        for j, (P, _) in enumerate(IND):
+            n_ = len(sel[P][0])
+            nI_hits[P] = n_
+            spreads[P] = float(1.4826 * np.median(np.abs(rall[off:off + n_]))) if n_ >= 10 else float("nan")
+            if j not in have:
+                par[4 + j] = float("nan")
+            off += n_
+        cVf, pVf = predict(par, COL)
         mapVf = dict(zip(cVf, pVf))
         r = np.array([yv - mapVf.get(ch, np.nan) for ch, yv in zip(selV, yV)])
         r = np.where(np.isnan(r), 50.0, r)
         u = direction(par[0], par[1])
         op = port(par)
-        rows.append(dict(trigger=trig, ox=op[0], oy=op[1], oz=op[2],
-                         ux=u[0], uy=u[1], uz=u[2], port_shift=par[4],
-                         T0=par[2], dUV=par[3], dUV_spread=uspread, nV=int(mV.sum()), nU=int(mU.sum()),
-                         rms=float(1.4826 * np.median(np.abs(r))),
-                         dang_mrad=float(1e3 * np.arccos(np.clip(u @ u0, -1, 1))),
-                         csv_ux=u0[0], csv_uy=u0[1], csv_uz=u0[2]))
+        P0 = IND[0][0]
+        row = dict(trigger=trig, ox=op[0], oy=op[1], oz=op[2],
+                   ux=u[0], uy=u[1], uz=u[2], port_shift=par[3], T0=par[2],
+                   # compatibility with the anode-0 layout: the first induction plane
+                   dUV=par[4], dUV_spread=spreads[P0], nV=int(mV.sum()), nU=nI_hits[P0],
+                   rms=float(1.4826 * np.median(np.abs(r))),
+                   dang_mrad=float(1e3 * np.arccos(np.clip(u @ u0, -1, 1))),
+                   csv_ux=u0[0], csv_uy=u0[1], csv_uz=u0[2])
+        for j, (P, _) in enumerate(IND):
+            row[f"off_{P}"] = par[4 + j]
+            row[f"n_{P}"] = nI_hits[P]
+            row[f"spread_{P}"] = spreads[P]
+        rows.append(row)
         if example is None:
+            selU, yU = sel[P0]
             example = (trig, d, k0, selV, yV, selU, yU, par, predict)
 
     with open(a.output, "w", newline="") as fp:
@@ -316,11 +354,15 @@ def main():
         w.writerows(rows)
     rms = np.array([r["rms"] for r in rows])
     dang = np.array([r["dang_mrad"] for r in rows])
-    duv = np.array([r["dUV"] for r in rows if np.isfinite(r["dUV"])])
+    offs = []
+    for P, _ in IND:
+        v = np.array([r[f"off_{P}"] for r in rows if np.isfinite(r[f"off_{P}"])])
+        if len(v):
+            offs.append(f"{P}-{a.collection} offset median {np.median(v):.2f} ticks (robust spread "
+                        f"{1.4826 * np.median(np.abs(v - np.median(v))):.2f}; {len(v)} shots)")
     print(f"fitted {len(rows)} of {len(trigs)} shots; residual rms median {np.median(rms):.2f} ticks; "
           f"direction change from CSV median {np.median(dang):.1f} mrad (90% {np.percentile(dang, 90):.1f}); "
-          f"U-V offset median {np.median(duv):.2f} ticks (robust spread over shots "
-          f"{1.4826 * np.median(np.abs(duv - np.median(duv))):.2f}; {len(duv)} shots with >= 10 U hits)")
+          + "; ".join(offs))
 
     if a.png and example:
         import matplotlib
@@ -328,14 +370,16 @@ def main():
         import matplotlib.pyplot as plt
         trig, d, k0, selV, yV, selU, yU, par, predict = example
         fig, ax = plt.subplots(1, 2, figsize=(14, 5))
-        for axx, (lo, hi), sel, y, pl, nm in ((ax[0], (0, 800), selU, yU, U, "U"),
-                                              (ax[1], (800, 1600), selV, yV, V, "V")):
+        rng = {"U": (0, 800), "V": (800, 1600), "W": (1600, 2560)}
+        P0 = IND[0][0]
+        for axx, sel, y, pl, nm in ((ax[0], selU, yU, U, P0), (ax[1], selV, yV, V, a.collection)):
+            lo, hi = rng[nm]
             v = np.percentile(np.abs(d[lo:hi]), 99.5)
             axx.imshow(d[lo:hi].T, aspect="auto", origin="lower", cmap="RdBu_r", vmin=-v, vmax=v,
                        extent=[lo, hi, k0, k0 + d.shape[1]])
             axx.plot(sel, y, "k.", ms=3, label="measured hits")
             ch, t = predict(par, pl)
-            off = par[3] if (nm == "U" and np.isfinite(par[3])) else 0.0
+            off = par[4] if (nm == P0 and np.isfinite(par[4])) else 0.0
             axx.plot(ch, t + off, "g.", ms=1, label="fitted beam")
             axx.set(xlabel="channel", ylabel="tick", title=f"trigger {trig}: {nm}")
             axx.legend(fontsize=8)

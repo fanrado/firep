@@ -22,6 +22,7 @@ configfile: "config.yaml"
 wildcard_constraints:
     plane="[uvw]",
     mesh=r"\d+(\.\d+)?",
+    run=r"r\d+",
 
 os.environ.setdefault("XEROSERE_TOP", os.path.expanduser("~/dune/xerosere"))
 X = lambda s: os.path.expandvars(os.path.expanduser(str(s)))
@@ -59,6 +60,11 @@ rule note:
         f"{FIGS}/shape-r32933.tex",
         f"{FIGS}/image-r32933.png",
         f"{FIGS}/mask-r32933.tex",
+        f"{FIGS}/mask-a2-r32933.tex",
+        f"{FIGS}/veto-a2-r32933.tex",
+        f"{FIGS}/trackfit-a2-r32933.tex",
+        f"{FIGS}/timing-a2-r32933.tex",
+        f"{FIGS}/shape-a2-r32933.tex",
         f"{FIGS}/bend-r32933.tex",
         f"{FIGS}/bend-r32933.pdf",
         f"{FIGS}/l2r-lrbad-r32933.tex",
@@ -1013,6 +1019,13 @@ REAL_FR = {"G-nom": GOOD, "G-bad": UNTUNED, "G-bad-T": BAD,
            "L2T": "runs/real/{run}/l2/lrbad/learned-tn.json.bz2"}  # ... with time nuisances
 
 
+# the control's candidates (anode 2): Garfield's and firep's nominal APA, and
+# the corrections learned on anode 2's own shots
+CTRL_FR = {"G-nom": GOOD, "P-nom": f"{R}/prior/vw820m4.71b.json.bz2",
+           "L2-nom": "runs/real/{run}/l2/lrnom/learned.json.bz2",
+           "L2T-nom": "runs/real/{run}/l2/lrnom/learned-tn.json.bz2"}
+
+
 def real_fr(run, fr, table=None):
     return (table or REAL_FR)[fr].replace("{run}", run)
 
@@ -1248,7 +1261,9 @@ rule real_images:
         good=f"{R}/real/{{run}}/good-triggers.txt",
         sims=lambda w: [f"{R}/real/{w.run}/fit-sim-{k}.npz" for k in ("G-bad-T", "Pfloat")]
                        + [f"{R}/real/{w.run}/good-sim-G-bad-T.npz"],
-        ctrl=f"{R}/real/{{run}}/fit-sim-ctrl-G-nom.npz",
+        ctrl=f"{R}/real/{{run}}/fit-sim-a2-G-nom.npz",
+        ctrl_t=f"{R}/real/{{run}}/fit-triggers-a2.txt",
+        mask_a2=f"{R}/real/{{run}}/mask-a2.npz",
         script="scripts/shot_images.py",
         mask=f"{R}/real/{{run}}/mask.npz",
     output:
@@ -1265,8 +1280,8 @@ rule real_images:
         " --sim P-float={params.d}/fit-sim-Pfloat.npz:{input.trig}"
         " --sim 'G-bad-T (CSV beam)={params.d}/good-sim-G-bad-T.npz:{input.good}'"
         " {params.shots} > {log}"
-        " && {PY} {input.script} {params.d} {output} --anode {C} --mask {input.mask}"
-        " --sim G-nom={input.ctrl}:{input.trig} {params.shots} >> {log}"
+        " && {PY} {input.script} {params.d} {output} --anode {C} --mask {input.mask_a2}"
+        " --sim G-nom={input.ctrl}:{input.ctrl_t} {params.shots} >> {log}"
 
 
 rule real_image_note:
@@ -1286,18 +1301,20 @@ rule real_image_note:
 # profile divided out, masks applied; even shots fit, odd shots held out.
 REAL_L2 = {
     "lrbad": dict(anode=A, basis=L2["basis"], prior="fit-sim-Pbfloat.npz",
-                  depos="fit-depos.npz", prior_fr=f"{R}/prior/{L2['basis']}.json.bz2"),
-    "lrnom": dict(anode=C, basis="vw820m4.71b", prior="fit-sim-ctrl-P-nom.npz",
-                  depos="fit-depos-ctrl.npz", prior_fr=f"{R}/prior/vw820m4.71b.json.bz2"),
+                  depos="fit-depos.npz", prior_fr=f"{R}/prior/{L2['basis']}.json.bz2",
+                  trig="fit-triggers.txt", mask="mask.npz"),
+    "lrnom": dict(anode=C, basis="vw820m4.71b", prior="fit-sim-a2-P-nom.npz",
+                  depos="fit-depos-a2.npz", prior_fr=f"{R}/prior/vw820m4.71b.json.bz2",
+                  trig="fit-triggers-a2.txt", mask="mask-a2.npz"),     # anode 2's own beams
 }
 RL2 = lambda run, tag: f"{R}/real/{run}/l2/{tag}"
 
 
 rule real_l2_data:
     input:
-        trig=f"{R}/real/{{run}}/fit-triggers.txt",
+        trig=lambda w: f"{R}/real/{w.run}/{REAL_L2[w.tag]['trig']}",
         prior=lambda w: f"{R}/real/{w.run}/{REAL_L2[w.tag]['prior']}",
-        mask=f"{R}/real/{{run}}/mask.npz",
+        mask=lambda w: f"{R}/real/{w.run}/{REAL_L2[w.tag]['mask']}",
         script="scripts/real_l2_data.py",
     output:
         data=f"{R}/real/{{run}}/l2/{{tag}}/data.npz",
@@ -1490,6 +1507,193 @@ rule real_l2_paths:
         " {input.prior}:'{params.p}':3.75"
 
 
+# The control, anode 2, on its own: its own good shots (veto on anode 2),
+# beams fitted on its own hits (W collection peaks; U and V zero crossings at
+# offsets calibrated on simulation), its own depositions, simulations and
+# masks.  (Beams extrapolated from the bad APA's fits are misplaced there.)
+rule real_veto_a2:
+    input:
+        files=lambda w: [f"{R}/real/{w.run}/{s}.npz" for s in real_files(w.run)],
+        script="scripts/sat_veto.py",
+    output:
+        csv=f"{R}/real/{{run}}/veto-a2.csv",
+        tex=f"{FIGS}/veto-a2-{{run}}.tex",
+        pdf=f"{FIGS}/veto-a2-{{run}}.pdf",
+    log:
+        f"{R}/logs/real_veto_a2-{{run}}.txt",
+    params:
+        tag=lambda w: "svc" + real_tag(w.run)[2:],
+        d=lambda w: f"{R}/real/{w.run}",
+    shell:
+        "{ENV}; {PY} {input.script} {params.d} {input.files} --tag {params.tag}"
+        " --run {wildcards.run} --target {C} --control {A} --collection W > {log}"
+        " && mv {params.d}/veto-{params.tag}.csv {output.csv}"
+        " && cp {params.d}/veto-{params.tag}.tex {output.tex}"
+        " && cp {params.d}/veto-{params.tag}.pdf {output.pdf}"
+
+
+rule real_good_a2:
+    input:
+        f"{R}/real/{{run}}/veto-a2.csv",
+    output:
+        f"{R}/real/{{run}}/good-triggers-a2.txt",
+    run:
+        import csv as _csv
+        good = [int(r["trigger"]) for r in _csv.DictReader(open(input[0]))
+                if float(r["t_score"]) < REAL["veto_cut"] and int(r["t_trackch"]) >= 50
+                and not int(r["edge"])]
+        open(output[0], "w").write("\n".join(map(str, good)) + "\n")
+
+
+rule real_trackfit_a2:
+    input:
+        wires=WIRES,
+        trig=f"{R}/real/{{run}}/good-triggers-a2.txt",
+        csv=lambda w: f"inputs/angles_pos_cib_data_{REAL['runs'][w.run]['csv']}.iols.out.csv",
+        script="scripts/track_fit.py",
+    output:
+        fit=f"{R}/real/{{run}}/trackfit-a2.csv",
+        png=f"{R}/real/{{run}}/trackfit-a2.png",
+    log:
+        f"{R}/logs/real_trackfit_a2-{{run}}.txt",
+    params:
+        d=lambda w: f"{R}/real/{w.run}",
+    shell:
+        "{ENV}; {PY} {input.script} {input.wires} {params.d} {input.trig} {input.csv}"
+        " {output.fit} --anode {C} --collection W --induction U,V --offsets {REAL[a2_offsets]}"
+        " --free-port --u-window 100 --png {output.png} > {log}"
+
+
+rule real_fit_triggers_a2:
+    input:
+        f"{R}/real/{{run}}/trackfit-a2.csv",
+    output:
+        trig=f"{R}/real/{{run}}/fit-triggers-a2.txt",
+        lines=f"{R}/real/{{run}}/fit-lines-a2.csv",
+    shell:
+        "{ENV}; {PY} -c \"import csv,sys; r=list(csv.DictReader(open('{input}')));"
+        " k=[x for x in r if int(x['n_V'])>=10 and float(x['rms'])<5];"
+        " w=csv.DictWriter(open('{output.lines}','w',newline=''),fieldnames=list(r[0])); w.writeheader(); w.writerows(k);"
+        " open('{output.trig}','w').write(chr(10).join(x['trigger'] for x in k)+chr(10));"
+        " print(len(k),'of',len(r),'beam fits kept')\""
+
+
+rule real_depos_fit_a2:
+    input:
+        lines=f"{R}/real/{{run}}/fit-lines-a2.csv",
+        box=f"{R}/geom/anode{C}-box.txt",
+        script="scripts/laser_depos.py",
+        csv=lambda w: f"inputs/angles_pos_cib_data_{REAL['runs'][w.run]['csv']}.iols.out.csv",
+    output:
+        depos=f"{R}/real/{{run}}/fit-depos-a2.npz",
+        tracks=f"{R}/real/{{run}}/fit-depos-a2-tracks.npz",
+    shell:
+        "{ENV}; {PY} {input.script} {output.depos} {input.csv} --box=$(cat {input.box})"
+        " --lines {input.lines} --step {LASER[step_mm]} --dqdx {LASER[dqdx_per_mm]}"
+        " --tracks {output.tracks}"
+
+
+rule real_sim_fit_a2:
+    wildcard_constraints:
+        fr="|".join(map(re.escape, CTRL_FR)),
+    input:
+        depos=f"{R}/real/{{run}}/fit-depos-a2.npz",
+        fr=lambda w: real_fr(w.run, w.fr, CTRL_FR),
+    output:
+        f"{R}/real/{{run}}/fit-sim-a2-{{fr}}.npz",
+    log:
+        f"{R}/logs/real_sim_fit_a2-{{run}}-{{fr}}.log",
+    shell:
+        ENV + "; wire-cell -l {log} -L info -V elecGain={config[sim][gain_mV_fC]}"
+        " -A depos={input.depos} -A frames={output} -A fr_bad={GOOD} -A fr_good={input.fr}"
+        f" -A anodes='[{C}]' -A digitize=false -c cfg/sim-laser.jsonnet"
+
+
+rule real_mask_a2:
+    input:
+        wires=WIRES,
+        lines=f"{R}/real/{{run}}/trackfit-a2.csv",
+        kept=f"{R}/real/{{run}}/fit-triggers-a2.txt",
+        script="scripts/track_mask.py",
+    output:
+        npz=f"{R}/real/{{run}}/mask-a2.npz",
+        csv=f"{R}/real/{{run}}/mask-a2.csv",
+        tex=f"{FIGS}/mask-a2-{{run}}.tex",
+    log:
+        f"{R}/logs/real_mask_a2-{{run}}.txt",
+    params:
+        d=lambda w: f"{R}/real/{w.run}",
+        tag=lambda w: "mk" + real_tag(w.run)[2:],
+        offs=lambda w: ",".join(f"{C}:{kv}" for kv in REAL["a2_offsets"].split(",")),
+    shell:
+        "{ENV}; {PY} {input.script} {input.wires} {params.d} {input.lines} {output.npz}"
+        " --anodes {C} --offsets {params.offs} --summary {output.csv}"
+        " --tex {output.tex} --tag {params.tag} --stats-triggers {input.kept} > {log}"
+
+
+rule real_timing_a2:
+    input:
+        trig=f"{R}/real/{{run}}/fit-triggers-a2.txt",
+        sims=lambda w: [f"{R}/real/{w.run}/fit-sim-a2-{k}.npz" for k in CTRL_FR],
+        mask=f"{R}/real/{{run}}/mask-a2.npz",
+        script="scripts/real_timing.py",
+    output:
+        tex=f"{FIGS}/timing-a2-{{run}}.tex",
+        csv=f"{R}/real/{{run}}/timing-a2.csv",
+    log:
+        f"{R}/logs/real_timing_a2-{{run}}.txt",
+    params:
+        tag=lambda w: "tm" + real_tag(w.run)[2:],
+        sims=lambda w: ctrl_specs(w.run),
+        d=lambda w: f"{R}/real/{w.run}",
+        o=lambda w: f"{R}/real/{w.run}/a2",
+    shell:
+        "{ENV}; mkdir -p {params.o}; {PY} {input.script} {params.d} {input.trig} {params.o}"
+        " --tag {params.tag} --mask {input.mask} {params.sims} > {log}"
+        " && cp {params.o}/timing-{params.tag}.tex {output.tex}"
+        " && mv {params.o}/timing-{params.tag}.csv {output.csv}"
+
+
+rule real_shape_a2:
+    input:
+        trig=f"{R}/real/{{run}}/fit-triggers-a2.txt",
+        sims=lambda w: [f"{R}/real/{w.run}/fit-sim-a2-{k}.npz" for k in CTRL_FR],
+        mask=f"{R}/real/{{run}}/mask-a2.npz",
+        script="scripts/real_shape.py",
+    output:
+        tex=f"{FIGS}/shape-a2-{{run}}.tex",
+        pdf=f"{FIGS}/shape-a2-{{run}}.pdf",
+        csv=f"{R}/real/{{run}}/shape-a2.csv",
+    log:
+        f"{R}/logs/real_shape_a2-{{run}}.txt",
+    params:
+        tag=lambda w: "sh" + real_tag(w.run)[2:],
+        sims=lambda w: ctrl_specs(w.run),
+        d=lambda w: f"{R}/real/{w.run}",
+        o=lambda w: f"{R}/real/{w.run}/a2",
+    shell:
+        "{ENV}; mkdir -p {params.o}; {PY} {input.script} {params.d} {input.trig} {params.o}"
+        " --tag {params.tag} --lag 25 --mask {input.mask} {params.sims} > {log}"
+        " && cp {params.o}/shape-{params.tag}.tex {output.tex}"
+        " && cp {params.o}/shape-{params.tag}.pdf {output.pdf}"
+        " && mv {params.o}/shape-{params.tag}.csv {output.csv}"
+
+
+rule real_trackfit_macros_a2:
+    input:
+        fits=f"{R}/real/{{run}}/trackfit-a2.csv",
+        kept=f"{R}/real/{{run}}/fit-lines-a2.csv",
+        good=f"{R}/real/{{run}}/good-triggers-a2.txt",
+        script="scripts/trackfit_macros.py",
+    output:
+        f"{FIGS}/trackfit-a2-{{run}}.tex",
+    params:
+        tag=lambda w: "tfc" + real_tag(w.run)[2:],
+    shell:
+        "{ENV}; {PY} {input.script} {input.fits} {input.kept} {output} --tag {params.tag}"
+        " --duv 0 --induction U,V --good {input.good}"
+
+
 rule real_trackfit_macros:
     input:
         fits=f"{R}/real/{{run}}/trackfit.csv",
@@ -1504,48 +1708,16 @@ rule real_trackfit_macros:
         " --duv {REAL[trackfit_duv]}"
 
 
-# The control: the same fitted beams continued into the healthy anode C,
-# simulated with G-nom.
-rule real_depos_fit_ctrl:
-    input:
-        lines=f"{R}/real/{{run}}/fit-lines.csv",
-        box=f"{R}/geom/anode{C}-box.txt",
-        script="scripts/laser_depos.py",
-        csv=lambda w: f"inputs/angles_pos_cib_data_{REAL['runs'][w.run]['csv']}.iols.out.csv",
-    output:
-        depos=f"{R}/real/{{run}}/fit-depos-ctrl.npz",
-        tracks=f"{R}/real/{{run}}/fit-depos-ctrl-tracks.npz",
-    shell:
-        "{ENV}; {PY} {input.script} {output.depos} {input.csv} --box=$(cat {input.box})"
-        " --lines {input.lines} --step {LASER[step_mm]} --dqdx {LASER[dqdx_per_mm]}"
-        " --tracks {output.tracks}"
-
-
-CTRL_FR = {"G-nom": GOOD, "P-nom": f"{R}/prior/vw820m4.71b.json.bz2",
-           "L2-nom": "runs/real/{run}/l2/lrnom/learned.json.bz2",
-           "L2T-nom": "runs/real/{run}/l2/lrnom/learned-tn.json.bz2"}
-
-
-rule real_sim_fit_ctrl:
-    wildcard_constraints:
-        fr="|".join(map(re.escape, CTRL_FR)),
-    input:
-        depos=f"{R}/real/{{run}}/fit-depos-ctrl.npz",
-        fr=lambda w: real_fr(w.run, w.fr, CTRL_FR),
-    output:
-        f"{R}/real/{{run}}/fit-sim-ctrl-{{fr}}.npz",
-    log:
-        f"{R}/logs/real_sim_fit_ctrl-{{run}}-{{fr}}.log",
-    shell:
-        ENV + "; wire-cell -l {log} -L info -V elecGain={config[sim][gain_mV_fC]}"
-        " -A depos={input.depos} -A frames={output} -A fr_bad={GOOD} -A fr_good={input.fr}"
-        f" -A anodes='[{C}]' -A digitize=false -c cfg/sim-laser.jsonnet"
 
 
 def real_specs(run):
     d = f"{R}/real/{run}"
-    return (" ".join(f"{k}={d}/fit-sim-ctrl-{k}.npz@{C}" for k in CTRL_FR) + " "
-            + " ".join(f"{k}={d}/fit-sim-{k}.npz" for k in REAL_FR))
+    return " ".join(f"{k}={d}/fit-sim-{k}.npz" for k in REAL_FR)
+
+
+def ctrl_specs(run):
+    d = f"{R}/real/{run}"
+    return " ".join(f"{k}={d}/fit-sim-a2-{k}.npz@{C}" for k in CTRL_FR)
 
 
 # Profiles along each fitted beam (amplitude, centroid offset, transverse
@@ -1568,7 +1740,7 @@ rule real_mask:
         tag=lambda w: "mk" + real_tag(w.run)[2:],
     shell:
         "{ENV}; {PY} {input.script} {input.wires} {params.d} {input.lines} {output.npz}"
-        " --anodes {A},{C} --duv {REAL[trackfit_duv]} --summary {output.csv}"
+        " --anodes {A} --duv {REAL[trackfit_duv]} --summary {output.csv}"
         " --tex {output.tex} --tag {params.tag} --stats-triggers {input.kept} > {log}"
 
 
@@ -1597,7 +1769,6 @@ rule real_timing:
     input:
         trig=f"{R}/real/{{run}}/fit-triggers.txt",
         sims=lambda w: [f"{R}/real/{w.run}/fit-sim-{k}.npz" for k in REAL_FR],
-        ctrl=lambda w: [f"{R}/real/{w.run}/fit-sim-ctrl-{k}.npz" for k in CTRL_FR],
         script="scripts/real_timing.py",
         mask=f"{R}/real/{{run}}/mask.npz",
     output:
@@ -1622,7 +1793,6 @@ rule real_shape:
     input:
         trig=f"{R}/real/{{run}}/fit-triggers.txt",
         sims=lambda w: [f"{R}/real/{w.run}/fit-sim-{k}.npz" for k in REAL_FR],
-        ctrl=lambda w: [f"{R}/real/{w.run}/fit-sim-ctrl-{k}.npz" for k in CTRL_FR],
         script="scripts/real_shape.py",
         mask=f"{R}/real/{{run}}/mask.npz",
     output:

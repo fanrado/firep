@@ -120,7 +120,10 @@ def main():
     ap.add_argument("lines")
     ap.add_argument("output")
     ap.add_argument("--anodes", default="0,2")
-    ap.add_argument("--duv", type=float, default=2.1)
+    ap.add_argument("--duv", type=float, default=2.1, help="U offset on anode 0 (ticks)")
+    ap.add_argument("--offsets", default="",
+                    help="per-anode induction offsets relative to collection, e.g. "
+                         "'2:U=3.7,2:V=2.4' (default: --duv on anode 0's U)")
     ap.add_argument("--drift-speed", type=float, default=1.576, help="mm/us")
     ap.add_argument("--end-mm", type=float, default=150.0)
     ap.add_argument("--rms-k", type=float, default=5.0)
@@ -141,6 +144,11 @@ def main():
     a = ap.parse_args()
     anodes = [int(x) for x in a.anodes.split(",")]
     flag_planes = {int(k): v for k, v in (x.split(":") for x in a.flag_planes.split(","))}
+    offs = {(0, "U"): a.duv}
+    for kv in filter(None, a.offsets.split(",")):
+        an_p, v = kv.split("=")
+        an_, P_ = an_p.split(":")
+        offs[int(an_), P_] = float(v)
     store = wmod.load(a.wires)
     geo = {an: segments(store, an) for an in anodes}
     frames = RealFrames(a.rundir)
@@ -162,7 +170,7 @@ def main():
                     continue
                 chans = np.array(sorted(cr))
                 s = np.array([min(cr[c]) for c in chans])
-                tick = T0 + (o[0] + s * u[0] - xp) / vdt + (a.duv if P == "U" else 0.0)
+                tick = T0 + (o[0] + s * u[0] - xp) / vdt + offs.get((an, P), 0.0)
                 rows = chans - 2560 * an
                 kind = "collection" if P == coll else "induction"
                 amp, cen, rms = profile(d, sig, rows, tick, kind, WIN[P])

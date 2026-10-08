@@ -252,14 +252,31 @@ direction by a nearly constant $\tfdcjddDang$\,mrad.  This is a systematic
 offset in the CSV angles, not shot-to-shot scatter.  The ports move by a
 median $\tfdcjddShift$\,mm across the beam.
 
+\paragraph{Anode 2's own beams.}
+The control has its own shots and beams (\texttt{real\_veto\_a2} and the
+\texttt{*\_a2} rules).  A saturation veto with anode~2 as the target keeps
+$\tfcdcjddGood$ of the run's $\svcdcjddN$ shots: anode~2 sees every beam and
+saturates less often, while only $\svcdcjddPassBothFive$ shots also pass on the
+bad APA.  The beam fit on anode~2 uses W's collection peaks and the zero
+crossings of both U and V.  Their offsets from the W peak are fixed to
+$\tfcdcjddOffU$ and $\tfcdcjddOffV$ ticks, the values the fit finds on
+\Gnom\ and \fr{P-nom} simulation of known beams (3.4--3.9 and 2.3--2.5
+ticks).  The port is free across the beam.  With the port held at its CSV
+position the offsets come out wrong (U$-$W $+15.6$ ticks), the same
+placement artefact as on the bad APA.  Of $\tfcdcjddN$ fitted shots,
+$\tfcdcjddKept$ pass the quality cut.  The W residual is $\tfcdcjddRms$
+ticks, and U and V scatter about their offsets by $\tfcdcjddSpreadU$ and
+$\tfcdcjddSpreadV$ ticks.  These beams replace the bad APA's fits
+extrapolated into anode~2, which placed U wrongly by about 3.5 ticks
+(Sec.~\ref{sec:realfit}).
+
 \subsection{Comparing waveforms}
 \label{sec:shapes}
 
 The fitted beams are simulated with each candidate FR on the bad APA, and with
-\Gnom\ on the healthy anode~2, as a control (\texttt{real\_sim\_fit},
-\texttt{real\_sim\_fit\_ctrl}).  The control uses the same beams continued into
-anode~2, so it inherits any extrapolation error, and the saturation veto
-does not cover anode~2.
+\Gnom, \fr{P-nom} and the learned corrections on the healthy anode~2, as a
+control, using that anode's own shots and beams (\texttt{real\_sim\_fit},
+\texttt{real\_sim\_fit\_a2}).
 
 A first comparison fitted one amplitude and one time shift per shot.  It left
 most of the signal unexplained, even on U and V.  The laser's ionization varies along the track by tens of percent
@@ -304,9 +321,11 @@ tick.  W separates the candidates cleanly:
 \item the floating models (\GbadT, \Pfr{$\vfl$}, \Pbfr{$\vfl$}) place it within
   1--2 ticks.
 \end{itemize}
-The real W plane floats.  On the control, plane-to-plane offsets of 1--4 ticks
-remain against \Gnom.  This sets the scale of what the method, or \Gnom,
-does not capture.
+The real W plane floats.  On the control, with its own beams, every plane
+agrees with \Gnom\ and \fr{P-nom} to within a tick: U$-$V
+$\tmdcjddGnomCtrlUV$ and W$-$V $\tmdcjddGnomCtrlWV$ for \Gnom, and
+$\tmdcjddPnomCtrlUV$ and $\tmdcjddPnomCtrlWV$ for \fr{P-nom}.  The method's
+timing is good to a fraction of a tick wherever the beams are well placed.
 
 \paragraph{Shapes.}
 For each plane, the comparison (\texttt{real\_shape}) fits a lag, then for
@@ -604,26 +623,30 @@ learned paths at 0.4 and 0.5 pitch are built from narrow components and are
 not themselves identified (see below).
 
 \paragraph{The control.}
-On anode~2, \fr{P-nom}, \Gnom\ and the learned correction are equally good
-in the scoring with per-channel nuisances: residuals of U
+On anode~2, with its own beams and $\lrnomdcjddFitNshots$ fitted shots,
+\fr{P-nom}, \Gnom\ and the learned corrections are equally good in the
+scoring with per-channel nuisances.  For \fr{P-nom} the residuals are U
 $\shdcjddPnomCtrlURes\%$, V $\shdcjddPnomCtrlVRes\%$ and W
-$\shdcjddPnomCtrlWRes\%$ for \fr{P-nom}, at the noise floors.  There is no
-significant deviation of the nominal APA from the nominal model.  In the fit
-windows the learned correction trades U ($\lrnomdcjddPriorHoldRelU\% \to
-\lrnomdcjddHoldRelU\%$ held out) against V ($\lrnomdcjddPriorHoldRelV\% \to
-\lrnomdcjddHoldRelV\%$).  It does so by emptying the 0.4 and 0.5 pitch bins
-(no figure shown; with time nuisances, below, the composition stays near
-the prior), which is unphysical.
+$\shdcjddPnomCtrlWRes\%$, against floors of $\shdcjddPnomCtrlUFloor\%$,
+$\shdcjddPnomCtrlVFloor\%$ and $\shdcjddPnomCtrlWFloor\%$.  There is no
+significant deviation of the nominal APA from the nominal models.  The one
+consistent difference is in amplitude: relative to the collection plane,
+the data's U and V are 3--10\% larger than either model predicts
+(Sec.~\ref{sec:shapes}).  That is as likely to be the electronics' gain
+per plane as the field response, and it cannot be told apart without a gain
+calibration.  In the fit windows, which have no per-channel amplitude
+freedom, learner~2 uses its composition to absorb that difference.
 
-\noindent The control teaches two things:
+\noindent Two lessons follow from both anodes:
 \begin{itemize}
 \item \emph{Only the track-averaged response is identified.}  Laser tracks
   cross every impact position alike, so the per-bin composition is not
   constrained; the regularisation keeps it near the physics, not the data.
-\item \emph{The fit windows are dominated by timing.}  Their residual has no
+\item \emph{The fit windows are sensitive to timing.}  Their residual has no
   per-channel time freedom, and the induction planes' bipolar signals are
-  very sensitive to the 1--2 tick residual jitter of the measured tracks:
-  U leaves 56--76\% there and 3\% with the nuisances.
+  very sensitive to the 1--2 tick residual wander of the measured tracks.
+  On the bad APA U leaves $\lrbaddcjddFitRelU\%$ there, against
+  $\shdcjddLtwoURes\%$ in the scoring with per-channel nuisances.
 \end{itemize}
 
 \paragraph{Along-track time nuisances.}
@@ -697,19 +720,23 @@ amplitudes nor unsmoothed $\tau$ reduce that, so it is a remaining shape
 difference in the collection signal over these long windows.  The shape
 comparison, with $\pm40$-tick windows, does not see it.
 
-On the control the nuisances expose a different problem.  $\tau$ comes from
-W, the collection plane, and with it U gets worse (residual about 100\%).
-In the data, U lags W by about 3.5 ticks more than \fr{P-nom} or \Gnom\
-predict (Table~\ref{tab:timing}).  That lag correlates with the track's
-slope across the wires (correlation $\tmdcjddPnomCtrlUCorr$), which is the
-signature of a misplaced beam (Sec.~\ref{sec:trackfit}), not of the field.
-The control's beams are the bad APA's fits extrapolated into anode~2.  The
-regularisation then keeps the control's composition at its prior
-($\lambda = \lrnomdcjddTFitLambda$; weights $\lrnomdcjddTFitSumA$ to
-$\lrnomdcjddTFitSumF$ per bin), which is physical, and the re-simulated
-correction stays at the noise floors in the shape comparison.  A sharper
-control needs the beams fitted on anode~2 itself, with W collection peaks
-and U and V zero crossings.
+On the control, with its own beams, the nuisances behave as on the bad
+APA: $\tau_{\mathrm{rms}} = \lrnomdcjddTFitTauRms$ ticks, and U and V fall to
+$\lrnomdcjddTHoldRelU\%$ and $\lrnomdcjddTHoldRelV\%$ on the held-out
+shots, from $\lrnomdcjddTPriorHoldRelU\%$ and $\lrnomdcjddTPriorHoldRelV\%$
+for the prior.  Earlier, with beams extrapolated from the bad APA, U lagged
+W by about 3.5 ticks, correlated with the track's slope; that lag is gone.
+The fit's held-out improvement is real but of the kind the scoring with
+per-channel nuisances absorbs.  It comes with a composition that collapses
+onto two components ($\lambda = \lrnomdcjddTFitLambda$: no pull toward the
+prior survives the 1\% rule on these $\lrnomdcjddTHoldNshots$ held-out
+shots; Fig.~\ref{fig:paths-lrnom}).  So it is a track-averaged adjustment,
+not an identified per-path correction, and most likely the induction
+amplitude difference above.  The control thus confirms both lessons:
+\begin{itemize}
+\item only the track average is identified;
+\item corrections must be judged with the nuisances the data need.
+\end{itemize}
 
 \begin{figure}[H]
   \centering
@@ -725,7 +752,8 @@ and U and V zero crossings.
   \centering
   \includegraphics[width=\textwidth]{paths-lrnom-r32933}
   \caption{The control (anode 2): as Fig.~\ref{fig:paths-lrbad} for \Gnom,
-    the correction learned from run 32933 (with time nuisances; held at its
-    prior by the regularisation) and its prior \fr{P-nom}.}
+    the correction learned from run 32933 on anode~2's own shots and beams
+    (with time nuisances; its composition collapses onto two components, see
+    text) and its prior \fr{P-nom}.}
   \label{fig:paths-lrnom}
 \end{figure}

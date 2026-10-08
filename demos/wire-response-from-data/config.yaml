@@ -108,6 +108,10 @@ real:
   # true beams): 2.03 (G-bad), 2.17 (G-bad-T), 2.03 (P(float)), spread over shots 0.09; the
   # plane spacing, ~1.05 us.  Fixed in the beam fit, with the port free, so U fixes the beam.
   trackfit_duv: 2.1
+  # anode 2 (the control) has its own beam fits: W collection peaks, U and V zero crossings at
+  # these offsets from the W peak (500 ns ticks), as track_fit.py finds them on G-nom / P-nom
+  # simulation of known beams: U 3.92 / 3.44, V 2.50 / 2.25 (spreads 0.05-0.10); means used
+  a2_offsets: U=3.7,V=2.4
   # learner 2 on real data: regularisation toward the prior composition, lambda chosen on
   # the held-out (odd) shots; laser tracks constrain the track-averaged response, not each bin
   l2_lams: 0,0.001,0.003,0.01,0.03,0.1,0.3,1

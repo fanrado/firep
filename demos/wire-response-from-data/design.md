@@ -888,6 +888,35 @@ azimuth-scan groups, whose x ranges differ by 130 mm, show it at the same x.
   **Next: fit the beams on anode 2 itself** (track_fit with W collection
   peaks and U/V zero crossings) before the control can test corrections.
 
+### Anode 2 on its own (the control; `*_a2` rules)
+
+- **Shots:** veto with anode 2 as the target (`real_veto_a2`): 463 of 509
+  shots are good there, against 130 on the bad APA and 127 on both.
+- **Beam fit:** `track_fit.py --anode 2 --collection W --induction U,V
+  --offsets U=3.7,V=2.4 --free-port`. The offsets are calibrated on G-nom
+  and P-nom simulation from the true beams (U 3.92/3.44, V 2.50/2.25).
+  With the port pinned at the CSV position, the free offset gives U−W
+  +15.6, the placement artefact again. Of 462 fitted, 436 are kept (n_V ≥ 10,
+  rms < 5); W rms 0.7 ticks, U and V spreads 0.7 and 0.5.
+- **Generalised tools:** `track_fit.py` now takes any collection plane and
+  several induction planes, each with its own offset (it reproduces anode 0
+  exactly). `track_mask.py --offsets` takes per-anode offsets.
+- **Timing with its own beams:** U−V −0.23 and W−V −0.54 against G-nom; +0.02
+  and −0.76 against P-nom. The earlier +4-tick U lag was beam misplacement.
+- **Shape:** U 1.0–1.2% (floor 0.3), V 2.0% (1.4), W 0.4% (0.3). The data's
+  U and V are 3–10% larger relative to W than both models predict, which
+  could be gain or FR; a gain calibration is needed to tell.
+- **Learner 2 control** (311 shots):
+  - with τ: λ = 0 (the 1% rule allows no pull toward the prior); held-out U
+    17→13%, V 24→19%, W 3.0→2.6%;
+  - but the composition collapses onto two components, and the
+    shape-scoring gain is nil;
+  - so it is a track-averaged adjustment (likely the induction amplitude),
+    not an identified correction, and there is no evidence of a deviation
+    from the nominal models.
+- **Removed:** the old extrapolated-beam control rules
+  (`real_depos_fit_ctrl`, `real_sim_fit_ctrl`).
+
 ### Laser run conditions and quality categories (pending, from David Rivera)
 
 Some runs had **intentionally changing laser conditions**: attenuation,
