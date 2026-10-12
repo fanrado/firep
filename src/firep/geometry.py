@@ -227,7 +227,8 @@ class TorchSampler:
     It is also faster on the CPU, where the distance test runs in one
     vectorised pass.  The distributions are identical to :class:`Sampler`'s;
     the random streams are not, so a run is reproducible only within one
-    backend.
+    backend.  Every draw returns exactly the number of points asked for and
+    never makes the host wait for the device (see :meth:`_fixed`).
     """
 
     def __init__(self, geom: Geometry, seed: int, near_factor: float = 20.0,
@@ -266,18 +267,35 @@ class TorchSampler:
         d = self.torch.hypot(dx, xy[:, None, 1] - self.cy[None, :]) - self.cr[None, :]
         return d.min(dim=1).values >= self.surface_margin
 
+    def _fixed(self, draw, valid, n: int, rounds: int = 0):
+        """``n`` points from ``draw`` that all satisfy ``valid``, without
+        making the host wait for the device.
+
+        Rejection sampling needs the number of survivors on the host, which on
+        a GPU is a synchronisation per call.  Here the array keeps its size:
+        each invalid point is replaced by a valid point of the same draw,
+        chosen uniformly at random.  Every point then has exactly the
+        distribution rejection sampling gives; the cost is a few duplicates
+        (inside-wire bulk points are ~1e-4 of a draw).  ``rounds`` > 0 first
+        redraws the invalid points in place that many times, which removes the
+        duplicates at the price of a full draw and test per round.
+        """
+        torch = self.torch
+        xy = draw(n)
+        ok = valid(xy)
+        for _ in range(rounds):
+            xy = torch.where(ok[:, None], xy, draw(n))
+            ok = valid(xy)
+        pick = torch.multinomial(ok.to(self.dtype), n, replacement=True, generator=self.gen)
+        return torch.where(ok[:, None], xy, xy[pick])
+
     def bulk(self, n: int):
         g = self.geom
         torch = self.torch
-        out = xy = torch.empty((0, 2), device=self.device, dtype=self.dtype)
-        for _ in range(32):
-            need = n - len(out)
-            if need <= 0:
-                break
-            m = min(max(int(need * 1.2), 64), 4 * n + 1024)
-            xy = torch.stack((self._u(m, g.xlo, g.xhi), self._u(m, g.ylo, g.yhi)), 1)
-            out = torch.cat((out, xy[self._outside(xy)]))
-        return out[:n]
+
+        def draw(m):
+            return torch.stack((self._u(m, g.xlo, g.xhi), self._u(m, g.ylo, g.yhi)), 1)
+        return self._fixed(draw, self._outside, n)
 
     def near(self, n: int):
         g = self.geom
@@ -285,15 +303,21 @@ class TorchSampler:
         nc = len(self.cx)
         if nc == 0 or n <= 0:
             return torch.empty((0, 2), device=self.device, dtype=self.dtype)
-        which = torch.randint(0, nc, (n,), device=self.device, generator=self.gen)
-        r_in = self.cr[which] * (1.0 + self.surface_margin)
-        r_out = self.cr[which] * self.near_factor
-        r = r_in * (r_out / r_in) ** self._u(n)
-        th = self._u(n, 0.0, 2.0 * math.pi)
-        xy = torch.stack((self._wrap(self.cx[which] + r * torch.cos(th)),
-                          self.cy[which] + r * torch.sin(th)), 1)
-        xy = xy[(xy[:, 1] > g.ylo) & (xy[:, 1] < g.yhi)]
-        return xy[self._outside(xy)]
+
+        def draw(m):
+            which = torch.randint(0, nc, (m,), device=self.device, generator=self.gen)
+            r_in = self.cr[which] * (1.0 + self.surface_margin)
+            r_out = self.cr[which] * self.near_factor
+            r = r_in * (r_out / r_in) ** self._u(m)
+            th = self._u(m, 0.0, 2.0 * math.pi)
+            return torch.stack((self._wrap(self.cx[which] + r * torch.cos(th)),
+                                self.cy[which] + r * torch.sin(th)), 1)
+
+        def valid(xy):
+            # Annuli about the outermost planes can poke through a face, and
+            # any annulus can poke into a neighbouring conductor.
+            return (xy[:, 1] > g.ylo) & (xy[:, 1] < g.yhi) & self._outside(xy)
+        return self._fixed(draw, valid, n)
 
     def face(self, n: int, y: float):
         g = self.geom

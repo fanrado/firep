@@ -103,7 +103,7 @@ def test_torch_sampler_draws_valid_points():
     s = TorchSampler(geom, 7, near_factor=20.0, device="cpu", dtype=torch.float64)
     bulk = s.bulk(4000).numpy()
     near = s.near(4000).numpy()
-    assert len(bulk) == 4000
+    assert len(bulk) == 4000 and len(near) == 4000
     for pts in (bulk, near):
         assert (geom.min_gap_distance(pts) >= 1e-3 - 1e-12).all()
         assert (pts[:, 0] >= geom.xlo).all() and (pts[:, 0] <= geom.xhi).all()
@@ -114,3 +114,22 @@ def test_torch_sampler_draws_valid_points():
     d = geom.min_gap_distance(xy.numpy())
     assert abs(d).max() < 1e-9
     assert set(np.round(v.numpy(), 6)) == set(np.round(geom.cv, 6))
+
+
+def test_torch_sampler_fixed_size_near_a_face():
+    """With wires against a face many annulus points fall outside the domain;
+    the sampler still returns exactly n points, all valid."""
+    import torch
+
+    from firep import bias
+    from firep import config as C
+    from firep.geometry import Geometry, TorchSampler
+
+    cfg = C.from_dict({})
+    cfg.domain.bounds.y = [-0.3, 100.0]       # W wires at y = 0, 0.3 mm from the face
+    geom = Geometry(cfg, bias.solve(cfg))
+    s = TorchSampler(geom, 3, near_factor=20.0, device="cpu", dtype=torch.float64)
+    near = s.near(5000).numpy()
+    assert len(near) == 5000
+    assert (near[:, 1] > geom.ylo).all() and (near[:, 1] < geom.yhi).all()
+    assert (geom.min_gap_distance(near) >= 1e-3 - 1e-12).all()
