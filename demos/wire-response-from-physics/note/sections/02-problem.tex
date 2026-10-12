@@ -1,0 +1,84 @@
+\section{The boundary-value problems}
+\label{sec:problem}
+
+\subsection{Coordinates and the nominal design}
+
+$y$ is the drift coordinate.  It is zero at the collection plane and
+increases toward the cathode, so electrons drift toward smaller $y$.  $x$ is
+across the wires of the collection plane (W), and $z$ is along them.  Lengths
+are in mm and potentials in volts.
+
+The anode has four wire planes, named G (grid), U and V (induction) and W
+(collection), between a grounded mesh below and the cathode above
+(Table~\ref{tab:design}).  All four planes have pitch $p = 4.71$\,mm and wire
+radius $r_w = 0.076$\,mm.  W and G wires run along $z$.  U and V wires are at
+$\mp35.7^\circ$ to $z$ (the stereo angle).  The cathode potential gives a
+500\,V/cm field in the drift region.  The planes' potentials make G, U and V
+transparent: every drift-field line passes them and ends on a W wire.  This
+is the nominal design, also called the good APA (anode plane assembly).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+electrode & $y$ [mm] & potential [V] & role \\
+\midrule
+cathode & 204.71 & $-10235.5$ & face, Dirichlet \\
+G       & 14.13  & $-665$     & grid (shield) wires \\
+U       & 9.42   & $-370$     & induction wires, $-35.7^\circ$ \\
+V       & 4.71   & 0          & induction wires, $+35.7^\circ$ \\
+W       & 0.00   & $+820$     & collection wires, $0^\circ$ \\
+mesh    & $-4.79$ & 0         & face, Dirichlet \\
+\bottomrule
+\end{tabular}
+\caption{The nominal design.  Wire planes have pitch 4.71\,mm and wire
+  radius 0.076\,mm.  Angles are wire directions measured from $z$.}
+\label{tab:design}
+\end{table}
+
+\subsection{Drift and weighting problems}
+
+Let $\Omega$ be the region between the mesh ($y = y_{\rm lo}$) and the
+cathode ($y = y_{\rm hi}$), excluding the inside of every wire.  Its boundary
+$\partial\Omega$ has two parts.  The \emph{faces} are the two planes $y =
+y_{\rm lo}$ and $y = y_{\rm hi}$.  The \emph{wire surfaces} are the cylinders
+of radius $r_w$ about each wire axis.  Both problems ask for $\Phi$ with
+\begin{equation}
+  \nabla^2\Phi = 0 \ \text{in } \Omega, \qquad
+  \Phi = g \ \text{on } \partial\Omega.
+  \label{eq:bvp}
+\end{equation}
+The function $g$ gives the required potential on each boundary.
+\begin{description}
+\item[Drift problem.]  $g$ is the operating potential of each electrode
+  (Table~\ref{tab:design}).  The solution is the drift potential $V$.
+\item[Weighting problem.]  $g = 1$ on the surface of one \emph{sensing} wire
+  and $g = 0$ on every other wire and on both faces.  The solution is that
+  wire's weighting potential $\phi$.  It is dimensionless.  There is one
+  weighting problem per readout plane (U, V, W); by translation symmetry the
+  weighting potential of any other wire of the plane is a shifted copy.
+\end{description}
+The drift problem spans $\Vref = 11055$\,V (from the cathode to W); the
+weighting problem spans 1.  $\Vref$, the potential span, sets the scale of
+errors below.
+
+\subsection{Transverse boundaries and symmetry}
+\label{sec:transverse}
+
+The real anode is about 2.3\,m wide with about 480 wires per plane.  A solver
+represents a small part of it and replaces the rest by a symmetry.
+\begin{itemize}
+\item In the drift problem all wires of a plane are at one potential.  If U
+  and V were parallel to W, the problem would be exactly periodic in $x$ with
+  period $p$, and one pitch would suffice.  With crossed wires it is
+  periodic along each plane's pitch direction separately; Sec.~\ref{sec:geometries}
+  describes how each model handles this.
+\item In a weighting problem only one wire is at unit potential, so there is
+  no periodicity at the pitch.  The usual approximation repeats the sensing
+  wire periodically every $N$ pitches: the domain is $N$ wires wide, with
+  periodic transverse boundaries.  The solution is then the weighting
+  potential of the sensing wire \emph{plus} that of all its images at $\pm N
+  p$, $\pm 2Np$, \dots.  We use $N = 21$ (wires $-10$ to $+10$) unless stated.
+  Section~\ref{sec:symmetry} measures what this costs.
+\end{itemize}

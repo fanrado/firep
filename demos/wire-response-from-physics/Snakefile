@@ -1,0 +1,412 @@
+# Recipes for the wire-response-from-physics demo.  See README.md.
+#
+#     snakemake -j4 --resources gpu=4 note     # everything, then the PDF
+#     snakemake -j4 --resources gpu=4 errors   # one experiment
+#
+# Every training rule needs a GPU torch (config "python").  Each training job
+# takes the least-busy GPU when it starts (scripts/pickgpu.sh).
+
+import glob
+import math
+import os
+import zlib
+
+configfile: "config.yaml"
+
+X = lambda s: os.path.expandvars(os.path.expanduser(str(s)))
+PY = X(config["python"])
+ENV = ("export MPLCONFIGDIR=$HOME/tmp/mplcfg TRITON_HOME=$HOME/.cache/triton"
+       " TRITON_CACHE_DIR=$HOME/.cache/triton/cache TORCHINDUCTOR_CACHE_DIR=$HOME/.cache/torchinductor")
+R = config["rundir"]
+FIGS = "note/figs"
+DRIFT = config["drift_config"]
+WEIGHT = config["weight_config"]
+NSLICE = int(config["slices"])
+PERIOD = 4.71 / math.sin(math.radians(35.707))   # U/V crossing period along W [mm]
+
+wildcard_constraints:
+    prob="drift|u|v|w",
+    model="crossed|full3d",
+    geom=r"aligned|slice\d+",
+    n=r"\d+",
+    hidden=r"\d+",
+    layers=r"\d+",
+
+
+def gpu(path):
+    return f"cuda:{zlib.crc32(str(path).encode()) % int(config['gpus'])}"
+
+
+def train_args(prob):
+    """Config, sensing plane, schedule and precision of a 2D solve."""
+    kind = "drift" if prob == "drift" else "weighting"
+    cfgf = DRIFT if kind == "drift" else WEIGHT
+    sense = "" if kind == "drift" else f" --sense {prob}"
+    sets = (f" --set train.steps={config['steps'][kind]}"
+            f" --set train.precision={config['precision'][kind]} --set train.log_every=50")
+    return cfgf, sense + sets
+
+
+def slice_arg(geom):
+    if geom == "aligned":
+        return ""
+    k = int(geom[5:])
+    return f" --slice {k},{(k + 0.5) * PERIOD / NSLICE:.6f}"
+
+
+GEOMS2D = ["aligned"] + [f"slice{k}" for k in range(NSLICE)]
+PROBS = ["drift", "u", "v", "w"]
+
+rule all:
+    input:
+        "note/wrfp.pdf"
+
+
+# ---------------------------------------------------------------------------
+# Errors of B_c and of B_c + SIREN, every geometry and problem.
+# ---------------------------------------------------------------------------
+
+rule err2d:
+    input:
+        script="scripts/wrp2d.py",
+    output:
+        f"{R}/err/{{geom}}-{{prob}}.npz",
+        f"{R}/err/{{geom}}-{{prob}}.json",
+    log:
+        f"{R}/err/{{geom}}-{{prob}}.log",
+    resources:
+        gpu=1,
+    params:
+        cfgf=lambda w: train_args(w.prob)[0],
+        extra=lambda w: train_args(w.prob)[1] + slice_arg(w.geom),
+    shell:
+        "{ENV}; {PY} {input.script} {params.cfgf} {output[0]}{params.extra}"
+        " --set train.device=$(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule err3d:
+    input:
+        script="scripts/wrp3d.py",
+    output:
+        f"{R}/err/{{model}}-{{prob}}.npz",
+        f"{R}/err/{{model}}-{{prob}}.json",
+    log:
+        f"{R}/err/{{model}}-{{prob}}.log",
+    resources:
+        gpu=1,
+    params:
+        steps=lambda w: config["steps"]["drift" if w.prob == "drift" else "weighting"],
+    shell:
+        "{ENV}; {PY} {input.script} {DRIFT} {output[0]} --model {wildcards.model}"
+        " --problem {wildcards.prob} --steps {params.steps} --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+ERR = (expand(f"{R}/err/{{geom}}-{{prob}}.json", geom=GEOMS2D, prob=PROBS)
+       + expand(f"{R}/err/{{model}}-{{prob}}.json", model=["crossed", "full3d"], prob=PROBS))
+
+rule lsq2d:
+    input:
+        f"{R}/{{dir}}/{{run}}.json",
+        script="scripts/lsq2d.py",
+    output:
+        f"{R}/{{dir}}/{{run}}.lsq.json",
+    wildcard_constraints:
+        dir="err|size|sym",
+        run=r"(aligned|slice\d+|basis|plain|w\d+|drift)[^.]*",
+    shell:
+        "{ENV}; CUDA_VISIBLE_DEVICES= {PY} {input.script} {R}/{wildcards.dir}/{wildcards.run}.pt"
+
+
+LSQ = [f.replace(".json", ".lsq.json") for f in
+       expand(f"{R}/err/{{geom}}-{{prob}}.json", geom=GEOMS2D, prob=PROBS)]
+
+rule errors:
+    input:
+        ERR, LSQ,
+        script="scripts/fig_errors.py",
+    output:
+        f"{FIGS}/errors.tex",
+        f"{FIGS}/loss.pdf",
+        f"{FIGS}/wire-error.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {R}/err {FIGS} --slices {NSLICE}"
+
+
+# ---------------------------------------------------------------------------
+# Network size.
+# ---------------------------------------------------------------------------
+
+NS = config["netsize"]
+
+rule size_drift:
+    input:
+        script="scripts/wrp2d.py",
+    output:
+        f"{R}/size/{{base}}-drift-h{{hidden}}-l{{layers}}.json",
+    wildcard_constraints:
+        base="basis|plain",
+    log:
+        f"{R}/size/{{base}}-drift-h{{hidden}}-l{{layers}}.log",
+    resources:
+        gpu=1,
+    params:
+        base=lambda w: "" if w.base == "basis" else " --set model.baseline.mode=linear",
+    shell:
+        "{ENV}; {PY} {input.script} {DRIFT} {R}/size/{wildcards.base}-drift-h{wildcards.hidden}-l{wildcards.layers}.npz"
+        " --set model.hidden={wildcards.hidden} --set model.layers={wildcards.layers}"
+        " --set train.steps={config[steps][drift]} --set train.precision=float32"
+        " --set train.log_every=50{params.base} --set train.device=$(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule size_weight:
+    input:
+        script="scripts/wrp2d.py",
+    output:
+        f"{R}/size/basis-w-h{{hidden}}-l{{layers}}.json",
+    log:
+        f"{R}/size/basis-w-h{{hidden}}-l{{layers}}.log",
+    resources:
+        gpu=1,
+    params:
+    shell:
+        "{ENV}; {PY} {input.script} {WEIGHT} {R}/size/basis-w-h{wildcards.hidden}-l{wildcards.layers}.npz"
+        " --sense w --set model.hidden={wildcards.hidden} --set model.layers={wildcards.layers}"
+        " --set train.steps={config[steps][weighting]} --set train.precision=float64"
+        " --set train.log_every=50 --set train.device=$(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+SIZE = (expand(f"{R}/size/basis-drift-h{{h}}-l{{l}}.json", h=NS["drift_hidden"], l=NS["drift_layers"])
+        + expand(f"{R}/size/plain-drift-h{{h}}-l4.json", h=NS["plain_hidden"])
+        + expand(f"{R}/size/basis-w-h{{h}}-l{{l}}.json", h=NS["weight_hidden"], l=NS["weight_layers"]))
+
+rule netsize:
+    input:
+        SIZE, [f.replace(".json", ".lsq.json") for f in SIZE if "plain" not in f],
+        script="scripts/fig_netsize.py",
+    output:
+        f"{FIGS}/netsize.tex",
+        f"{FIGS}/netsize.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {R}/size {FIGS}"
+
+
+# ---------------------------------------------------------------------------
+# Symmetry: weighting cell size, drift cell size.
+# ---------------------------------------------------------------------------
+
+rule sym_weight:
+    input:
+        script="scripts/wrp2d.py",
+    output:
+        f"{R}/sym/w{{n}}-{{prob}}.json",
+    wildcard_constraints:
+        prob="u|v|w",
+    log:
+        f"{R}/sym/w{{n}}-{{prob}}.log",
+    resources:
+        gpu=1,
+    params:
+    shell:
+        "{ENV}; {PY} {input.script} {WEIGHT} {R}/sym/w{wildcards.n}-{wildcards.prob}.npz"
+        " --sense {wildcards.prob} --wires {wildcards.n}"
+        " --set train.steps={config[steps][weighting]} --set train.precision=float64"
+        " --set train.log_every=50 --set train.device=$(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule sym_drift:
+    input:
+        script="scripts/wrp2d.py",
+    output:
+        f"{R}/sym/drift-cell{{n}}.json",
+    log:
+        f"{R}/sym/drift-cell{{n}}.log",
+    resources:
+        gpu=1,
+    params:
+        half=lambda w: 0.5 * int(w.n) * 4.71,
+    shell:
+        "{ENV}; {PY} {input.script} {DRIFT} {R}/sym/drift-cell{wildcards.n}.npz"
+        " --set 'domain.bounds.x=[-{params.half},{params.half}]'"
+        " --set electrodes.0.lattice.count={wildcards.n} --set electrodes.1.lattice.count={wildcards.n}"
+        " --set electrodes.2.lattice.count={wildcards.n} --set electrodes.3.lattice.count={wildcards.n}"
+        " --set train.steps={config[steps][drift]} --set train.precision=float32"
+        " --set train.log_every=50 --set train.device=$(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule sym_full3d:
+    input:
+        script="scripts/sym_full3d.py",
+    output:
+        f"{R}/sym/full3d-w.npz",
+    log:
+        f"{R}/sym/full3d-w.log",
+    resources:
+        gpu=1,
+    params:
+        images=lambda w: ",".join(str(i) for i in config["symmetry"]["full3d_images"]),
+    shell:
+        "{ENV}; {PY} {input.script} {DRIFT} {output} --images {params.images}"
+        " --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+SYMW = config["symmetry"]["wires"]
+
+rule symmetry:
+    input:
+        expand(f"{R}/sym/w{{n}}-{{p}}.json", n=SYMW, p=["u", "v", "w"]),
+        expand(f"{R}/sym/drift-cell{{n}}.json", n=[1, 3]),
+        f"{R}/sym/full3d-w.npz",
+        f"{R}/err/aligned-drift.json",
+        expand(f"{R}/sym/converge-{{p}}.npz", p=["u", "v", "w"]),
+        script="scripts/fig_symmetry.py",
+    output:
+        f"{FIGS}/symmetry.tex",
+        f"{FIGS}/sym-potential.pdf",
+        f"{FIGS}/sym-response.pdf",
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {R} {FIGS} --wires {SYMW[0]},{SYMW[1]} --device cuda:0"
+
+
+# ---------------------------------------------------------------------------
+# Parameterised solutions (bad APA: floating W).
+# ---------------------------------------------------------------------------
+
+rule param:
+    input:
+        cfg=config["bad_config"],
+        script="scripts/param.py",
+    output:
+        f"{FIGS}/param.tex",
+        f"{FIGS}/param.pdf",
+    threads: 8
+    shell:
+        "{ENV}; {PY} {input.script} {input.cfg} {FIGS} --threads {threads}"
+
+
+# ---------------------------------------------------------------------------
+# Concept and geometry figures; the note.
+# ---------------------------------------------------------------------------
+
+rule diagrams:
+    input:
+        script="scripts/fig_concepts.py",
+    output:
+        f"{FIGS}/geometry.pdf",
+        f"{FIGS}/basis.pdf",
+        f"{FIGS}/sampling.pdf",
+        f"{FIGS}/concepts.tex",
+    shell:
+        "{ENV}; {PY} {input.script} {DRIFT} {FIGS}"
+
+
+rule note:
+    input:
+        rules.errors.output, rules.netsize.output, rules.symmetry.output,
+        rules.param.output, rules.diagrams.output, f"{FIGS}/activation.tex", f"{FIGS}/bench.tex",
+        tex="note/wrfp.tex",
+        sections=glob.glob("note/sections/*.tex"),
+    output:
+        "note/wrfp.pdf",
+    shell:
+        "make -C note pdf"
+
+
+# ---------------------------------------------------------------------------
+# Activation functions: the same drift problem with tanh and SiLU MLPs, with
+# and without the analytic basis, and with 4 or 32 transverse harmonics.
+# The sine runs with 4 harmonics are the 128x4 network-size runs.
+# ---------------------------------------------------------------------------
+
+rule act_drift:
+    input:
+        script="scripts/wrp2d.py",
+    output:
+        f"{R}/act/{{act}}-{{base}}-x{{nh}}.json",
+    wildcard_constraints:
+        act="sine|tanh|silu",
+        base="basis|plain",
+        nh=r"\d+",
+    log:
+        f"{R}/act/{{act}}-{{base}}-x{{nh}}.log",
+    resources:
+        gpu=1,
+    params:
+        base=lambda w: "" if w.base == "basis" else " --set model.baseline.mode=linear",
+    shell:
+        "{ENV}; {PY} {input.script} {DRIFT} {R}/act/{wildcards.act}-{wildcards.base}-x{wildcards.nh}.npz"
+        " --activation {wildcards.act} --set model.encoding.x_harmonics={wildcards.nh}"
+        " --set train.steps={config[steps][drift]} --set train.precision=float32"
+        " --set train.log_every=50{params.base} --set train.device=$(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+ACT = (expand(f"{R}/act/{{a}}-{{b}}-x4.json", a=["tanh", "silu"], b=["basis", "plain"])
+       + expand(f"{R}/act/{{a}}-plain-x32.json", a=["sine", "tanh"]))
+
+rule activation:
+    input:
+        ACT, f"{R}/size/basis-drift-h128-l4.json", f"{R}/size/plain-drift-h128-l4.json",
+        script="scripts/fig_activation.py",
+    output:
+        f"{FIGS}/activation.tex",
+        f"{FIGS}/activation.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {R} {FIGS}"
+
+
+# ---------------------------------------------------------------------------
+# Compute benchmark.  Takes every GPU slot so that it runs alone; also keep
+# other work off the CPU while it runs.
+# ---------------------------------------------------------------------------
+
+rule bench:
+    input:
+        script="scripts/bench.py",
+    output:
+        f"{R}/bench/bench.json",
+    log:
+        f"{R}/bench/bench.log",
+    resources:
+        gpu=6,
+    shell:
+        "{ENV}; {PY} {input.script} {output} > {log} 2>&1"
+
+
+rule bench_overhead:
+    input:
+        script="scripts/bench_overhead.py",
+    output:
+        f"{R}/bench/overhead.json",
+    log:
+        f"{R}/bench/overhead.log",
+    resources:
+        gpu=6,
+    shell:
+        "{ENV}; {PY} {input.script} {output} > {log} 2>&1"
+
+
+rule performance:
+    input:
+        f"{R}/bench/bench.json",
+        f"{R}/bench/overhead.json",
+        script="scripts/fig_bench.py",
+    output:
+        f"{FIGS}/bench.tex",
+        f"{FIGS}/bench.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {input[0]} {FIGS} --overhead {input[1]}"
+
+
+rule sym_converge:
+    input:
+        script="scripts/sym_converge.py",
+    output:
+        f"{R}/sym/converge-{{prob}}.npz",
+    wildcard_constraints:
+        prob="u|v|w",
+    log:
+        f"{R}/sym/converge-{{prob}}.log",
+    threads: 16
+    shell:
+        "{ENV}; OMP_NUM_THREADS={threads} {PY} {input.script} {WEIGHT} {output} --plane {wildcards.prob} > {log} 2>&1"

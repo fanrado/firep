@@ -1,0 +1,59 @@
+\section{Summary}
+\label{sec:summary}
+
+\begin{itemize}
+\item \emph{The method.}  The potential is $\Phi = \Bc + \sigma\Nth$.  $\Bc$
+  is a linear combination of exactly harmonic, periodic functions that vanish
+  on the faces: a row of line charges and its two dipoles for every wire.  In
+  3D the rows are rotated to each plane's stereo angle (crossed planes) and
+  modulated along and across the wires (full 3D).  Its coefficients are the
+  least-squares fit to the wire potentials.  The SIREN $\sigma\Nth$ is then
+  trained on the squared Laplace residual and the boundary errors, at points
+  redrawn every step (uniform, and log-radial around the wires), with Adam
+  and an exponentially decaying learning rate.
+\item \emph{Errors.}  The basis alone leaves an RMS potential error on the
+  wires of \eAlignedDriftBc\,mV in the drift problem (span
+  \eSpanDrift\,V) and about 5\,ppm in every weighting problem, in the
+  aligned, phase-slice and full 3D models.  Because $\Bc$ is harmonic, its
+  largest boundary error bounds its error everywhere.  The crossed-plane
+  model is about four times worse in drift and cannot represent a weighting
+  problem.  The remaining error is each wire's quadrupole moment, which a
+  quadrupole row in the basis would remove.
+\item \emph{The network.}  Training reduces none of these errors, for any
+  network size, depth or activation.
+  Large networks do harm: they add high-frequency structure and face errors.
+  Without the basis, every network stalls at about 4\% of the span.  For
+  wire field responses the analytic basis does the work, and the basis alone
+  is a complete solution in a fraction of a second (2D) to seconds (3D).
+\item \emph{Symmetry.}  The drift solution does not depend on the width of
+  the periodic cell.  A weighting solution does depend on the number of wires
+  $N$ in the cell.  Its images add a nearly uniform potential above the wires.
+  Near the wire planes 21 and 41 wires agree to about $10^{-7}$, but at the
+  response plane the images add a potential as large as the true one, and
+  at $\pm10$ wires a 21-wire cell overstates the shaped response by
+  \syRespUTen\%.  The images' effect falls off exponentially with the cell
+  size; about 81 wires bring wire $\pm10$ to 1\% (Sec.~\ref{sec:symmetry}).
+\item \emph{Parameters.}  Potentials are exactly linear in the electrode
+  voltages, and so is $\Bc$: one factorisation gives every voltage
+  combination.  Conditions that fix a parameter may be non-linear (a
+  floating plane collects no electrons) and need a search over cheap
+  re-evaluations.  Geometric parameters enter the basis functions themselves.
+  They can be handled by refitting, or by differentiating through the fit.
+\item \emph{Choice of network and cost.}  A SIREN suits derivative-based
+  losses because its derivatives are again sine networks, and its Laplacian
+  can be propagated forward cheaply.  On this problem smooth activations do
+  as well with the basis.  Where no closed-form singular part exists, other
+  architectures and classical adaptive solvers become the better tools
+  (Sec.~\ref{sec:arch}).
+\item \emph{Cost.}  A basis-only solution takes seconds.  A training run
+  takes seconds to minutes on a GPU (details in
+  Sec.~\ref{sec:performance}), where one task is 4 to 30 times faster than
+  the best use of a 32-core CPU.  On the GPU, keeping the device fed (no host
+  waits, a fused optimiser, a compiled loss) mattered more than the
+  arithmetic.
+\end{itemize}
+
+\paragraph{Reproducing.}  From \texttt{demos/wire-response-from-physics}:
+\texttt{snakemake -j4 --resources gpu=4 note}.  The training runs need a
+GPU-capable PyTorch (\texttt{config.yaml}: \texttt{python}); the benchmark
+should be run alone on the machine.

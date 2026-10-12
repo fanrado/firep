@@ -1,0 +1,228 @@
+\section{Why a SIREN, and when something else}
+\label{sec:arch}
+
+The method pairs an analytic basis with a SIREN.  This section asks whether
+the SIREN is a particularly good choice for Laplace's equation, and for
+partial differential equations (PDEs) more generally; how to match a network
+to a problem; and when the split $\Phi = \Bc + \sigma\Nth$ stops being
+possible.
+
+\subsection{What a PDE asks of a network}
+
+A network trained on a PDE residual is called a physics-informed neural
+network (PINN)~\cite{raissi}.  Compared with fitting data, this asks four
+things of the network.
+\begin{enumerate}
+\item \emph{Useful derivatives.}  The loss contains derivatives of the output
+  with respect to position, here the Laplacian.  The network's second
+  derivatives must exist, be informative, and be well conditioned in the
+  parameters.
+\item \emph{The right frequency content.}  Plain multilayer perceptrons (MLPs)
+  with smooth activations learn the low-frequency parts of a target first and
+  the high-frequency parts very slowly.  This is called spectral
+  bias~\cite{rahaman}.  The solution of a PDE may need features much smaller
+  than the domain.
+\item \emph{Boundary conditions.}  These enter the loss as penalties, or are
+  built into the form of the solution, or both~\cite{sukumar}.
+\item \emph{Balanced optimisation.}  The loss is a sum of terms of different
+  character (residual, boundaries).  Their gradients can differ by orders of
+  magnitude, which slows or stalls training~\cite{wang-gradflow,wang-ntk}.
+\end{enumerate}
+
+\subsection{Activation functions}
+
+\paragraph{ReLU.}  A ReLU network is piecewise linear.  Its second
+derivatives vanish almost everywhere, so a Laplacian residual computed from
+it is zero and teaches nothing.  It is unsuitable for second-order PDE losses
+unless the activation is changed (for example to a power of ReLU).
+
+\paragraph{tanh, sigmoid, SiLU, GELU.}  These are smooth, with useful
+derivatives of every order, and tanh was the activation of the original
+PINNs~\cite{raissi}.  They have strong spectral bias.  A tanh MLP represents a
+smooth, slowly varying solution well and a sharp or oscillatory one poorly.
+Mapping the inputs through $\sin$ and $\cos$ of chosen frequencies (Fourier
+features) lets such a network reach those frequencies~\cite{tancik}.  The
+choice of frequencies then matters, and for PDEs with several scales several
+bands are used~\cite{wang-eigen,mscale}.  Trainable activation slopes are
+another remedy~\cite{jagtap}.
+
+\paragraph{Sine (SIREN).}  A SIREN uses a sine in every layer, with an
+initialisation that keeps every layer's input of order one at any depth and a
+frequency scale $\omega$~\cite{siren}.  It has three properties that suit
+PDEs.
+\begin{itemize}
+\item The derivative of a sine is a shifted sine, so every derivative of a
+  SIREN is again a network of the same kind.  Derivative terms in the loss
+  are as well conditioned as the output itself.  Section~\ref{sec:learning}
+  uses this: the Laplacian of $\Nth$ comes from one forward pass.
+\item Its bandwidth is set by $\omega$ and the initialisation rather than by
+  the depth, so it does not need separate Fourier features.
+\item In a domain periodic in $x$, a harmonic function is a sum of terms
+  $e^{\pm k y}\cos k x$ and $e^{\pm k y}\sin k x$.  Periodic sine features in
+  $x$ are its natural basis.
+\end{itemize}
+None of these makes a SIREN harmonic.  Its $y$ dependence is oscillatory, while
+a harmonic function in a strip grows or decays exponentially in $y$, and the
+Laplace residual must still be trained to zero.  The SIREN is a good
+\emph{generic} choice for derivative-based losses.  It is not specific to
+Laplace's equation.
+
+\subsection{A comparison on the drift problem}
+
+We trained the aligned 2D drift problem with three activations: sine (the
+SIREN), tanh and SiLU.  Everything else was the same: the input features
+(4 transverse harmonics and the scaled height), the size ($128\times4$), the
+output scale $\sigma$, the loss, the sampling, the schedule and the
+initialisation scale of the read-out.  The tanh and SiLU layers use the
+standard Glorot initialisation, and their Laplacian is taken by automatic
+differentiation.  Each activation was trained twice: with $\Bc$, and alone
+on top of the linear ramp.  To test whether spectral bias is what limits the
+network alone, the sine and tanh networks were also trained alone with 32
+transverse harmonics instead of 4.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lllccc@{}}
+\toprule
+activation & $\Bc$ & harmonics & wire RMS [V] & face RMS [V] & PDE residual \\
+\midrule
+sine & yes & 4  & \acSineBasisFourWire & \acSineBasisFourFace & \acSineBasisFourPde \\
+tanh & yes & 4  & \acTanhBasisFourWire & \acTanhBasisFourFace & \acTanhBasisFourPde \\
+SiLU & yes & 4  & \acSiluBasisFourWire & \acSiluBasisFourFace & \acSiluBasisFourPde \\
+\midrule
+sine & no  & 4  & \acSinePlainFourWire & \acSinePlainFourFace & \acSinePlainFourPde \\
+tanh & no  & 4  & \acTanhPlainFourWire & \acTanhPlainFourFace & \acTanhPlainFourPde \\
+SiLU & no  & 4  & \acSiluPlainFourWire & \acSiluPlainFourFace & \acSiluPlainFourPde \\
+sine & no  & 32 & \acSinePlainManyWire & \acSinePlainManyFace & \acSinePlainManyPde \\
+tanh & no  & 32 & \acTanhPlainManyWire & \acTanhPlainManyFace & \acTanhPlainManyPde \\
+\bottomrule
+\end{tabular}
+\caption{Aligned 2D drift problem ($\Vref = \eSpanDrift$\,V) with three
+  activations, measured on fresh points after training.  The PDE residual is
+  the RMS of $p^2\nabla^2\Phi/\Vref$.  The basis alone gives a wire RMS error
+  of \eAlignedDriftBc\,mV and no face or PDE error.}
+\label{tab:activation}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{activation}
+  \caption{RMS wire error on each step's training batch, by activation.
+    Left: the network alone on top of the linear ramp; dotted, with 32
+    transverse harmonics instead of 4.  Right: with the analytic basis.}
+  \label{fig:activation}
+\end{figure}
+
+\IfFileExists{sections/10b-activation-results.tex}{\input{sections/10b-activation-results}}{}
+
+\subsection{Other architectures and formulations}
+
+The activation is one choice among several.  The main alternatives, and what
+each addresses, are these.
+\begin{description}
+\item[Multiscale encodings.]  Fourier features at several bands~\cite{wang-eigen},
+  multiscale networks~\cite{mscale}, or trainable grids of features at
+  several resolutions~\cite{hashgrid} give a network local resolution where
+  it is needed.  They address spectral bias.
+\item[Domain decomposition.]  Separate networks on subdomains, joined by
+  interface conditions~\cite{xpinn}, let a small network near a conductor
+  resolve a small scale without forcing the whole domain to.
+\item[Hard constraints.]  The trial solution is built so that it satisfies
+  the boundary conditions for any network output: $\Phi = G + D\,N$, with $G$
+  meeting the boundary values and $D$ vanishing on the boundary, such as a
+  distance function~\cite{sukumar}.  The periodic input features and the 3D
+  envelope $4t(1-t)$ of Sec.~\ref{sec:learning} are of this kind, and so is
+  $\Bc$ for the faces.
+\item[Variational losses.]  For Laplace's equation the solution minimises
+  the field energy $\frac12\int|\nabla\Phi|^2$ among functions with the right
+  boundary values.  The Deep Ritz method minimises that energy instead of the
+  squared residual~\cite{deepritz}.  It needs only first derivatives.
+\item[Operator learning.]  DeepONet~\cite{deeponet} and Fourier neural
+  operators~\cite{fno} learn the map from a problem's data (boundary values,
+  geometry, coefficients) to its solution over a family of problems.  They
+  are trained on solutions from another solver.  Their value is speed over
+  many related problems, not accuracy on one.
+\item[Harmonic expansions.]  When the PDE is linear and its fundamental
+  solution is known, the solution can be expanded in functions that satisfy
+  it exactly.  The coefficients then come from the boundary conditions alone,
+  by least squares.  This is the method of fundamental solutions and its
+  relatives~\cite{mfs}.  It is also the thin-wire treatment that wire-chamber
+  codes such as Garfield have long used~\cite{garfield}.  $\Bc$ is an
+  instance, specialised to periodic rows of wires between two planes.
+\end{description}
+
+\subsection{Matching the method to the problem}
+
+The questions that decide are about the solution, not the network.
+\begin{itemize}
+\item \emph{Is the PDE linear with a known fundamental solution in the
+  domain's simple parts?}  Then a harmonic (or Green's-function) expansion
+  with least squares should carry as much of the solution as it can.  It is
+  exact in the bulk, its error is measured on the boundary
+  (Sec.~\ref{sec:errors}), and parameters in the boundary data enter
+  linearly (Sec.~\ref{sec:param}).  A network adds value only for what the
+  expansion cannot express.
+\item \emph{Does the solution have singular or near-singular structure at
+  known places} (thin wires, edges, corners, point sources)?  Put that
+  structure in by hand: as basis terms, as in $\Bc$, or as input features
+  such as $\ln$-distance to each conductor.  This is the network analogue of
+  enriched finite elements~\cite{xfem}.
+\item \emph{Is it smooth but oscillatory or many-scaled in the bulk?}  Use a
+  SIREN or Fourier features with frequencies matched to the scales, a
+  multiscale encoding, or a decomposition into subdomains.
+\item \emph{Is it smooth and slowly varying?}  A tanh or SiLU MLP is enough,
+  and is often easier to train.
+\item \emph{Are many related problems needed, fast?}  Consider operator
+  learning, trained on solutions from a solver.
+\end{itemize}
+
+\subsection{When the split \texorpdfstring{$\Bc + \sigma\Nth$}{Bc + sigma N} stops working}
+
+$\Bc$ relies on knowing, in closed form, the potential of each conductor's
+charge in the domain's simple background.  That fails in four ways.
+\begin{enumerate}
+\item \emph{Conductors with no simple singular form.}  Strips have
+  $\rho^{-1/2}$ edge singularities, and holes and pads have edges and
+  corners.  Each needs its own family of singular basis functions; the SIREN
+  note derives several~\cite{sirennote}.  In 3D the number of modes grows
+  quickly, as the full 3D model shows (Sec.~\ref{sec:basis3d}).
+\item \emph{Inhomogeneous media.}  A printed circuit board or other dielectric
+  changes the Green's function.  Layered media still have closed forms (image
+  series, or spectral forms in the layers); arbitrary dielectric shapes do not.
+\item \emph{Space charge and non-linearity.}  With a charge density the
+  equation becomes Poisson's.  If the density is given and smooth, $\Bc$
+  still carries the conductors, and the network supplies a smooth particular
+  solution, so the split works.  If the density depends on the potential, the
+  problem is non-linear, superposition is lost, and $\Bc$ can serve only as a
+  fixed singular part with coefficients refitted as the solution changes.
+\item \emph{Equations other than Laplace's.}  The singular structure
+  propagates.  When the response itself is learned from the transport
+  equation, the wire's $\ln\rho$ reappears as a logarithm in time near the
+  arrival, and it had to be handed to the network as an explicit input before
+  the collection peak could be resolved~\cite{sirennote}.
+\end{enumerate}
+
+\paragraph{Can another network make $\Bc$ unnecessary?}  In principle, yes.
+What a network cannot do on this problem is put a logarithm on a 0.076\,mm
+wire in a 200\,mm domain while staying smooth.  A smooth function harmonic
+outside the wires carries a wire's charge only if its Laplacian is
+concentrated inside the wire, a feature 0.15\,mm across.  An architecture with
+local resolution (a multiscale grid encoding, a subdomain network around each
+wire, or $\ln$-distance input features) can represent that.  It pays three
+costs that $\Bc$ does not.
+\begin{itemize}
+\item Sampling and training must resolve every conductor.  For crossed planes
+  that is every wire over the whole fitted region.
+\item The solution is harmonic only approximately, so the boundary error no
+  longer bounds the interior error (Sec.~\ref{sec:errors}).  Both must be
+  measured.
+\item Parameters in the boundary data no longer enter linearly.
+\end{itemize}
+Supplying $\ln$-distance features is itself a form of $\Bc$, with the
+coefficients learned instead of fitted.  For wire field responses, then, the
+analytic part is not a crutch.  It is the most accurate and cheapest way to
+put in the physics the network cannot learn.  Other architectures become the
+better tool where no closed-form singular part exists: arbitrary electrode
+shapes, arbitrary dielectrics, or non-linear equations.  There a classical
+adaptive solver (finite or boundary elements) is also a strong competitor.

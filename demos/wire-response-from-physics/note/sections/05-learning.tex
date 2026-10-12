@@ -1,0 +1,131 @@
+\section{Learning the full model}
+\label{sec:learning}
+
+After the least-squares fit, the network $\sigma\Nth$ of
+Eq.~\eqref{eq:split} is trained to remove what $\Bc$ leaves: the
+higher multipoles on the wires, and in 3D whatever the basis's modes cannot
+express.  This section describes the network, the loss, the points at which
+the loss is evaluated, and the optimiser.
+
+\subsection{The network}
+
+A SIREN~\cite{siren} is a multilayer perceptron whose activation is a sine.
+Write $e(\rvec)$ for the vector of input features (below).  The hidden layers
+are
+\begin{equation}
+  h_0 = e(\rvec), \qquad
+  h_\ell = \sin\!\big(\omega\,(W_\ell h_{\ell-1} + b_\ell)\big),
+  \quad \ell = 1, \dots, L,
+\end{equation}
+and the output is linear, $\Nth = w^{\mathsf T} h_L + b$.  $W_\ell$ are
+weight matrices, $b_\ell$ and $b$ biases, $w$ the read-out vector, and
+$\theta$ all of them together.  Each hidden layer has $H$ units.  $\omega$
+is a fixed frequency scale ($\omega = 30$).  The default size is $L = 4$
+hidden layers of $H = 128$ units, \eNparam\ parameters.  The weights start
+from the SIREN initialisation, which keeps the argument of every sine of
+order one at any depth; the read-out starts 100 times smaller, so that
+training begins at $\Phi \approx \Bc$.
+
+Every derivative of $\Nth$ with respect to position is exact.  The value, the
+gradient and the Laplacian of each unit follow from those of the layer below
+by the chain rule ($\nabla^2\sin z = \cos z\,\nabla^2 z - \sin z\,|\nabla
+z|^2$, with $z$ linear in the layer below), so the Laplacian of the network
+is obtained in one forward pass, in 2D and in 3D.  No finite differences are
+used anywhere.
+
+\paragraph{Input features.}  The features build the problem's symmetry into
+the network.  In 2D,
+\begin{equation}
+  e(x, y) = \Big(\sin\frac{2\pi k x}{P},\ \cos\frac{2\pi k x}{P}\ \Big|_{k=1}^{4},\
+    \frac{y - y_c}{y_s}\Big),
+\end{equation}
+with $P$ the transverse period, $y_c$ the centre of the domain in $y$ and
+$y_s$ its half-height.  Because $x$ enters only through periodic functions,
+every network output is exactly periodic: the transverse boundary condition
+holds by construction.  In 3D the transverse features are $\sin$ and
+$\cos$ of $\mathbf{G}\cdot(x, z)$, where $\mathbf{G}$ runs over the first four
+harmonics of each plane's reciprocal vector $(2\pi/p)\hat{\mathbf{n}}_P$
+($\hat{\mathbf{n}}_P$ is the unit vector across the wires of plane $P$) and, for
+a weighting problem, of the supercell's $(2\pi/Np)\hat{\mathbf{n}}_W$.  They are joined by
+$(y - y_c)/y_s$ and, for each plane, $1/\cosh(2\pi(y - y_P)/p)$, which is
+largest at that plane's height $y_P$.
+
+\paragraph{The output scale and the faces.}  $\sigma$ is set to ten times
+the RMS wire error that $\Bc$ leaves (but at least $10^{-4}\Vref$), so that
+the network's output is of order one when it corrects that error.  In 2D the
+network is free on the faces, and the face conditions enter the loss.  In 3D
+we multiply $\Nth$ by $4t(1-t)$, with $t = (y - y_{\rm lo})/(y_{\rm hi} -
+y_{\rm lo})$; the correction then vanishes on both faces and they stay exact.
+
+\subsection{The loss}
+
+The network is trained to minimise
+\begin{equation}
+  \mathcal{L}(\theta) =
+    w_{\rm pde}\Big\langle\Big(\frac{p^2}{\Vref}\nabla^2(\sigma\Nth)\Big)^2\Big\rangle_{\Omega}
+  + w_{\rm face}\Big\langle\Big(\frac{\Phi - g}{\Vref}\Big)^2\Big\rangle_{\rm faces}
+  + w_{\rm wire}\Big\langle\Big(\frac{\Phi - g}{\Vref}\Big)^2\Big\rangle_{\rm wires},
+  \label{eq:loss}
+\end{equation}
+where $\langle\cdot\rangle_S$ is the mean over the sample points drawn
+in the set $S$, and $w_{\rm pde} = 1$, $w_{\rm face} = w_{\rm wire} = 10$
+are weights.
+\begin{itemize}
+\item The first term is the Laplace residual.  Only the network's Laplacian
+  appears, because $\nabla^2\Bc = 0$ identically.  Multiplying by
+  $p^2/\Vref$ makes it dimensionless: a value of one means the potential is
+  wrong by $\Vref$ over one pitch.
+\item The other two are the boundary errors, in units of the potential span.
+  In 3D the face term is absent (the faces are exact).
+\end{itemize}
+In 2D the basis coefficients $c$ are trained together with $\theta$, from
+their least-squares values.  In practice they move by less than
+\eCoeffChange\ of their size.
+
+\subsection{Sampling}
+\label{sec:sampling}
+
+The averages in Eq.~\eqref{eq:loss} are estimated from points redrawn at
+every step, so no point is fitted twice (Fig.~\ref{fig:sampling}).
+\begin{description}
+\item[Bulk] \cNbulk\ points uniform in the cell, excluding wire interiors.
+\item[Near-wire] \cNnear\ points around the wires, with distance $\rho$
+  from the axis uniform in $\ln\rho$ between $r_w$ and $20\,r_w$, and angle
+  uniform.  The potential varies as $\ln\rho$ there, so this gives each decade
+  of distance equal weight.  Uniform sampling would put almost no points
+  within a millimetre of a wire.
+\item[Faces] \cNface\ points uniform along each face.
+\item[Wire surfaces] \cNsurf\ points per wire, uniform in angle.
+\end{description}
+A weighting cell, which is 21 times wider, uses 8192 bulk and 8192
+near-wire points and 128 points per wire.  In 3D the bulk and near-wire points
+are drawn in a box over the wire planes ($40\times40$\,mm across for drift,
+one supercell by 80\,mm for weighting) spanning the full height.  The
+wire-surface points are drawn from a pool of 40\,000 per plane on which $\Bc$
+was evaluated once.  All points are drawn on the training device.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{sampling}
+  \caption{One training step's points for the aligned 2D drift cell: bulk,
+    near-wire (log-radial), faces and wire surfaces.  Left: the whole cell,
+    one pitch by 210\,mm.  Middle: the wire planes.  Right: around one V
+    wire, where the near-wire points crowd toward the surface.}
+  \label{fig:sampling}
+\end{figure}
+
+\subsection{Optimisation}
+
+The optimiser is Adam with its default moments ($\beta_1 = 0.9$, $\beta_2 =
+0.999$, $\epsilon = 10^{-8}$).  The learning rate decays exponentially from
+$10^{-3}$ at the first step to $10^{-5}$ at the last.  A drift problem runs
+\eDriftSteps\ steps, and a weighting problem \eWeightSteps.  Drift problems
+are trained in single precision.  2D weighting problems are trained and
+evaluated in double precision: in single precision, the basis fit alone loses
+a factor of about five on the wires (an RMS error of $2.5\times10^{-5}$
+instead of $4.5\times10^{-6}$).  In 3D, $\Bc$ and the residual it leaves on
+the wires are computed once in double precision, and only the network is
+trained in single precision.  On one GPU a 2D drift problem takes about
+\eDriftWall\,s and a 2D weighting problem about \eWeightWall\,s.  The
+least-squares fit takes under a second in 2D and about ten seconds for the
+largest 3D basis.

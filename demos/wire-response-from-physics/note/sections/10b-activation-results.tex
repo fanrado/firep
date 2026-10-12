@@ -1,0 +1,26 @@
+\paragraph{What the comparison shows.}
+\begin{itemize}
+\item \emph{With $\Bc$ the activation does not matter.}  All three end at
+  the basis's wire error, \acSineBasisFourWire\,V.  The smooth activations
+  leave a smaller Laplacian than the sine (\acSiluBasisFourPde\ for SiLU,
+  \acSineBasisFourPde\ for the sine), because they produce less
+  high-frequency structure, but the potential is the same.
+\item \emph{Without $\Bc$ all fail, the sine most quickly.}  The SIREN
+  reaches its compromise between faces and wires (\acSinePlainFourWire\,V on
+  the wires, \acSinePlainFourFace\,V on the faces) within a few hundred steps
+  and stays there.  tanh does slightly better (\acTanhPlainFourWire\,V).  SiLU
+  is still improving after \eDriftSteps\ steps and ends at
+  \acSiluPlainFourWire\,V on the wires and \acSiluPlainFourFace\,V on the
+  faces, the best of the three.  All remain about $10^4$ times worse than
+  $\Bc$ alone.
+\item \emph{It is not spectral bias.}  With 32 transverse harmonics instead of
+  4, the sine and tanh networks end exactly at the SIREN's compromise
+  (\acSinePlainManyWire\ and \acTanhPlainManyWire\,V).  Giving the network
+  higher frequencies does not help it put charge on a wire.
+\end{itemize}
+For this problem, then, the SIREN's advantage is practical rather than
+fundamental: its Laplacian can be propagated forward through the network,
+which is several times cheaper than nested automatic differentiation
+(Sec.~\ref{sec:performance}).  Its accuracy advantage, if any, would show
+on problems with oscillatory solutions, which a potential between electrodes
+is not.

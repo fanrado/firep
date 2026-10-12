@@ -1,0 +1,80 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\geometry{margin=1in}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\graphicspath{{figs/}}
+
+% Numbers are macros written by the recipes (../Snakefile).
+\IfFileExists{figs/concepts.tex}{\input{figs/concepts}}{}
+\IfFileExists{figs/errors.tex}{\input{figs/errors}}{}
+\IfFileExists{figs/netsize.tex}{\input{figs/netsize}}{}
+\IfFileExists{figs/symmetry.tex}{\input{figs/symmetry}}{}
+\IfFileExists{figs/param.tex}{\input{figs/param}}{}
+\IfFileExists{figs/activation.tex}{\input{figs/activation}}{}
+\IfFileExists{figs/bench.tex}{\input{figs/bench}}{}
+
+\newcommand{\Bc}{B_c}
+\newcommand{\Nth}{N_\theta}
+\newcommand{\Vref}{V_{\rm ref}}
+\newcommand{\rvec}{\mathbf{r}}
+
+\title{Wire field responses from physics:\\
+  solving Laplace's equation with an analytic basis and a SIREN}
+\author{Brett Viren}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+  A wire-plane field response needs two kinds of electrostatic solution: the
+  drift potential, which steers the ionization electrons, and one weighting
+  potential per readout plane, which converts their motion into induced
+  current.  This note describes the technique we use to compute both.  The
+  potential is written as $\Phi = \Bc + \sigma\Nth$: $\Bc$ is a sum of
+  exactly harmonic functions (periodic rows of line charges and their
+  dipoles) whose coefficients are fitted to the wire potentials by linear
+  least squares, and $\sigma\Nth$ is a sinusoidal representation network
+  (SIREN) trained on the Laplace residual and the boundary errors.  We apply
+  it to four geometry models of a three-view wire anode (aligned 2D, phase
+  slices, crossed planes and full 3D) with the nominal ProtoDUNE biases.  The
+  main accuracy measure is the RMS error of the potential on the wire
+  surfaces.  Because $\Bc$ is harmonic, its largest boundary error bounds its
+  error everywhere.  The basis alone reaches \eAlignedDriftBc\,mV in an
+  \eSpanDrift\,V drift problem and about 5 parts per million in a weighting
+  problem.  Training the network does not reduce these errors at any size or
+  with any activation, and large networks make them worse.  The periodic images of a
+  weighting solve matter much more: a 21-wire cell overstates the responses
+  of wires $\pm10$ by up to \syRespUTen\%, and about 81 wires are needed for
+  1\%.  We also discuss parameterised solutions, the choice of network
+  architecture, and the compute cost on CPUs and GPUs.
+\end{abstract}
+
+\tableofcontents
+
+\input{sections/01-intro}
+\input{sections/02-problem}
+\input{sections/03-geometries}
+\input{sections/04-basis}
+\input{sections/05-learning}
+\IfFileExists{figs/errors.tex}{\input{sections/06-errors}}{}
+\IfFileExists{figs/netsize.tex}{\input{sections/07-netsize}}{}
+\IfFileExists{figs/symmetry.tex}{\input{sections/08-symmetry}}{}
+\IfFileExists{figs/param.tex}{\input{sections/09-param}}{}
+\IfFileExists{figs/activation.tex}{\input{sections/10-architectures}}{}
+\IfFileExists{figs/bench.tex}{\input{sections/105-performance}}{}
+\input{sections/11-summary}
+\input{sections/99-bib}
+
+\end{document}

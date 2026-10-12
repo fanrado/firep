@@ -1,0 +1,160 @@
+\section{Dependence on the chosen symmetry}
+\label{sec:symmetry}
+
+Every model represents a small part of an anode and replaces the rest by a
+symmetry (Sec.~\ref{sec:transverse}).
+\begin{itemize}
+\item \emph{Drift:} transverse periodicity with one pitch (aligned 2D, phase
+  slices) or each plane's own pitch (3D).  It is exact for the infinite
+  plane, and it is built into both $\Bc$ and the network's features.  The
+  aligned cell is also mirror-symmetric about $x = 0$, which the response
+  calculation uses to start electrons over half a pitch only; phase slices
+  break that symmetry.
+\item \emph{Weighting:} the sensing wire is repeated every $N$ pitches ($N =
+  21$ in 2D; a 16-wire supercell in 3D).  This is an approximation: the
+  solution is the weighting potential of the sensing wire \emph{plus} those of
+  all its images.
+\item \emph{Assumed phases:} G is placed directly over W, and the phase-slice
+  family samples the U and V phases at 8 points.  These are choices about
+  the geometry rather than the solution; the quasi-3D note discusses
+  them~\cite{quasi3d}.
+\end{itemize}
+This section tests the first two.
+
+\subsection{Drift: the width of the cell}
+
+We solved the aligned drift problem in a cell one pitch wide and in one three
+pitches wide (three wires per plane), each with its own network.  The
+three-pitch cell allows solutions without the one-pitch periodicity, so any
+dependence on the cell width would show.  On the wire surfaces the RMS
+errors are \syCellOneWire\ and \syCellThreeWire\,mV.  In the wire region the
+two potentials differ by at most \syCellFullDiff\,mV, and their bases alone by
+\syCellBasisDiff\,mV.  That is the variation of the least-squares fit with its
+randomly placed surface points, far below the fit's own error bound of
+\eAlignedDriftBcMax\,mV.  The drift solution does not depend on the cell
+width.
+
+\subsection{Weighting: 21 against 41 wires}
+
+We solved the weighting problems of the aligned 2D model with 21 wires per
+plane (wires $-10$ to $+10$, images at $\pm21$ pitches) and with 41 (wires
+$-20$ to $+20$, images at $\pm41$ pitches), and compared them where the
+21-wire cell ends, near wires $\pm10$.  For W we also solved the full 3D
+model with supercells of 21 and 41 wires (basis only; RMS wire errors
+\syThreeDErrA\ and \syThreeDErrB\,ppm).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{sym-potential}
+  \caption{W weighting potential across the W wires (in pitches from the
+    sensing wire) at three heights.  Top: 41 wires (solid) and 21 wires
+    (dashed), aligned 2D.  Bottom: their difference, aligned 2D and full 3D
+    (averaged along W).}
+  \label{fig:sympotential}
+\end{figure}
+
+\paragraph{The potential.}  Figure~\ref{fig:sympotential} shows three
+regimes.
+\begin{itemize}
+\item \emph{At the wire planes} ($y = 3$\,mm) the two agree to a few times
+  $10^{-7}$ of the unit potential at every wire, in 2D and in 3D.
+\item \emph{Higher up} they separate.  At $y = 20$\,mm, at wire 10, the 21-wire
+  potential is \syPhiMidKTenA\ against \syPhiMidKTenB\ (\syPhiMidKTenRel\%
+  more).
+\item \emph{At the response plane} ($y = 100$\,mm) the difference is about
+  $10^{-4}$, nearly the same at every $x$, and as large as the potential
+  itself: \syPhiHiKZeroA\ against \syPhiHiKZeroB\ over the sensing wire
+  (\syPhiHiKZeroRel\% more), and \syPhiHiKTenA\ against \syPhiHiKTenB\ at
+  wire 10.
+\end{itemize}
+The full 3D model shows the same differences (dashed), so this is a property
+of the periodic cell, not of the 2D approximation.
+
+\paragraph{Why.}  Between the two grounded faces, which are $H = 209.5$\,mm
+apart, the potential of a single wire spreads sideways over a distance of order
+$H/\pi \approx 67$\,mm, about 14 pitches, far above the wires.  The 21-wire
+cell has its images 99\,mm apart, so far above the anode each image adds a
+potential comparable to the sensing wire's own.  Close to the wire planes, the
+other wires screen each image completely.
+
+\paragraph{The responses.}  Electrons starting at $y = 100$\,mm cross the
+region where the potentials differ.  Figure~\ref{fig:symresponse} compares the
+impact-averaged responses, shaped as in Sec.~\ref{sec:errors}, computed with
+the same drift paths and the two weighting solutions.
+Figure~\ref{fig:symoffset} gives the largest difference relative to each
+wire's own peak.
+\begin{itemize}
+\item On the central wire the two agree to \syRespUZero\% (U), \syRespVZero\%
+  (V) and \syRespWZero\% (W).
+\item Away from it the difference grows quickly and becomes the same for
+  every plane: \syRespUFive\% at wire $\pm5$, \syRespUEight\% at $\pm8$, and
+  \syRespUTen\% at $\pm10$.  There the 21-wire response is
+  \syRespRatioUTen\ times the 41-wire one.
+\item These outer responses are small: the peak at wire $\pm10$ is
+  \syRespPeakUTen\ of the central wire's for U, \syRespPeakVTen\ for V and
+  \syRespPeakWTen\ for W.  But they are summed over many wires by a long
+  track, and their slow induction tail is what the far field contributes.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{sym-response}
+  \caption{Shaped, impact-averaged responses of wires 0, $\pm5$ and
+    $\pm10$ for electrons from $y = 100$\,mm, with 41-wire (solid) and
+    21-wire (dashed) weighting potentials.  Rows: U, V, W.}
+  \label{fig:symresponse}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.55\textwidth]{sym-offset}
+  \caption{Largest difference between the 21- and 41-wire shaped responses,
+    relative to the 41-wire peak of the same wire, against wire offset.}
+  \label{fig:symoffset}
+\end{figure}
+
+\subsection{How many wires are enough?}
+
+Is 41 itself enough?  We fitted the basis alone for cells of 21, 41, 81 and
+161 wires and compared each with the 161-wire solution at $y = 100$\,mm
+(Fig.~\ref{fig:symconverge}).  Relative to the potential there, the
+difference at wire 5 and at wire 10 is:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+wires in the cell & wire 5 & wire 10 \\
+\midrule
+21 & \syConvWNTwentyOneKFive\% & \syConvWNTwentyOneKTen\% \\
+41 & \syConvWNFortyOneKFive\% & \syConvWNFortyOneKTen\% \\
+81 & \syConvWNEightyOneKFive\% & \syConvWNEightyOneKTen\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent (W sensing; U and V are the same to two figures.)  Each doubling of
+the cell reduces the difference by a factor of 5 to 20, faster each time, as
+expected from images whose effect decays exponentially with their distance.
+41 wires is not converged at the outer wires either; 81 wires brings the
+potential at wire $\pm10$ to about 1\%.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{sym-converge}
+  \caption{Difference between the weighting potential of an $N$-wire cell
+    and that of a 161-wire cell at $y = 100$\,mm, against the distance from
+    the sensing wire.  Dotted: the 161-wire potential itself.  Basis only.}
+  \label{fig:symconverge}
+\end{figure}
+
+\paragraph{Recommendations.}
+\begin{itemize}
+\item If a response is to be used out to wire $\pm k$, the weighting cell
+  should extend several decay lengths ($H/\pi$) beyond it: here about 81
+  wires for $k = 10$.  With $\Bc$ alone this is cheap (a fit of under a second;
+  Sec.~\ref{sec:performance}).
+\item Starting the electrons lower, where the images are screened, reduces
+  the effect but truncates the induction tail.
+\item The drift problem needs no such care.
+\end{itemize}

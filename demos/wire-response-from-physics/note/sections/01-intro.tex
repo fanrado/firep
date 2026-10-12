@@ -1,0 +1,66 @@
+\section{Introduction}
+\label{sec:intro}
+
+A liquid-argon TPC with wire readout measures ionization electrons drifting
+toward an anode made of several planes of parallel wires.  The signal on a
+wire is the current that the moving charge induces on it.  The \emph{field
+response} of a wire is that current, as a function of time, for a single
+electron starting at a given position.  Computing it takes two kinds of
+electrostatic solution.
+\begin{itemize}
+\item The \emph{drift potential} $V(\rvec)$, with every electrode at its
+  operating voltage.  Electrons follow $-\nabla V$.
+\item A \emph{weighting potential} $\phi_k(\rvec)$ for each wire $k$ that is
+  read out: the potential with wire $k$ at one unit and every other conductor
+  at zero.  By the Shockley--Ramo theorem~\cite{shockley,ramo}, an electron
+  of charge $-e$ at $\rvec(t)$ induces the charge $Q_k(t) = e\,\phi_k(\rvec(t))$
+  on wire $k$, and so the current $i_k = dQ_k/dt$.
+\end{itemize}
+Both satisfy Laplace's equation in the space between the conductors, with
+Dirichlet conditions (fixed potentials) on the conductors.
+
+The difficulty is the range of length scales.  A wire's radius is
+0.076\,mm.  The pitch (wire spacing) is 4.71\,mm, and the drift region above
+the wires is 200\,mm tall.  The potential varies logarithmically with
+distance close to each wire and is nearly linear far from the wires.  A
+general-purpose solver must resolve both.
+
+This note describes the technique we have used for these solutions, in the
+\texttt{firep} package and its demonstrations~\cite{sirennote,quasi3d,wrfd}.
+It is stated here in general terms, not in terms of the software.  The idea is
+to split the potential into two parts,
+\begin{equation}
+  \Phi(\rvec) = \Bc(\rvec) + \sigma\,\Nth(\rvec).
+  \label{eq:split}
+\end{equation}
+Here $\Phi$ stands for either the drift or a weighting potential.
+$\Bc$ is a linear combination of known, exactly harmonic functions chosen to
+carry the logarithm at each wire.  The vector $c$ holds its coefficients.  They
+are found by linear least squares (Sec.~\ref{sec:basis}).  $\Nth$ is a
+sinusoidal representation network (SIREN)~\cite{siren}, a neural network with
+sine activations and trainable parameters $\theta$.  $\sigma$ is a fixed
+scale.  The network is trained to remove what $\Bc$ leaves wrong
+(Sec.~\ref{sec:learning}).
+
+We use the nominal (``good'') ProtoDUNE wire-anode design throughout, except
+where a section says otherwise.  Section~\ref{sec:problem} defines the
+problem, and Sec.~\ref{sec:geometries} defines four geometry models of the
+anode that differ in how the stereo angle of the wires is treated.
+Sections~\ref{sec:basis} and~\ref{sec:learning} describe the method.  The
+rest of the note measures it.
+\begin{itemize}
+\item Section~\ref{sec:errors} gives its errors, in a table over the four
+  geometries and the drift and weighting problems.  It also shows how the
+  training loss evolves.
+\item Section~\ref{sec:netsize} varies the size of the network.
+\item Section~\ref{sec:symmetry} examines how the solution depends on the
+  symmetry imposed on the domain.  In particular, it compares weighting
+  potentials computed with 21 and 41 wires per plane.
+\item Section~\ref{sec:param} discusses solutions that depend on a
+  parameter, such as an unknown electrode voltage or a design dimension.
+\item Section~\ref{sec:arch} discusses the choice of network (SIREN against
+  other activations and architectures), for this problem and for PDEs in
+  general, and when the analytic part cannot be used.
+\item Section~\ref{sec:performance} gives compute times on a CPU and a GPU,
+  and how they scale with the problem.
+\end{itemize}

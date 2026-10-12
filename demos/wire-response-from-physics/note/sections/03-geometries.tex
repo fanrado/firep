@@ -1,0 +1,73 @@
+\section{Four geometry models}
+\label{sec:geometries}
+
+The four models differ in how they treat the stereo angle of U and V
+(Fig.~\ref{fig:geometry}, Table~\ref{tab:geometries}).  The quasi-3D
+note~\cite{quasi3d} introduced them and compared their physics.  Here they
+are four test problems for one method.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{geometry}
+  \caption{The four geometry models.  (a) Aligned 2D: a cross-section with
+    every plane's wires above one another; the shaded band is the periodic
+    cell, one pitch wide, and it continues up to the cathode.  (b) A phase
+    slice: the same cell with U and V shifted by $\delta_U$ and $\delta_V$
+    (here W wire $m = 5$ at height $z = \cSliceZ$\,mm along it).  (c) Crossed
+    planes, seen from the cathode: U and V cross W at $\mp35.7^\circ$; G (not
+    drawn) lies over W.  (d) A full 3D weighting problem: one W wire senses
+    (black), with images every $N$ wires (grey; $N = 8$ here for display).
+    The induced charge on a crossing V wire is concentrated where it passes the
+    sensing wire and its images (line width, illustrative).}
+  \label{fig:geometry}
+\end{figure}
+
+\begin{description}
+\item[Aligned 2D.]  The standard 2D model.  The cross-section is
+  perpendicular to the wires, and every plane is treated as if its wires
+  were parallel to W, directly above the W wires.  The drift problem is
+  periodic with period $p$.  The weighting problem uses $N = 21$ wires per
+  plane.
+\item[Phase slices.]  In the detector, the U and V wires cross a W wire at
+  different positions along it.  At height $z$ along W wire $m$ (at
+  $x = mp$), the point on that wire lies at a distance
+  $\xi_P = mp\cos a_P - z\sin a_P$ across the wires of plane $P$, where $a_P$
+  is that plane's wire angle.  A phase slice is the aligned 2D cell with plane
+  $P\in\{U,V\}$ shifted by
+  \begin{equation}
+    \delta_P(m, z) = mp - \xi_P \pmod p,
+  \end{equation}
+  so that the point on W wire $m$ keeps its true position relative to U and
+  V.  W and G are not shifted.  Each slice is an ordinary 2D problem.  We
+  use 8 slices: wire $m = k$ at height $z = (k+\frac12)\,Z/8$ for
+  $k = 0,\dots,7$.  Here $Z = p/\sin 35.7^\circ = \cPeriod$\,mm is the length
+  along W over which the U/V crossing pattern repeats.
+\item[Crossed planes.]  A 3D model with U and V at their stereo angles.  Each
+  plane is described in its own frame, with $\xi_P$ across its wires and
+  $t_P$ along them.  Every wire of a plane carries the same line charge,
+  uniform along the wire.  This is exact for a single plane, and nearly
+  right for a drift problem.  It cannot represent a weighting problem,
+  where the charge on a grounded wire depends strongly on where along it the
+  sensing wire passes.
+\item[Full 3D.]  The crossed geometry with the charge on each wire free to
+  vary across the plane and along each wire.  A weighting problem uses a
+  supercell of $N = 16$ wires on the sensing plane: wires $m$ and $m + jN$
+  are at the same potential.
+\end{description}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+model & U, V wires & charge on the wires & weighting cell \\
+\midrule
+aligned 2D     & parallel to W, aligned & per wire, uniform along it & 21 wires \\
+phase slices   & parallel to W, shifted & per wire, uniform along it & 21 wires \\
+crossed planes & at $\mp35.7^\circ$ & one value per plane & (not representable) \\
+full 3D        & at $\mp35.7^\circ$ & varies across and along wires & 16-wire supercell \\
+\bottomrule
+\end{tabular}
+\caption{The four geometry models.}
+\label{tab:geometries}
+\end{table}

@@ -1,0 +1,44 @@
+# Parameters for the wire-response-from-physics demo: SIREN + analytic-basis
+# Laplace solves for wire field responses.  See README.md.
+
+rundir: runs
+
+# A torch build that can drive this host's GPUs (driver CUDA 12.5); firep is
+# installed editable into it.  The project .venv falls back to the CPU.
+python: ~/.cache/firep-cu124/bin/python
+gpus: 2
+
+# The nominal ("good") design: PDSP/PDHD wire planes, G/U/V/W at
+# -665/-370/0/+820 V, mesh 4.79 mm below W, cathode at 500 V/cm.
+drift_config: configs/good-drift.yaml
+weight_config: configs/good-weighting.yaml   # 21 wires per plane
+# The floating-W ("bad") APA, for the parameterised-solution section only.
+bad_config: ../wire-response-from-data/firep/bad-apa-drift.yaml
+
+# Training schedule (firep defaults otherwise: Adam 1e-3 -> 1e-5, 128x4 SIREN).
+steps:
+  drift: 20000
+  weighting: 6000
+# Weighting solves stay in float64: in float32 the basis alone loses a factor
+# ~5 on the wires (2.5e-5 against 4.5e-6).  Drift solves are unaffected.
+precision:
+  drift: float32
+  weighting: float64
+
+# Phase slices: W wire m = k, height z = (k + 1/2) Z/n along it, Z the U/V
+# crossing period along W (p / sin 35.707 deg).
+slices: 8
+
+# Network-size scan (drift: float32, full schedule; weighting: float64).
+netsize:
+  drift_hidden: [16, 32, 64, 128, 256, 512]
+  drift_layers: [2, 4, 6]
+  plain_hidden: [32, 128, 512]      # no analytic basis (linear ramp only)
+  weight_hidden: [16, 64, 256]
+  weight_layers: [4]
+
+# Symmetry: weighting cell of 21 wires (+-10) against 41 (+-20); the drift
+# cell of one pitch against three.
+symmetry:
+  wires: [21, 41]
+  full3d_images: [21, 41]

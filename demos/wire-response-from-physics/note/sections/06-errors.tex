@@ -1,0 +1,185 @@
+\section{Errors}
+\label{sec:errors}
+
+\subsection{Measures of error}
+
+The exact solution is not known, so we measure how well a candidate $\Phi$
+satisfies the two conditions that define it, Eq.~\eqref{eq:bvp}.
+
+\paragraph{The boundary voltage error.}  On the wire surfaces we place $M$
+fresh points $\rvec_m$ (evenly in angle, offset from those used by the fit,
+1024 per wire in 2D; 4000 random points per plane over the trained region in
+3D) and compute
+\begin{equation}
+  \epsilon_{\rm rms} = \Big[\frac1M\sum_{m=1}^{M}\big(\Phi(\rvec_m) - g(\rvec_m)\big)^2\Big]^{1/2},
+  \qquad
+  \epsilon_{\max} = \max_m \big|\Phi(\rvec_m) - g(\rvec_m)\big| ,
+  \label{eq:eps}
+\end{equation}
+the RMS and the largest difference between the potential and the voltage it
+should have on a wire.  For the drift problem we quote it in mV; for a
+weighting problem, in parts per million (ppm) of the sensing wire's unit
+potential.  The same quantities on the faces are zero for $\Bc$ by
+construction.
+
+\paragraph{Why it is the right measure.}  Let $\Phi_{\rm true}$ be the exact
+solution and $\delta = \Phi - \Phi_{\rm true}$ the error.  If $\Phi$ is exactly
+harmonic, as $\Bc$ is, then so is $\delta$, and a harmonic function takes its
+largest and smallest values on the boundary of its domain (the maximum
+principle).  The domain's boundary is the faces, where $\delta = 0$, and the wire
+surfaces, where $\delta = \Phi - g$; the periodic sides are not a boundary.
+Therefore
+\begin{equation}
+  |\delta(\rvec)| \le \epsilon_{\max} \quad\text{everywhere in } \Omega .
+  \label{eq:maxprinciple}
+\end{equation}
+The boundary error of $\Bc$ is a rigorous bound on its error anywhere in the
+cell, and $\epsilon_{\rm rms}$ is its typical size.  For a weighting
+potential the bound has a direct meaning: by Shockley--Ramo, the charge an
+electron induces between two points is the electron charge times the difference of $\phi$, so
+no induced charge is wrong by more than $2\epsilon_{\max}$ electrons, for any
+path.  The bound does not extend to the field ($-\nabla\Phi$), whose error near
+a wire is of order $\epsilon/r_w$; the electron paths depend on the field
+there.
+
+\paragraph{With the network.}  $\Bc + \sigma\Nth$ is not exactly harmonic.
+Its error satisfies $\nabla^2 \delta = \nabla^2(\sigma\Nth)$, and the maximum
+principle then only gives $|\delta| \le \epsilon_{\max} + \frac{H^2}{8}\max|\nabla^2(\sigma\Nth)|$,
+with $H$ the height of the cell.  That bound is very loose.  We therefore
+report, besides the boundary errors, the RMS Laplacian of the network
+(scaled by $p^2/\Vref$, as in the loss) and the RMS size of the network's
+contribution, $\sigma\Nth$, over the collocation points.  The latter is the
+most the full model can differ from $\Bc$.
+
+\subsection{Results}
+
+Table~\ref{tab:errors} gives the RMS wire error of every geometry and problem,
+with the basis alone and after training.  The phase-slice entries combine the
+8 slices in quadrature; they range over
+\eSliceDriftBcLo--\eSliceDriftBcHi\,mV for drift and
+\eSliceWBcLo--\eSliceWBcHi\,ppm for W weighting.  Table~\ref{tab:errors2}
+gives the other measures for the trained models.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{drift [mV]} & \multicolumn{2}{c}{U weighting [ppm]}
+ & \multicolumn{2}{c}{V weighting [ppm]} & \multicolumn{2}{c}{W weighting [ppm]} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
+geometry & $\Bc$ & $+\sigma\Nth$ & $\Bc$ & $+\sigma\Nth$ & $\Bc$ & $+\sigma\Nth$ & $\Bc$ & $+\sigma\Nth$ \\
+\midrule
+aligned 2D     & \eAlignedDriftBc & \eAlignedDriftFull & \eAlignedUBc & \eAlignedUFull & \eAlignedVBc & \eAlignedVFull & \eAlignedWBc & \eAlignedWFull \\
+phase slices   & \eSliceDriftBc & \eSliceDriftFull & \eSliceUBc & \eSliceUFull & \eSliceVBc & \eSliceVFull & \eSliceWBc & \eSliceWFull \\
+crossed planes & \eCrossedDriftBc & \eCrossedDriftFull & \multicolumn{6}{c}{not representable$^\dagger$} \\
+full 3D        & \eFullDriftBc & \eFullDriftFull & \eFullUBc & \eFullUFull & \eFullVBc & \eFullVFull & \eFullWBc & \eFullWFull \\
+\midrule
+largest, $\Bc$ & \multicolumn{2}{c}{\eFullDriftBcMax\ (full 3D)} & \multicolumn{2}{c}{\eFullUBcMax} & \multicolumn{2}{c}{\eFullVBcMax} & \multicolumn{2}{c}{\eFullWBcMax} \\
+\bottomrule
+\end{tabular}
+\caption{RMS potential error on the wire surfaces, Eq.~\eqref{eq:eps}, with
+  the analytic basis alone ($\Bc$) and after training the network
+  ($+\sigma\Nth$).  Drift problems span $\Vref = \eSpanDrift$\,V; weighting
+  errors are in $10^{-6}$ of the unit potential.  The last row is the largest
+  error on any wire of the full 3D model, which by
+  Eq.~\eqref{eq:maxprinciple} bounds the error of $\Bc$ everywhere.
+  $^\dagger$One uniform charge per plane cannot represent a weighting
+  problem.  Allowing each wire its own charge, uniform along its length,
+  still leaves \eCrossedUBc, \eCrossedVBc\ and \eCrossedWBc\,ppm (U, V, W
+  sensing): several per cent.}
+\label{tab:errors}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{drift} & \multicolumn{3}{c}{W weighting} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+geometry & face [mV] & $p^2\nabla^2\Phi/\Vref$ & $\sigma\Nth$ [mV]
+         & face [ppm] & $p^2\nabla^2\Phi/\Vref$ & $\sigma\Nth$ [ppm] \\
+\midrule
+aligned 2D     & \eAlignedDriftFace & \eAlignedDriftPde & \eAlignedDriftNet & \eAlignedWFace & \eAlignedWPde & \eAlignedWNet \\
+phase slices   & \eSliceDriftFace & \eSliceDriftPde & \eSliceDriftNet & \eSliceWFace & \eSliceWPde & \eSliceWNet \\
+crossed planes & 0 & \eCrossedDriftPde & \eCrossedDriftNet & -- & -- & -- \\
+full 3D        & 0 & \eFullDriftPde & \eFullDriftNet & 0 & \eFullWPde & \eFullWNet \\
+\bottomrule
+\end{tabular}
+\caption{The trained models: RMS error on the faces (zero in 3D, where the
+  network is multiplied by an envelope that vanishes there), RMS scaled
+  Laplacian of the network, and RMS size of the network's contribution.}
+\label{tab:errors2}
+\end{table}
+
+\paragraph{The basis does the work.}  In no geometry does the trained
+network reduce the wire error; it changes it by at most a per cent or two
+(full 3D W weighting: \eFullWBc\ to \eFullWFull\,ppm).  Its own
+contribution is \eAlignedDriftNet\,mV RMS in the 2D drift problem and at most
+about a millivolt in 3D, in an \eSpanDrift\,V problem.  It does not reduce the
+error because of what that error is.  Figure~\ref{fig:wireerror} shows it
+around the worst wires: a pure $\cos 2\theta$ pattern, the quadrupole moment
+of each wire's charge, which the basis lacks (it stops at the dipole).  The
+correction that would remove it falls off as $(r_w/\rho)^2$ from the wire
+surface, within a fraction of a millimetre, far below the resolution of a
+network whose features vary on the scale of the pitch.  Adding a quadrupole
+row to $\Bc$ would remove it.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{wire-error}
+  \caption{Potential error around a wire of the aligned 2D cell, with $\Bc$
+    alone and after training (the curves overlap).  Left: the W wire of the
+    drift problem, the worst.  Right: the sensing wire of the W weighting
+    problem.}
+  \label{fig:wireerror}
+\end{figure}
+
+\paragraph{The size of the errors.}
+\begin{itemize}
+\item \emph{Drift.}  The RMS error is \eAlignedDriftBc\,mV, the largest
+  \eFullDriftBcMax\,mV, against an \eSpanDrift\,V span and hundreds of volts
+  between planes: a few parts per million.  The worst plane is W
+  (\eAlignedDriftWorstRms\,mV RMS), the collection plane, which carries by far
+  the most charge.
+\item \emph{Weighting.}  About 5\,ppm RMS and at most \eFullUBcMax\,ppm.
+  By Eq.~\eqref{eq:maxprinciple}, no electron's induced charge is wrong by
+  more than about $10^{-4}$ of an electron from this source.  This is far
+  below the effect of the periodic images (Sec.~\ref{sec:symmetry}).
+\item \emph{Geometry.}  Aligned, phase-slice and full 3D errors agree,
+  because the quadrupole of each wire hardly depends on how the other planes
+  are placed.  The crossed-plane model is worse in drift (\eCrossedDriftBc\
+  against \eAlignedDriftBc\,mV): one uniform charge per plane misses the
+  variation of the charge along each wire, \eCrossedDriftWorstRms\,mV on the
+  worst plane (\eCrossedDriftWorst).
+\end{itemize}
+
+\subsection{Training curves}
+
+Figure~\ref{fig:loss} shows the loss of Eq.~\eqref{eq:loss} and the RMS wire
+error of each step's batch during training, for the drift and the W weighting
+problems.
+\begin{itemize}
+\item In the first tens of steps the loss \emph{rises}.  The network starts
+  with a small output but a large Laplacian, and the first Adam steps, at the
+  largest learning rate, make it larger: the wire error briefly grows above
+  the basis's.  The network then learns to be nearly harmonic and nearly
+  silent, and by a few hundred steps the loss is dominated by the wire term,
+  which is the basis's error.
+\item From there the PDE term falls by many orders of magnitude, with
+  bursts, while the wire error stays at the basis's level (dashed) to the
+  end.  The rest of the schedule buys nothing.
+\item The 3D curves are smoother than the 2D ones: their faces are exact, so
+  only two terms compete.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{loss}
+  \caption{Training.  Top: the total loss (solid) and its Laplace term
+    (dotted).  Bottom: RMS wire error of each step's batch; dashed lines are
+    the basis alone.  Left: drift; right: W weighting.  One phase slice
+    ($m = 0$) is shown.}
+  \label{fig:loss}
+\end{figure}

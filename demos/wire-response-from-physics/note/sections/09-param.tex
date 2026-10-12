@@ -1,0 +1,117 @@
+\section{Parameterised solutions}
+\label{sec:param}
+
+Sometimes a potential is wanted as a function of a parameter $\mu$, written
+$\Phi(\rvec;\mu)$, rather than at a single value.  Two cases have come up.
+\begin{itemize}
+\item A voltage is unknown and must be found from a condition.  The bad
+  APA's W plane is disconnected (floating), and its potential $V_W$ is wherever
+  the plane settles~\cite{wrfd,quasi3d}.
+\item A design is to be optimised, for example the dimensions of pixel pads
+  and a focusing grid~\cite{sirennote}.
+\end{itemize}
+This section does not repeat those studies.  It describes what is special
+about parameterised solutions for the method of this note.  The example uses
+the bad APA in the aligned 2D model, $\Bc$ alone.  G, U and V keep their
+nominal potentials, the mesh is 4.71\,mm below W, and $V_W$ is the parameter.
+
+\subsection{Voltages enter linearly}
+
+Laplace's equation and its boundary conditions are linear.  If $\mu$ is an
+electrode potential, the solution is exactly linear in it:
+\begin{equation}
+  \Phi(\rvec;\mu) = \Phi_0(\rvec) + \mu\,u(\rvec).
+  \label{eq:superpose}
+\end{equation}
+Here $\Phi_0$ is the solution with that electrode at 0\,V, and $u$ is the
+solution with that electrode at 1\,V and every other electrode and face at
+0\,V.  So $u$ is the weighting potential of a whole plane.  For $\Bc$, this
+linearity is visible in the fit itself: the coefficients
+$c = A^{+}\beta$ are linear in the boundary data $\beta$.  One factorisation
+of $A$ and one right-hand side per electrode (\paNrhs\ here, for
+\paNcols\ coefficients) give $c$ for every combination of voltages.  Over
+$-80 \le V_W \le 20$\,V, the superposed coefficients reproduce direct fits to
+within \paSuperDiff\,V everywhere in the wire region, which is round-off.
+
+The network part keeps this structure only if it is built in.  A network
+trained at one $V_W$ does not hold for another.  It must either be trained once
+per unit problem and superposed in the same way, or take $\mu$ as an input.
+Since the network changes nothing measurable on this problem
+(Secs.~\ref{sec:errors} and~\ref{sec:netsize}), the parameterised solution is
+simply the parameterised $\Bc$.
+
+\subsection{Conditions that fix a parameter}
+
+A floating plane needs a condition to fix $V_W$, and the natural candidates
+behave very differently.
+\begin{description}
+\item[Zero net charge.]  The W line charge $c_W$ is a coefficient of $\Bc$,
+  linear in $V_W$ (Fig.~\ref{fig:param}, left):
+  $c_W = \paCwZero + \paSlope\,V_W$ (in volts of
+  $\lambda/2\pi\varepsilon_0$).  It vanishes at $V_W = \paZeroCharge$\,V, found
+  directly, with no search.
+\item[No collection.]  The physical condition is dynamic.  A floating plane
+  that collects electrons charges negatively until it collects no more.  The
+  fraction of electrons landing on W is a functional of the whole field
+  through the electron paths.  It is not linear in $V_W$ and has a threshold.
+  We trace \paNe\ electrons from $y = 100$\,mm across one pitch at each
+  $V_W$, and bisect for the least negative $V_W$ at which none lands on W
+  (Fig.~\ref{fig:param}, right): $V_W = \paFloat$\,V.  At $V_W = 0$, W collects
+  \paWzero\% of the electrons; at the equilibrium the mesh takes
+  \paMeshFloat\%.
+\end{description}
+The two differ by about 1.4\,V.  At the no-collection equilibrium W still
+carries a small negative charge.  A neutral wire in a field still has a
+dipole moment and would catch electrons on its upstream side, so it must sit a
+little below the local potential to repel them~\cite{quasi3d}.  Zero charge is
+therefore not the floating condition, though it is a good first guess.
+
+The practical point is that the expensive part of each step in the search is
+the tracing, not the field.  With Eq.~\eqref{eq:superpose}, a new $V_W$ costs
+only a vector sum of the coefficients.  Nothing is refitted or retrained.
+Because the landing fraction has a threshold, the search is a bisection; a
+gradient would be zero on one side.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{param}
+  \caption{Bad APA, aligned 2D, $\Bc$ alone, against the W potential.  Left:
+    line-charge coefficients of W and V from superposition (lines) and from
+    direct fits (circles).  Right: fractions of electrons from $y = 100$\,mm
+    landing on each electrode.  Dotted: $c_W = 0$; dashed: the floating
+    equilibrium (no W landing).}
+  \label{fig:param}
+\end{figure}
+
+\subsection{Geometric parameters}
+
+Positions, radii, pitches and plane spacings enter the basis functions
+themselves, not the right-hand side, so $\Phi$ depends on them non-linearly.
+There are three ways to handle them.
+\begin{itemize}
+\item \emph{Refit at each value.}  A 2D fit takes under a second, so a scan
+  over a design parameter is cheap.  The quasi-3D note scanned the mesh depth
+  this way, finding the floating $V_W$ at each depth by the bisection
+  above~\cite{quasi3d}.
+\item \emph{Differentiate through the fit.}  Every basis function is an
+  explicit function of its source's position and size, and the least-squares
+  solution is a differentiable function of $A$ and $\beta$.  Automatic
+  differentiation through the fit, the tracing and the Ramo integral then
+  gives the exact gradient of a response-level objective (a peak width, a
+  transparency) with respect to the design.  The SIREN note's pixel-design
+  optimisation used this, with a scaling identity to differentiate the
+  singular edge densities whose support moves with the
+  parameter~\cite{sirennote}.
+\item \emph{Condition the network on $\mu$.}  Here $\mu$ is appended to the
+  network's input features, and the loss of Eq.~\eqref{eq:loss} is averaged
+  over a distribution of $\mu$ as well as over position.  Three things differ
+  from a fixed-$\mu$ solve.  (i) The domain moves with $\mu$: wire surfaces
+  and near-wire annuli must be redrawn at the conductor positions for the
+  $\mu$ drawn with them, or the problem mapped to a fixed reference geometry.
+  (ii) The basis coefficients become functions $c(\mu)$, refitted or
+  differentiated as above, and the output scale $\sigma$ should follow the
+  basis residual, which varies with $\mu$.  (iii) The features for $\mu$
+  should not be periodic.  A network that cannot improve on $\Bc$ at fixed
+  $\mu$ will not do so with $\mu$ as an input.  The parameter dependence is
+  better placed in $\Bc$, which handles it exactly and cheaply.
+\end{itemize}

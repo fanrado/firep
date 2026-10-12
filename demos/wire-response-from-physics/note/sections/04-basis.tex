@@ -1,0 +1,156 @@
+\section{The analytic part \texorpdfstring{$\Bc$}{Bc}}
+\label{sec:basis}
+
+\subsection{Why an analytic part}
+
+A neural network is a smooth function of its inputs.  It has no difficulty
+with the potential far from the wires, but near a wire the potential behaves
+as $\ln\rho$, where $\rho$ is the distance from the wire's axis.  The
+logarithm is the potential of the wire's line charge, and it changes by as
+much between $\rho = 0.076$ and $0.76$\,mm as between $0.76$ and $7.6$\,mm.
+A smooth function that is harmonic everywhere, the inside of the wires
+included, carries no net charge on any wire.  Such a network cannot produce
+the logarithm, and the SIREN note~\cite{sirennote} found that a network alone
+stalls at boundary errors near 10\% of the potential span.  The analytic part
+$\Bc$ supplies the logarithm, and the face conditions, exactly.
+
+\subsection{The 2D basis}
+
+$\Bc$ is built from three kinds of term (Fig.~\ref{fig:basis}).
+
+\paragraph{The linear ramp.}  For a drift problem,
+\begin{equation}
+  \Phi_{\rm lin}(y) = g_{\rm lo} + (g_{\rm hi} - g_{\rm lo})
+    \frac{y - y_{\rm lo}}{y_{\rm hi} - y_{\rm lo}},
+\end{equation}
+where $g_{\rm lo}$ and $g_{\rm hi}$ are the mesh and cathode potentials.  It
+is harmonic and satisfies both face conditions.  For a weighting problem both
+faces are at zero, and $\Phi_{\rm lin} = 0$.
+
+\paragraph{A periodic row of line charges.}  Let wire $i$ have its axis at
+$(x_i, y_i)$, and let $P$ be the transverse period of the domain ($P = p$
+for a one-pitch drift cell, $P = Np$ for an $N$-wire weighting cell).  The
+potential of an infinite row of line charges, one at $x_i + jP$ for every
+integer $j$, is
+\begin{equation}
+  \psi_i(x, y) = -\frac12 \ln\!\Big[\cosh\frac{2\pi(y - y_i)}{P}
+    - \cos\frac{2\pi(x - x_i)}{P}\Big],
+  \label{eq:psi}
+\end{equation}
+in units in which a line charge $\lambda$ has strength
+$\lambda/2\pi\varepsilon_0 = 1$\,V.  It is harmonic everywhere except on the
+line charges, and periodic in $x$ with period $P$.  Close to wire $i$ it is
+$-\ln(2\pi\rho/P)$, the logarithm of an isolated line charge.  Far from the
+row ($|y - y_i| \gg P$) it tends to $-\pi|y - y_i|/P + \frac12\ln 2$: the row
+then looks like a uniform sheet of charge.
+
+\paragraph{Clearing the faces.}  $\psi_i$ is not zero on the faces.  We
+subtract from it the harmonic function $h_i$ that has the same values on
+both faces, so that $\tilde\psi_i = \psi_i - h_i$ vanishes on them.
+Expanded in a Fourier series in $x$, $\psi_i$ has a term linear in $y$ and,
+for each harmonic $q \ge 1$, a term $\propto e^{-2\pi q|y - y_i|/P}\cos(2\pi
+q(x - x_i)/P)$.  So $h_i$ has a closed form: a linear ramp plus, for each $q$,
+hyperbolic ramps between the faces times $\cos$ and $\sin$ of $2\pi q x/P$.
+In a drift problem the $q \ge 1$ terms are negligible ($e^{-2\pi\cdot
+4.79/4.71} \approx 2\times10^{-3}$ at the mesh, raised to the power $q$, and
+far smaller at the cathode).  In a weighting problem, with $P = 21p$, they are
+not, and they are kept up to $q = 64$ or until they fall below $10^{-10}$.
+
+\paragraph{Dipoles.}  A wire in a non-uniform field is not uniformly
+charged.  Its leading correction is a dipole, $\propto\cos\theta/\rho$ or
+$\sin\theta/\rho$ in the angle $\theta$ around the wire.  The derivatives of
+$\tilde\psi_i$ with respect to the source position, $\partial_{x_i}\tilde\psi_i$
+and $\partial_{y_i}\tilde\psi_i$, are exactly these, and they remain harmonic,
+periodic and zero on the faces.  We scale them by the wire radius $r_i$ so
+that every term is of order one on the wire surface.
+
+\paragraph{The sum.}  With these pieces,
+\begin{equation}
+  \Bc(x, y) = \Phi_{\rm lin}(y) + \sum_i \Big[c_i\,\tilde\psi_i
+    + d_i\, r_i\,\partial_{x_i}\tilde\psi_i
+    + e_i\, r_i\,\partial_{y_i}\tilde\psi_i\Big](x, y),
+  \label{eq:bc}
+\end{equation}
+where the sum runs over the wires of the cell.  The coefficient vector
+$c = (c_i, d_i, e_i)$ has three entries per wire: 12 for the one-pitch drift
+cell and 252 for a 21-wire weighting cell.  $c_i$ is the line charge
+on wire $i$, $\lambda_i/2\pi\varepsilon_0$, in volts.  $d_i$ and $e_i$ are its
+dipole moments.  Whatever the coefficients, $\Bc$ is exactly harmonic in
+$\Omega$, exactly periodic, and exactly right on both faces.  Only the wire
+conditions remain to be met.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{basis}
+  \caption{The three terms of $\Bc$ for one wire in a one-pitch periodic row
+    (wires at $x = 0, \pm p$, $y = 0$; the mesh at $y = -4.79$\,mm, green).
+    Left: the monopole $\tilde\psi_i$, logarithmic near each wire and linear
+    in $y$ far from the row (darker is higher).  Middle and right: the two
+    dipoles, $\propto\cos\theta/\rho$ and $\sin\theta/\rho$ near the wire.
+    All three vanish on the faces.}
+  \label{fig:basis}
+\end{figure}
+
+\subsection{The least-squares fit}
+
+The coefficients are chosen so that $\Bc$ matches the wire potentials as
+closely as possible.  We place $M$ points $\rvec_m$ on the wire surfaces,
+evenly in angle around each wire, and form
+\begin{equation}
+  A_{mj} = b_j(\rvec_m), \qquad
+  \beta_m = g(\rvec_m) - \Phi_{\rm lin}(\rvec_m),
+\end{equation}
+where $b_j$ is the $j$-th basis function of Eq.~\eqref{eq:bc} and
+$\beta_m$ is what the basis must add to the ramp at point $m$.  The
+coefficients minimise
+\begin{equation}
+  \sum_{m=1}^{M} \big(\Bc(\rvec_m) - g(\rvec_m)\big)^2
+  = \lVert A c - \beta \rVert^2 ,
+  \label{eq:lsq}
+\end{equation}
+the sum of squared potential errors on the wire surfaces.  The minimiser is
+$c = A^{+}\beta$, with $A^{+}$ the pseudo-inverse.  Two practical points
+follow.
+\begin{itemize}
+\item \emph{Conditioning.}  The columns of $A$ differ by orders of magnitude
+  (a monopole is about 2.3 on its own wire; a dipole of a distant wire is
+  nearly zero there), so $A$ is badly conditioned.  We solve in double
+  precision with an SVD-based least-squares routine.  In 3D, where the
+  columns are many more, each column is first scaled to unit norm.
+\item \emph{Linearity.}  $c$ is linear in the boundary data $g$.  A single
+  factorisation of $A$ serves any number of right-hand sides.
+  Section~\ref{sec:param} uses this.
+\end{itemize}
+The fit leaves an error on the wire surfaces that no choice of monopole and
+dipoles can remove: the quadrupole ($\cos 2\theta$) and higher terms of each
+wire's charge distribution.  Section~\ref{sec:errors} measures it.
+
+\subsection{The 3D bases}
+\label{sec:basis3d}
+
+\paragraph{Crossed planes.}  Each row of Eq.~\eqref{eq:psi} depends only on
+the coordinate across its wires and on $y$.  For a plane $P$ at wire angle
+$a_P$ we replace $x$ by $\xi_P = x\cos a_P - z\sin a_P$.  The result,
+$\tilde\psi_P(\xi_P(x, z), y)$, does not depend on the coordinate along the
+wires, and it is still harmonic, now in three dimensions.  The crossed basis
+has one row and its two dipoles per plane, 12 coefficients in all, fitted
+exactly as in 2D.  Every wire of a plane then carries the same uniform
+charge.
+
+\paragraph{Full 3D.}  Here the charge per unit length on wire $m$ of plane
+$P$, at distance $t$ along the wire, is allowed to vary as
+$e^{i(qmp + \beta t)}$: a phase $q$ from wire to wire (a Bloch wave) and a
+wave of wavenumber $\beta$ along the wire.  The potential of such a row
+between the two grounded faces is known in closed form.  Its singular part is
+the row $\psi$ of Eq.~\eqref{eq:psi} times the phase, and the rest is a
+rapidly converging smooth series~\cite{quasi3d}.  The modes $(q, \beta)$ a
+plane needs follow from the source of the problem (a uniform field for drift;
+the Bloch components of the sensing wire's supercell for weighting),
+scattered by the other planes' periodicities.  We keep wavevectors up to
+$2.2\times 2\pi/p$, reached in up to three scatterings.  The full 3D basis has
+\eFullDriftCols\ columns for the drift problem and up to \eFullWeightCols\
+for a weighting problem.  The fit samples wire surfaces over a region
+$80\times80$\,mm (drift) or two supercells across and 150\,mm along the
+sensing wires (weighting).  The region and the modes must be chosen together:
+a mode that varies more slowly than the fit region can resolve is a free
+parameter of the far field~\cite{quasi3d}.

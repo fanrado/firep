@@ -1,0 +1,6 @@
+runs/
+.snakemake/
+note/*.aux
+note/*.log
+note/*.out
+note/*.toc

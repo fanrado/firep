@@ -1,0 +1,51 @@
+\section{Does the size of the network matter?}
+\label{sec:netsize}
+
+We trained the aligned 2D drift problem with networks of 16 to 512 units per
+hidden layer and 2, 4 or 6 hidden layers (\nsParamLo\ to \nsParamHi\
+parameters), with everything else at its default.  Three more runs used no
+analytic basis (the network alone on top of the linear ramp, 4 layers of 32,
+128 and 512 units), and three used the W weighting problem (4 layers of 16, 64
+and 256 units).  Figure~\ref{fig:netsize} shows the results.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{netsize}
+  \caption{Errors after training against the number of network parameters.
+    Upper left: RMS wire error of the drift problem, with the basis (circles,
+    by depth) and without it (squares); the dashed line is the basis alone.
+    Upper right: RMS face error.  Lower left: RMS scaled Laplacian.  Lower
+    right: the W weighting problem.}
+  \label{fig:netsize}
+\end{figure}
+
+\paragraph{With the basis, size does not help.}  The wire error is
+\nsBc\,mV for every network up to 256 units, at every depth, the same as the
+basis alone.  The same holds for weighting: \nsWeightBc\,ppm for all three
+sizes.  The reason is the one of Sec.~\ref{sec:errors}: the error left is a
+quadrupole confined to a fraction of a millimetre around each wire, and no
+network fed with pitch-scale features represents it, whatever its size.
+
+\paragraph{Larger networks are worse.}  What size does change is how much
+harm the network does elsewhere.  The face error grows from
+\nsFaceLo\,mV for the small networks to \nsFaceHi\,mV for the largest, and
+the network's Laplacian grows by many orders of magnitude, up to
+\nsPdeHi\ in the dimensionless units of the loss.  Large SIRENs at
+$\omega = 30$ develop high-frequency structure of tiny amplitude, which the
+squared Laplacian cannot suppress fast enough at the learning rates used.
+The largest ($512\times6$) ends with \nsBasisHi\,mV on the wires, worse than
+the basis alone.  Small networks (a few thousand parameters) are as good as
+any, and cheaper.
+
+\paragraph{Without the basis, size does not help either.}  A network alone
+stalls at \nsPlainLo--\nsPlainHi\,V RMS on the wires
+(\nsPlainLoPct--\nsPlainHiPct\% of the span) and \nsPlainFaceLo--\nsPlainFaceHi\,V
+on the faces, for every size.  It converges within a few hundred steps to a
+smooth, nearly harmonic compromise that spreads its error between the faces
+and the wires, as the SIREN note found~\cite{sirennote}.  The obstruction is
+the wires' line charges (Sec.~\ref{sec:basis}), not the capacity of the
+network.
+
+\paragraph{Trend.}  On this problem the useful scaling is in the basis, not
+in the network.  Section~\ref{sec:arch} compares activation functions on
+the same problem; Sec.~\ref{sec:performance} gives the cost of each size.

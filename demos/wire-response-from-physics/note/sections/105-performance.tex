@@ -1,0 +1,284 @@
+\section{Compute performance}
+\label{sec:performance}
+
+This section gives a rough idea of the cost of the method, and of how it
+scales, for a reader applying it to another electrode geometry or another PDE.
+It is a small benchmark, not an exhaustive one.
+
+\subsection{Set-up}
+
+\paragraph{Machine.}  One \benchCpu\ (\benchNcpu\ hardware threads) and one
+\benchGpu, with PyTorch \benchTorch.
+
+\paragraph{Problems.}  Five problems, each in the precision the note uses:
+\begin{itemize}
+\item 2D drift (single precision);
+\item 2D weighting with 21 wires (double precision);
+\item 3D drift with crossed planes and with the full basis;
+\item 3D full weighting (W sensing), where $\Bc$ is double precision and the
+  network single.
+\end{itemize}
+The step is the training step of Sec.~\ref{sec:learning}: drawing the points,
+the loss with its Laplacian, the backward pass and the optimiser.  The 2D step
+is firep's own.  The 3D step adds the three changes of
+Sec.~\ref{sec:overhead}.
+
+\paragraph{Ways of using the machine.}
+\begin{itemize}
+\item one CPU thread;
+\item one task with 16 CPU threads;
+\item 16 independent single-thread tasks at once;
+\item one, two and four tasks at once sharing one GPU.
+\end{itemize}
+Simultaneous tasks are separate processes.  Each builds its problem, fits the
+basis and warms up (including compilation); then all are released together
+and time the same number of steps.
+
+\paragraph{A quiet machine.}  The configurations ran one after another.
+Before each, the benchmark waited until no process was using more than half
+a core, no other process held the GPU, and the one-minute load average had
+fallen below four.  The load average lags, so it still includes the tail of
+our own previous configuration.  The \benchNquiet\ checks found no other
+user's work; the largest load average at a start was \benchLoadMax.
+
+\subsection{Results}
+
+Table~\ref{tab:benchstep} gives the time per step of each task, and
+Table~\ref{tab:benchthroughput} the total number of steps per second
+summed over the simultaneous tasks.  Table~\ref{tab:benchfit} gives the fit
+time and the time to a complete solution.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{CPU} & \multicolumn{3}{c}{GPU} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+problem & 1 thread & 16 threads & 16 tasks & 1 task & 2 tasks & 4 tasks \\
+\midrule
+\benchStepRows
+\bottomrule
+\end{tabular}
+\caption{Time per training step of one task, in ms.  ``16 tasks'' are 16
+  single-thread tasks at once; ``2 tasks'' and ``4 tasks'' share one GPU.}
+\label{tab:benchstep}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{CPU} & \multicolumn{3}{c}{GPU} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+problem & 1 thread & 16 threads & 16 tasks & 1 task & 2 tasks & 4 tasks \\
+\midrule
+\benchThroughRows
+\bottomrule
+\end{tabular}
+\caption{Throughput: training steps per second summed over all simultaneous
+  tasks, and in parentheses relative to one CPU thread.}
+\label{tab:benchthroughput}
+\end{table}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrrrrrrr@{}}
+\toprule
+ & & & \multicolumn{3}{c}{fit [s]} & GPU warm- & & \multicolumn{2}{c}{total [min]} \\
+\cmidrule(lr){4-6}\cmidrule(l){9-10}
+problem & bits & columns & 1 thread & 16 threads & GPU & up [s] & steps & 16 threads & GPU \\
+\midrule
+\benchFitRows
+\bottomrule
+\end{tabular}
+\caption{The least-squares fit of $\Bc$ (``columns'' basis functions), the
+  GPU warm-up (including compilation in 3D), and the time to a solution: fit
+  plus the step counts of this note, for one task with 16 CPU threads and for
+  one task on the GPU.  The fit's linear solve always runs on the CPU; on the
+  ``GPU'' the basis is evaluated there.}
+\label{tab:benchfit}
+\end{table}
+
+\paragraph{CPU parallelism.}  Threads help little.  Sixteen threads make one
+task \benchDriftThreads\ times faster for 2D drift, \benchWeightThreads\ times
+for 2D weighting and \benchThreeDThreads\ times for 3D drift.  A training
+step is a sequence of modest operations on arrays of about $10^4$ points, and
+most cannot keep 16 threads busy.  Running independent tasks instead depends
+on the problem.  For 2D drift, sixteen single-thread tasks give
+\benchDriftTasks\ times the throughput of one, better than 16 threads; each
+task runs at about half its solo speed.  For the compiled 3D step they give
+only \benchThreeWTasks\ times, less than one 16-thread task: each slows by a
+factor of about five, as the tasks compete for memory bandwidth and cache.
+For many independent solves (several planes, phase slices, a parameter
+scan) both ways of using a CPU should be timed.
+
+\paragraph{GPU against CPU.}  One GPU task is \benchDriftGpuOne\ times faster
+than one CPU thread for 2D drift and \benchThreeWGpuOne\ times for 3D
+weighting.  Against 16 threads the factors are \benchDriftGpuSixteen\ and
+\benchThreeWGpuSixteen.  Against the best CPU throughput (16 single-thread
+tasks) the GPU, with one task, still delivers \benchDriftGpuTasks\ and
+\benchThreeWGpuTasks\ times more steps per second.
+
+\paragraph{GPU sharing.}  One 2D drift task does not fill the GPU.  Running
+two or four at once raises the total throughput to \benchDriftGpuTwo\ and
+\benchDriftGpuFour\ times one task's.  The compiled 3D step uses the GPU
+better, and sharing gains less: \benchThreeWGpuTwo\ and
+\benchThreeWGpuFour\ times for 3D weighting.  The 2D weighting problem in
+double precision gains nothing: one task already uses all of the GPU's
+double-precision arithmetic.
+
+\paragraph{Precision.}  Consumer GPUs have little double-precision
+throughput.  A double-precision step costs \benchDoubleDriftGpu\ times a
+single-precision one on the GPU for 2D drift (\benchDoubleDriftCpu\ times on
+the CPU), and \benchDoubleThreeWGpu\ times for the 3D network
+(\benchDoubleThreeWCpu\ on the CPU).  Keep double precision for the parts that
+need it, here the basis, and train the network in single precision where the
+accuracy allows.
+
+\paragraph{Memory} is not a constraint: under \benchWeightMem\,MiB of GPU
+memory per task.
+
+\subsection{Where the GPU time goes}
+\label{sec:overhead}
+
+A first version of the 3D trainer was much slower on the GPU, relative to
+the CPU, than its arithmetic warranted.  A profile showed that a step
+launched several hundred small kernels, mostly the elementwise chain of the
+forward Laplacian.  They added up to about 2\,ms of GPU work.  The rest of the
+step was the host issuing those kernels one by one, and waiting for the
+device about 25 times per step.  The waits came from the sampler.  Rejecting
+points that fall inside a wire, and looping until enough are left, needs
+the number of survivors on the host.  Three changes remove most of the
+overhead without changing the computation (Table~\ref{tab:overhead}).
+\begin{description}
+\item[Wait-free sampling.]  Draw exactly the number of points wanted and give
+  weight 0 to the rare bulk points inside a wire, instead of rejecting them.
+  Near-wire points cannot fall inside a wire by construction.
+\item[A fused optimiser.]  One kernel updates all parameters.
+\item[A compiled loss.]  A just-in-time compiler (\texttt{torch.compile})
+  fuses chains of elementwise operations into a few kernels.  It costs about
+  \ovWarm\,s once, at the start.
+\end{description}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+3D step & GPU [ms] & CPU, 16 threads [ms] & CPU, 1 thread [ms] \\
+\midrule
+\overheadRows
+\bottomrule
+\end{tabular}
+\caption{Time per 3D training step (full 3D W weighting, $128\times4$ network
+  in single precision, 8192 collocation and 1024 wire-surface points), as
+  each change is added.}
+\label{tab:overhead}
+\end{table}
+
+\noindent On a quiet GPU the step falls from \ovGpuFirst\ to \ovGpu\,ms,
+almost all of it from the compiler.  The fixed-size sampler matters in two
+other ways.
+\begin{itemize}
+\item \emph{It gives the compiler fixed shapes.}  With rejection sampling the
+  number of near-wire points changes every step, and the compiler must
+  recompile or fall back to slower code for variable shapes.  Measured with
+  the compiled loss: 2.0\,ms per step and 10.5\,s of warm-up with
+  rejection, 1.7\,ms and a few seconds with fixed sizes.
+\item \emph{It protects a shared GPU.}  Each wait for the device costs most
+  when other work is queued on it.  On a GPU busy with other training, the
+  first version took 11\,ms per step.
+\end{itemize}
+Without the compiler the fixed-size step is slower here (10.2 against
+5.4\,ms, eager execution); we have not traced why.  On the CPU only the
+compiler helps, because there the arithmetic dominates.
+
+firep's 2D trainer behaves differently.  Its GPU is busy for nearly the
+whole step, so removing the waits from its sampler (which firep now does)
+changes nothing measurable.  A fused optimiser and a compiled loss would
+speed it up by 1.2--1.6 times; firep does not use them yet.
+
+\paragraph{A CPU pitfall: the input width.}  On the CPU, the compiled 3D step
+was 1.6 to 2.5 times slower for some widths of the network's input layer
+than for others: 29 and 37 input features against 31 and 39.  The cause lies
+in the kernels that the compiler and the math library choose for those
+shapes, not in the method.  Padding the input with constant features to a
+width that measures well removes it, at no cost; the 3D trainer pads to a width
+of 7 modulo 8.  The lesson is general: on a CPU, time the shapes you actually
+use.
+
+\paragraph{Threads.}  Figure~\ref{fig:bench} (lower right) shows the
+compiled 3D step against the number of CPU threads.  The best time,
+\ovCpuBest\,ms, is at \ovCpuBestThreads\ threads, \ovThreadGain\ times faster
+than one thread; more threads make it slower.  The compiled GPU step is
+\ovSpeedupOne\ times faster than one CPU thread, and \ovSpeedupBest\ times
+faster than the best CPU thread count.
+
+\subsection{How the cost scales}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{bench}
+  \caption{Scaling.  Upper left: time per 2D drift training step against
+    collocation points per step.  Upper right: against network width.  Lower
+    left: least-squares fit time against the number of basis columns, for 2D
+    weighting cells of 5 to 81 wires and for the 3D bases.  Lower right: the
+    compiled 3D step on the CPU against the number of threads, with the GPU
+    step for comparison.}
+  \label{fig:bench}
+\end{figure}
+
+\paragraph{Training} costs, per step, a forward and backward pass of the
+network, with its Laplacian, at every collocation point.
+\begin{itemize}
+\item \emph{Points.}  On the CPU the step time is close to proportional to
+  the number of points per step (slope \benchBatchSlopeCpuOne\ with one
+  thread between the two largest batches).  On the GPU it hardly changes up
+  to about $10^4$ points, where launch overhead dominates, and then grows in
+  proportion (slope \benchBatchSlopeGpu).
+\item \emph{Width.}  The arithmetic of a hidden layer is quadratic in its
+  width.  Between 128 and 512 units the measured slopes are
+  \benchWidthSlopeCpuOne\ (CPU, one thread) and \benchWidthSlopeGpu\ (GPU,
+  which a 2D batch does not yet fill).  Depth adds linearly.
+\item \emph{Derivatives.}  Propagated forward through the sine layers, the
+  Laplacian of the 3D network and its backward pass take 6\,ms instead of
+  19\,ms by nested automatic differentiation (single precision, GPU), and
+  agree to $10^{-15}$.  The tanh and SiLU networks of Sec.~\ref{sec:arch}
+  use automatic differentiation.
+\end{itemize}
+
+\paragraph{The fit} solves a dense least-squares problem with $K$ columns
+and a few times $K$ rows.  Its cost grows as $K^3$ for large $K$; the
+measured slope is \benchFitSlope\ between the two largest 2D cells
+(\benchFitWiresFortyOne\,s for 41 wires and \benchFitWiresEightyOne\,s for 81,
+16 threads).  In 2D, $K$ is three per wire.  In 3D it is set by the modes
+each plane needs, a few thousand at most here.  Beyond about $10^4$ columns
+the dense fit would become the bottleneck, and a structured or iterative
+solver would be needed.
+
+\subsection{Rules of thumb}
+
+\begin{itemize}
+\item \emph{With an analytic part,} count the basis columns: three per wire
+  in 2D, more per conductor for strips and pads, and the modes in 3D.  The fit
+  time follows from Fig.~\ref{fig:bench}.  If the basis brings the boundary
+  error below what is needed, the network can be skipped, and a solution
+  costs seconds.
+\item \emph{Without one,} training is the whole cost.  It is set by the points
+  per step needed to resolve the smallest feature everywhere it occurs, times
+  the number of steps ($10^4$--$10^5$).  For thin conductors, every conductor
+  needs its own annulus of points, so the step grows linearly with the
+  number of conductors resolved.
+\item \emph{Hardware.}  Here one GPU task was 4 to 30 times faster than
+  the best use of the CPU (16 threads, or 16 tasks): about 4 times in 2D and
+  over 20 times for the compiled 3D step.  Its advantage grows when its batch
+  exceeds about $10^4$ points or several tasks share it.  On a CPU, time
+  both threads and separate tasks; neither scales well.
+\item \emph{Keep the GPU fed.}  Draw the points on the training device, avoid
+  anything that makes the host wait inside a step, fuse the optimiser and
+  compile the loss.  On a GPU these matter more than the arithmetic.
+\end{itemize}
