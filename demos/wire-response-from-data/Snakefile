@@ -2103,7 +2103,7 @@ rule q3d_note:
         glob.glob("quasi3d/sections/*.tex"), "quasi3d/quasi3d.tex",
         f"{Q3FIGS}/q3d.tex", f"{Q3FIGS}/q3d-fr.tex", f"{Q3FIGS}/w3d.tex",
         f"{Q3FIGS}/q3v.tex", f"{Q3FIGS}/w3d-paths-bad-float.png", f"{Q3FIGS}/w3d-paths-good.png",
-        f"{Q3FIGS}/q3v-why.tex", f"{Q3FIGS}/q3d-diag.tex",
+        f"{Q3FIGS}/q3v-why.tex", f"{Q3FIGS}/q3d-diag.tex", f"{Q3FIGS}/q3d-aligned-siren.tex",
     output:
         "quasi3d/quasi3d.pdf",
     shell:
@@ -2161,6 +2161,37 @@ rule q3d_siren:
         "{ENV}; {params.py} {input.script} {input.cfg} {output} --vw 0"
         " --vw $($DEMO_PYTHON -c \"import json; print(json.load(open('{input.vf}'))['vfloat'])\")"
         " --steps 3000 --lr 1e-3"
+
+
+# The aligned 2D cell with firep's SIREN correction trained on top of the
+# analytic basis (float64, firep's default schedule).  Needs a GPU torch.
+# The "-wsurf" run weights the wire-surface loss 1e4 times firep's default.
+rule q3d_aligned_siren:
+    wildcard_constraints:
+        tag="|-wsurf",
+    input:
+        cfg=FDRIFT,
+        script="scripts/quasi3d_aligned_siren.py",
+    output:
+        f"{Q3}/aligned-siren{{tag}}.npz",
+    params:
+        py=X(Q3C["gpu_python"]),
+        extra=lambda w: " --set train.w_surface=100000.0" if w.tag else "",
+    shell:
+        "{ENV}; {params.py} {input.script} {input.cfg} {output} --vw 0"
+        " --set train.precision=float64 --set train.device=cuda{params.extra}"
+
+
+rule q3d_aligned_siren_plot:
+    input:
+        npz=f"{Q3}/aligned-siren.npz",
+        wsurf=f"{Q3}/aligned-siren-wsurf.npz",
+        script="scripts/quasi3d_aligned_siren_plot.py",
+    output:
+        f"{Q3FIGS}/q3d-aligned-siren.tex",
+        f"{Q3FIGS}/q3d-aligned-siren.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {input.npz} {Q3FIGS} {input.wsurf}"
 
 
 # The U landing as G's lost shadow: aligned 2D with G shifted across U.

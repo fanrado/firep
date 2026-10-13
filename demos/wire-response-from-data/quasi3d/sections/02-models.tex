@@ -49,6 +49,16 @@ and bounded in $y$ by the mesh (0\,V) and the cathode ($-10235.5$\,V, so
 plane below: the planes are \emph{aligned}.  Electrons start at the response
 plane, $y = 100$\,mm.
 
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.62\textwidth]{q3d-aligned-domain}
+  \caption{The aligned 2D cell: one pitch (shaded, periodic) between the mesh
+    and the cathode, with G, U, V and W wires stacked at $x = 0$ (markers
+    enlarged; neighbouring cells faint).  The $y$ axis is broken between the
+    wire planes and the response plane.}
+  \label{fig:aligned}
+\end{figure}
+
 The potential is firep's analytic basis:
 \begin{equation}
   \Phi(x, y) = \Phi_{\rm lin}(y) + \sum_{i}\big[c_i\,\psi_i + d_i\,r_i\,\partial_{x_i}\psi_i
@@ -71,19 +81,43 @@ $\Phi_{\rm lin}$.  The two dipole terms are derivatives with respect to the
 wire's position, $\partial_{x_i}$ and $\partial_{y_i}$, scaled by the wire
 radius $r_i$.  Every term is exactly harmonic and periodic.  The
 coefficients ($c_i$ is the wire's line charge, $\lambda_i/2\pi\varepsilon_0$)
-are fitted by least squares to the wire potentials, and no SIREN correction
-is trained.  The fit leaves \qdSurfRmsAligned\,mV RMS on the worst plane,
-where the basis stops at the dipole.
+are fitted by least squares to the wire potentials.  This analytic part,
+$B_c$ in the notation of the main note, leaves \qdSurfRmsAligned\,mV RMS on
+the worst plane, V.  There the basis stops at the dipole, and the error left
+on the wire surface is a quadrupole, $\propto\cos 2\theta$
+(Fig.~\ref{fig:alignedsiren}, left).
+
+\IfFileExists{figs/q3d-aligned-siren.tex}{%
+We then add firep's usual SIREN correction,
+$\Phi = B_c + \sigma N_\theta$, and train it with firep's default schedule
+(\qaSirenSteps\ Adam steps, float64) on the Laplace residual and the face
+and wire-surface errors.  On the \qaSirenWorst\ wire the surface error is
+\qaSirenBefore\,mV RMS with $B_c$ alone and \qaSirenAfter\,mV RMS with the
+correction, a change of $\qaSirenChange$\%; its maximum stays at
+\qaSirenMaxAfter\,mV.  Weighting the wire-surface loss $10^4$ times more
+gives \qaSirenWsurfAfter\,mV ($\qaSirenWsurfChange$\%).  The two error
+distributions are indistinguishable (Fig.~\ref{fig:alignedsiren}).  This is
+the plateau the SIREN note found: removing a $\cos 2\theta$ error on a
+75\,$\mu$m wire takes a harmonic term that falls off as $(r/\rho)^2$ within
+a fraction of a millimetre, which a network on pitch-scale features does not
+represent.  The remedy, if one were needed, is a quadrupole row in the basis.
+At the landing's sensitivity to wire potentials (\qdWslope\% per volt of
+$V_W$; Sec.~\ref{sec:crossed}) a 10\,mV residual is negligible, so the other
+models below use the basis alone.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.62\textwidth]{q3d-aligned-domain}
-  \caption{The aligned 2D cell: one pitch (shaded, periodic) between the mesh
-    and the cathode, with G, U, V and W wires stacked at $x = 0$ (markers
-    enlarged; neighbouring cells faint).  The $y$ axis is broken between the
-    wire planes and the response plane.}
-  \label{fig:aligned}
+  \includegraphics[width=\textwidth]{q3d-aligned-siren}
+  \caption{Wire-surface error $\Phi - V_V$ on the \qaSirenWorst\ wire of the
+    aligned cell ($V_W = 0$), with the analytic basis $B_c$ alone (left) and
+    after training the SIREN correction (right).  The ring is the wire
+    surface, of radius $r = 75\,\mu$m.  The error is known on the ring; outside
+    it is drawn as its exterior harmonic extension,
+    $a_0 + \sum_n (r/\rho)^n(a_n\cos n\theta + b_n\sin n\theta)$, the field
+    that the missing charge on the wire would add.}
+  \label{fig:alignedsiren}
 \end{figure}
+}{No SIREN correction is trained.}
 
 \subsection{Phase slices}
 
