@@ -1,0 +1,58 @@
+\section{Four geometry models}
+\label{sec:geometries}
+
+The four models differ in how they treat the holes and the boards
+(Fig.~\ref{fig:models}, Table~\ref{tab:models}).  The first two are 2D, a
+cross-section across the W strips; the last two are 3D.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{models}
+  \caption{The four models in cross-section across the W strips: copper
+    (coloured lines), board material (hatched, or shaded where it is FR4)
+    and openings (blue or white).}
+  \label{fig:models}
+\end{figure}
+
+\begin{description}
+\item[2D aligned (slots).]  The cross-section is invariant along $z$, so a
+  hole can only be represented as a \emph{slot} along its row.  Every row of
+  holes becomes a slot through all four layers and both boards.  The slot's
+  width, \cSlot\,mm, keeps the open fraction of each layer at \cOpen\%.  U and V
+  are treated as parallel to W, at their own pitch, with their gaps on the
+  same rows as in the real anode.  Electrons may cross a board only through a
+  slot.  The permittivity is liquid argon's everywhere.
+\item[2D phase slices.]  A cut of the real anode at height $z$ along W.  The
+  holes appear in the cut as openings of half-width $\sqrt{R^2 - \Delta z^2}$
+  on every row whose holes lie within $R$ of the cut, where $\Delta z$ is the
+  distance from the cut to the nearest hole centre of that row.  U and V
+  strips cross W at $\pm60^\circ$; in the slice they keep their own pitch but
+  are shifted so that the point $(x = 0, z)$ has its true position relative to
+  them.  That shift is $\delta_P = z\sin a_P$ for view $P$ at angle $a_P$.  We
+  use 8 slices at $z = (k + \tfrac12)\,3A/8$, $k = 0,\dots,7$, which span one
+  period of the pattern along W.  Permittivity: liquid argon.
+\item[3D, uniform permittivity.]  The real geometry: strips at their angles,
+  round holes, in the periodic cells of Sec.~\ref{sec:cells}, with liquid
+  argon's permittivity everywhere.  The boards still exist for the electrons,
+  which may cross them only through a hole.
+\item[3D with FR4.]  The same, with the boards made of FR4 ($\varepsilon =
+  4.4$) and the holes filled with liquid argon.  This is the nominal model.
+\end{description}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+model & openings & permittivity & solved by \\
+\midrule
+2D aligned   & slots, open fraction kept & uniform & $\Bc$ (+ SIREN) \\
+2D slices    & cut holes, 8 heights & uniform & $\Bc$ (+ SIREN) \\
+3D uniform   & round holes & uniform & $\Bc$ (+ SIREN) \\
+3D with FR4  & round holes & FR4 boards, argon in the holes & finite volumes \\
+\bottomrule
+\end{tabular}
+\caption{The four models.  Sections~\ref{sec:basis} and~\ref{sec:fr4} explain
+  the last column.}
+\label{tab:models}
+\end{table}

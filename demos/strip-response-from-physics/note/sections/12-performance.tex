@@ -1,0 +1,182 @@
+\section{Compute performance}
+\label{sec:performance}
+
+This section gives a rough idea of the cost of the method, and of how it
+scales with parallel hardware, for a reader applying it to another electrode
+geometry.  It is a small benchmark, not an exhaustive one.
+
+\subsection{Set-up}
+
+\paragraph{Machine.}  One \benchCpu\ (\benchNcpu\ hardware threads) and one
+\benchGpu, with PyTorch \benchTorch.
+
+\paragraph{Tasks.}  The unit of work of each solver, at the resolution of
+this note:
+\begin{itemize}
+\item \emph{2D fit iteration:} one iteration of the least-squares fit of
+  $\Bc$ (Sec.~\ref{sec:basis}) for the 2D aligned drift problem
+  (\bnTwoFitUnknowns\ unknowns, double precision);
+\item \emph{3D fit iteration:} the same for the 3D uniform drift problem
+  (\bnThreeFitUnknowns\ unknowns);
+\item \emph{3D FV iteration:} one conjugate-gradient iteration of the
+  finite-volume solver for the FR4 drift problem ($h = 0.05$\,mm, double
+  precision);
+\item \emph{2D and 3D SIREN steps:} one training step of the network
+  (Sec.~\ref{sec:learning}) on the 2D aligned and the 3D uniform drift
+  problems: drawing 8192 collocation and 2048 copper points, the loss with
+  its Laplacian, the backward pass and the optimiser ($128\times4$ network,
+  single precision, compiled loss).
+\end{itemize}
+An iteration of a fit applies the design and its transpose once each.  A
+call of the fit also restarts it, computing the residual and its transpose,
+which costs about two iterations; we time the iterations alone, from the
+difference between a long and a short fit.
+
+\paragraph{Ways of using the machine.}
+\begin{itemize}
+\item one CPU thread;
+\item one task with 16 CPU threads;
+\item 16 independent single-thread tasks at once;
+\item one, two and four tasks at once sharing one GPU.
+\end{itemize}
+Simultaneous tasks are separate processes.  Each builds its problem and warms
+up (including compilation); then all are released together and time the same
+amount of work.  The finite-volume problem was not run as 16 CPU tasks, which
+would need 16 copies of a solution with tens of millions of nodes.
+
+\paragraph{A quiet machine.}  The configurations ran one after another.
+Before each, the benchmark waited until no process was using more than half
+a core, no other process held the GPU, and the one-minute load average had
+fallen below four.  The load average lags, so it still includes the tail of
+our own previous configuration.  The \benchNquiet\ checks counted
+\benchForeign\ processes of other users; the largest load average at a start
+was \benchLoadMax.
+
+\subsection{Results}
+
+Table~\ref{tab:benchstep} gives the time per iteration or step of each task,
+and Table~\ref{tab:benchthroughput} the total number per second summed over
+the simultaneous tasks.
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{CPU} & \multicolumn{3}{c}{GPU} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+task & 1 thread & 16 threads & 16 tasks & 1 task & 2 tasks & 4 tasks \\
+\midrule
+\benchStepRows
+\bottomrule
+\end{tabular}
+\caption{Time per iteration or training step of one task, in ms.  ``16
+  tasks'' are 16 single-thread tasks at once; ``2 tasks'' and ``4 tasks''
+  share one GPU.  Simultaneous tasks run in parallel: each entry is the
+  wall-clock time per iteration of one task while all of them run, averaged
+  over the tasks, not a sum.  With no contention the multi-task entries
+  would equal the single-task ones; the excess is the slowdown each task
+  suffers from sharing the device.}
+\label{tab:benchstep}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{CPU} & \multicolumn{3}{c}{GPU} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+task & 1 thread & 16 threads & 16 tasks & 1 task & 2 tasks & 4 tasks \\
+\midrule
+\benchThroughRows
+\bottomrule
+\end{tabular}
+\caption{Throughput: iterations or steps per second summed over all
+  simultaneous tasks (the number of tasks divided by the per-task time of
+  Table~\ref{tab:benchstep}), and in parentheses relative to one CPU thread.
+  Perfect parallelism would multiply the single-task throughput by the number
+  of tasks.}
+\label{tab:benchthroughput}
+\end{table}
+
+\paragraph{CPU parallelism.}  Threads help little.  Sixteen threads make one task
+\bnThreeFitThreads\ times faster for the 3D fit and \bnFvThreads\ times for
+the finite-volume solver, whose iterations are large sweeps over regular
+arrays.  For the network they give \bnTwoSirenThreads\ (2D) and
+\bnThreeSirenThreads\ times (3D), and for the 2D fit, whose arrays have a few
+thousand entries, sixteen threads are slower than one (\bnTwoFitThreads\
+times the speed).  Independent single-thread tasks use the CPU better: 16 of
+them give \bnTwoFitTasks, \bnThreeFitTasks, \bnTwoSirenTasks\ and
+\bnThreeSirenTasks\ times the throughput of one, though each task runs 1.4
+to 2 times slower than alone, as they compete for memory bandwidth and
+cache.
+For many independent solves (several views, phase slices, a parameter scan)
+separate tasks are the better way to use a CPU.
+
+\paragraph{GPU against CPU.}  One GPU task is \bnThreeFitGpuOne\ times faster than one CPU
+thread for the 3D fit, \bnFvGpuOne\ times for the finite-volume solver, and
+\bnTwoSirenGpuOne\ and \bnThreeSirenGpuOne\ times for the 2D and 3D training
+steps; against 16 threads the factors are \bnThreeFitGpuSixteen,
+\bnFvGpuSixteen, \bnTwoSirenGpuSixteen\ and \bnThreeSirenGpuSixteen.  The
+2D fit is too small to gain much: \bnTwoFitGpuOne\ times one CPU thread.
+The network gains most, because its step is many dense matrix products in
+single precision, which consumer GPUs do far faster than double-precision
+work.  The fits and the finite-volume solver are in double precision, and
+their speed is set by the GPU's memory bandwidth.
+
+\paragraph{GPU sharing.}  Running two or four tasks on one GPU gives at most 17\% more
+throughput than one: \bnTwoFitGpuTwo\ and \bnTwoFitGpuFour\ times one task's
+for the 2D fit, \bnTwoSirenGpuTwo\ and \bnTwoSirenGpuFour\ for the 2D
+network, and \bnThreeFitGpuTwo, \bnThreeFitGpuFour, \bnThreeSirenGpuTwo\ and
+\bnThreeSirenGpuFour\ for the 3D tasks.  Each task already keeps the GPU
+busy, so simultaneous tasks share its time rather than fill idle gaps.  A
+finite-volume FR4 solution takes \bnFvMem\,MiB of GPU memory, so two fit on
+the 24\,GB card and four do not (``memory'' in the tables).  The other tasks
+use under half a GB each.
+
+\subsection{Time to a solution}
+
+Multiplying the per-iteration times by the iterations of this
+note's solutions (Table~\ref{tab:errors}, and Sec.~\ref{sec:learning} for the
+network) gives, for one task:
+\begin{itemize}
+\item \emph{2D fit:} a few hundred iterations, under a second on either
+  device.  A call of the fit adds its restart, \bnTwoFitRestartGpu\,ms on the
+  GPU.
+\item \emph{3D fit:} 6000 iterations, \bnThreeFitGpuMs\,ms each: 20 seconds
+  on the GPU, against about 4 minutes with 16 CPU threads.  The larger U and V
+  weighting cells take about 100 seconds on the GPU.
+\item \emph{FR4 by finite volumes:} \eFrDriftIters\ iterations for the drift
+  problem, about 3 minutes on the GPU at the benchmark's rate and 35 minutes
+  with 16 CPU threads.  The production solve took \eFrDriftWall\,s on the
+  GPU, including set-up, while other solves were running.
+\item \emph{Training the network:} 20\,000 steps take about 30 seconds on
+  the GPU and 40 minutes with 16 CPU threads.  It improves nothing here
+  (Sec.~\ref{sec:errors}), so a complete solution is the fit alone.
+\end{itemize}
+
+\subsection{Rules of thumb}
+
+\begin{itemize}
+\item \emph{With an analytic part}, the cost is the fit: iterations that
+  each cost a few FFTs per layer.  It grows with the number of fine-grid
+  nodes on the copper planes, which for thin conductors with $d^{-1/2}$
+  edges must be fine near every edge.  The finite-volume solver must also be
+  fine near every edge, but in three dimensions; here it costs about seven
+  times more per iteration at twice the spacing.
+\item \emph{Hardware.}  Against the best use of the CPU, one GPU task was 3
+  times faster for the 3D fit (against 16 single-thread tasks), 11 times for
+  the finite-volume solver (against 16 threads) and about 10 times for
+  training the network.  The 2D fit is too small for a GPU: 16 CPU tasks
+  give 8 times its throughput.  Do not expect several tasks on one GPU to
+  raise the throughput; they share it.
+\item \emph{On a CPU}, time both threads and separate tasks; separate tasks
+  were better here for every task measured both ways, and threads made the
+  smallest task slower.
+\item \emph{Memory} matters for volume solvers: a 3D finite-volume solution
+  at 0.05\,mm takes several GB, while a spectral fit at twice the resolution
+  takes about 100\,MB.
+\end{itemize}

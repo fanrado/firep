@@ -1,0 +1,7 @@
+runs/
+.snakemake/
+note/*.aux
+note/*.log
+note/*.out
+note/*.toc
+scripts/__pycache__/

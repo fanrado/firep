@@ -1,0 +1,81 @@
+\section{Parameterised solutions}
+\label{sec:param}
+
+A potential is often wanted as a function of a parameter $\mu$, written
+$\Phi(\rvec;\mu)$.  The parameter might be an electrode voltage to be set or
+determined, or a design dimension to be chosen.  This section shows what is
+special about such solutions for the method of this note, using the 3D
+uniform model ($h = 0.05$, $H = 0.1$\,mm) and the landing fractions of
+Sec.~\ref{sec:landing} as the quantity of interest.
+
+\subsection{Voltages enter linearly}
+
+Laplace's equation and its boundary conditions are linear, so the solution is
+exactly linear in the electrode voltages:
+\begin{equation}
+  \Phi(\rvec; V_{\rm sh}, V_U, V_V, V_W) = \Phi_{\rm faces}(\rvec)
+    + \sum_{P} V_P\, u_P(\rvec),
+\end{equation}
+where $u_P$ is the solution with layer $P$ at 1\,V and every other conductor
+and both faces at 0, and $\Phi_{\rm faces}$ the solution with all copper at
+0 and the faces at their potentials.  The least-squares fit inherits this:
+its coefficients are linear in the right-hand side.  So five fits (one per
+unit problem) give every combination of voltages by summing coefficients.
+Against a direct fit at $V_W = 800$\,V the superposition differs by
+\paSuperRms\,V RMS (\paSuperMax\,V at most).  That is the iterative solver's
+convergence, not an approximation of the method; the direct fit itself leaves
+\paDirectRms\,V on the copper.
+
+With superposition, each value of a voltage scan costs only the evaluation
+of the field and the tracing, not a fit.  Figure~\ref{fig:param} scans $V_W$ and
+$V_V$.
+\begin{itemize}
+\item \emph{Collection.}  W collects at least 99\% of the electrons for $V_W
+  \ge \paWmin$\,V.  Below about 600\,V the boards and then V take a rapidly
+  growing share; at $V_W = 0$ the V strips collect most electrons.
+\item \emph{The second induction view.}  With the other voltages nominal, W
+  keeps at least 99\% for $\paVmin \le V_V \le \paVmax$\,V.  More negative, U
+  starts to collect; more positive, the lower board's hole walls do.
+\end{itemize}
+Conditions that fix a parameter, such as ``W collects 99\%'', are not linear in
+the parameter.  They need a search, which superposition makes cheap: each step
+of a bisection costs a field evaluation and a few thousand traced electrons.
+
+\subsection{Geometric parameters}
+
+A geometric parameter (hole radius, strip width, board thickness) changes the
+conductors themselves, so the solution depends on it non-linearly and the
+fit must be repeated at each value.  A 3D fit takes about a minute, so scans
+are affordable.  Figure~\ref{fig:param} (right) scans the hole radius: W
+collects \paRAW\% of the electrons with 1.0\,mm holes, \paRBW\% with 1.125,
+\paRCW\% with the nominal 1.25 and \paRDW\% with 1.375\,mm.  The smaller
+holes lose electrons to the shield and the hole walls.
+
+Three further aspects matter for parameterised solutions.
+\begin{itemize}
+\item \emph{Differentiating through the fit.}  The densities are explicit
+  functions of the conductor outlines, through the edge factor and the masks.
+  A gradient with respect to a dimension is possible in principle, but the
+  outline enters through a non-smooth distance function.  The pixel-design
+  optimisation of the SIREN note handled this by a scaling identity for each
+  pad's density~\cite{sirennote}; strips with holes would need its analogue
+  for every rim.
+\item \emph{A network conditioned on $\mu$.}  Appending $\mu$ to the network's
+  inputs and averaging the loss over $\mu$ is possible.  But the copper moves
+  with a geometric parameter, so the sample points must follow it.  And as
+  Sec.~\ref{sec:netsize} shows, the network adds nothing at fixed $\mu$.  The
+  parameter dependence belongs in $\Bc$.
+\item \emph{The FR4 model.}  The finite-volume solution is also linear in the
+  voltages, so the same superposition applies to it; a geometric scan
+  requires a new grid and a new solve at each value.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{param}
+  \caption{Fractions of electrons from $y = 100$\,mm landing on each electrode
+    (3D uniform model), against the W voltage and the V voltage (by
+    superposition of unit solutions) and against the hole radius (refitted at
+    each value).  Dotted lines: the nominal design.}
+  \label{fig:param}
+\end{figure}

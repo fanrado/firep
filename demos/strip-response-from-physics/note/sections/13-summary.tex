@@ -1,0 +1,64 @@
+\section{Summary}
+\label{sec:summary}
+
+\begin{itemize}
+\item \emph{The method.}  The potential is $\Phi = \Bc + \sigma\Nth$.  $\Bc$
+  is the potential of a surface charge on each copper layer, expanded in the
+  Fourier modes of a periodic cell, each mode an exact solution between the
+  two faces.  Each density is an edge factor, the cell-averaged $d^{-1/2}$ of
+  a thin conductor, times a smooth field on a coarse grid whose values are
+  fitted to the copper voltages by matrix-free least squares.  The SIREN
+  $\sigma\Nth$, multiplied by an envelope that vanishes on the faces, is then
+  trained on the squared Laplace residual and the copper errors.
+\item \emph{Models.}  Two 2D models (strips aligned with W, the holes
+  replaced by slots of the same open fraction; and cuts through the hole
+  lattice at eight phases) and two 3D models (uniform permittivity, and the
+  FR4 boards with their holes).
+\item \emph{Errors.}  The basis leaves \eSlotsDriftNode\,mV RMS on the copper
+  nodes in the 2D drift problem and \eUniDriftNode\,mV in 3D, against a
+  \eSpan\,V span.  The weighting errors are a few ppm in 2D and 175--280\,ppm
+  in 3D.  The errors are concentrated within a few grid spacings of the
+  copper edges.  The 3D solution agrees with an independent finite-volume
+  solution to about a volt, converging with the finite-volume grid.  Because
+  $\Bc$ satisfies the field equation exactly, its largest copper error bounds
+  its error everywhere.
+\item \emph{The network.}  Training reduces none of these errors, at any
+  size, and large networks do harm.  Without the basis a network stalls at
+  \nsPlainPct\% of the span.  As for wires, the analytic part does the work,
+  and the basis alone is a complete solution.
+\item \emph{FR4.}  For boards without holes the layered Green's function
+  keeps $\Bc$ exact.  The holes break the layering.  An analytic part with
+  bound charge on the hole walls and caps did not reach the accuracy of the
+  rest (\fbEightLo--\fbEightHi\,V from a finite-volume solution): the rims
+  are dielectric corners where copper edges also end, a singularity none of
+  its sheets carries.  The FR4 model's field therefore comes from a
+  finite-volume solver.  A network does not avoid the difficulty, because the
+  field's normal component jumps at every hole wall.
+\item \emph{Transparency.}  In 3D, \laUniW\% of the electrons from the
+  response plane reach W with uniform permittivity and \laFrW\% with the FR4
+  boards; the rest end on hole walls.  The 2D aligned model passes all of
+  them.  The phase slices pass only \laSliceW\% on average: a 2D cut cannot
+  represent a round hole's transmission.  For strips with holes only a 3D
+  model represents it.
+\item \emph{Parameters.}  The solution is exactly linear in the electrode
+  voltages, and so is the fit: five unit solutions give every voltage
+  combination.  W collects 99\% of the electrons for $V_W \ge
+  \paWmin$\,V and for $\paVmin \le V_V \le \paVmax$\,V.  Geometric parameters,
+  such as the hole radius, need a refit at each value; with 1.0\,mm holes
+  only \paRAW\% of the electrons reach W.
+\item \emph{Symmetry.}  The drift cell is exact.  A weighting cell of $N$
+  strips adds its images' potential far above the anode, where 21 strips
+  roughly double the potential.  For the collection view this hardly
+  matters: the shield and boards confine W's induction to the holes, the
+  collection strip's response is unchanged to below $10^{-6}$, and the far
+  strips' responses are $10^{-5}$ of it or less.
+\item \emph{Cost.}  A 2D fit takes about a second and a 3D fit 20 to 100
+  seconds on a GPU; a finite-volume FR4 solution takes minutes.  Training the
+  network adds minutes and nothing to the accuracy.  Section~\ref{sec:performance}
+  gives the CPU and GPU times and their parallel scaling.
+\end{itemize}
+
+\paragraph{Reproducing.}  From \texttt{demos/strip-response-from-physics}:
+\texttt{snakemake -j4 --resources gpu=4 -- note}.  The solutions need a
+GPU-capable PyTorch (\texttt{config.yaml}: \texttt{python}); the benchmark
+should be run alone on the machine.

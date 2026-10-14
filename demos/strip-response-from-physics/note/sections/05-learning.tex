@@ -1,0 +1,94 @@
+\section{Learning the full model}
+\label{sec:learning}
+
+After the least-squares fit, the network term $\sigma\Nth$ of
+Eq.~\eqref{eq:split} is trained to remove what $\Bc$ leaves wrong.  This
+section describes the network, the loss, where the loss is evaluated, and
+the optimiser.  It applies to the three models with an analytic part.
+
+\subsection{The network}
+
+A SIREN~\cite{siren} is a multilayer perceptron whose activation is a sine.
+With $e(\rvec)$ the vector of input features (below), its hidden layers are
+\begin{equation}
+  h_0 = e(\rvec), \qquad
+  h_\ell = \sin\!\big(\omega\,(W_\ell h_{\ell-1} + b_\ell)\big), \quad \ell = 1,\dots,L,
+\end{equation}
+and its output is linear, $\Nth = w^{\mathsf T} h_L + b$.  $W_\ell$ are weight
+matrices, $b_\ell$ and $b$ biases, $w$ the read-out vector, and $\theta$ all
+of them together.  Each hidden layer has $H$ units; $\omega = 30$ is a fixed
+frequency scale.  The default is $L = 4$ layers of $H = 128$ units
+(\eNparam\ parameters in 2D).  The weights start from the SIREN
+initialisation; the read-out starts 100 times smaller, so that training
+begins at $\Phi \approx \Bc$.
+
+The term added to the potential is
+\begin{equation}
+  \sigma\,\Nth(\rvec)\; 4t(1-t), \qquad t = \frac{y - y_{\rm lo}}{y_{\rm hi} - y_{\rm lo}},
+\end{equation}
+which vanishes on both faces, so the face conditions stay exact.  $\sigma$ is
+ten times the RMS copper error of $\Bc$ (but at least $10^{-4}\Vref$), so
+the network's output is of order one when it corrects that error.
+
+\paragraph{Input features.}  The features build the cell's periodicity into
+the network:
+\begin{equation}
+  e(\rvec) = \Big(\sin(\kvec\cdot\rvec_\perp),\ \cos(\kvec\cdot\rvec_\perp)
+    \ \Big|_{\kvec\in K},\ \
+    \frac{1}{\cosh\big(2\pi(y - y_\ell)/p\big)}\Big|_{\ell},\ \
+    \frac{y - y_c}{y_s}\Big).
+\end{equation}
+$K$ is the set of the cell's reciprocal-lattice vectors with $|\kvec| \le
+2\pi/1.5$\,mm$^{-1}$ (one of each $\pm$ pair).  So every output of the network
+is exactly periodic on the cell.  The second group peaks at each layer's
+height $y_\ell$ ($p = 5.1$\,mm); $y_c$ and $y_s$ are the centre and
+half-height of the domain.  There are \eNfeatTwo\ features in 2D and
+\eNfeatThree\ in the 3D drift cell.
+
+The Laplacian of the network term is exact and is obtained in one forward
+pass.  The value, the gradient and the Laplacian of each unit follow from
+those of the layer below by the chain rule ($\nabla^2 \sin z = \cos z\,\nabla^2 z
+- \sin z\,|\nabla z|^2$), and the envelope enters by the product rule.  No
+finite differences are used anywhere.
+
+\subsection{The loss}
+
+The network is trained to minimise
+\begin{equation}
+  \mathcal{L}(\theta) =
+    w_{\rm pde}\Big\langle\Big(\frac{p^2}{\Vref}\nabla^2(\sigma\Nth\,4t(1-t))\Big)^2\Big\rangle_{\Omega}
+  + w_{\rm cu}\Big\langle\Big(\frac{\Bc + \sigma\Nth\,4t(1-t) - g}{\Vref}\Big)^2\Big\rangle_{\rm copper},
+  \label{eq:loss}
+\end{equation}
+where $\langle\cdot\rangle_S$ is the mean over the points drawn in the set
+$S$, $w_{\rm pde} = 1$ and $w_{\rm cu} = 10$.  The first term is the
+Laplace residual.  Only the network's Laplacian appears, because $\Bc$ is
+harmonic away from the copper.  The factor $p^2/\Vref$ makes it
+dimensionless: a value of one means the potential is wrong by $\Vref$ over one
+pitch.  The second term is the copper error.  $\Bc - g$ at each copper node
+is known from the fit, so it is not recomputed.  The face term of a wire solve
+is absent here, since the envelope makes the faces exact.
+
+\subsection{Sampling}
+
+Every step draws fresh points, so no point is fitted twice.
+\begin{description}
+\item[Bulk] 4096 points uniform in the cell: half over the full height, half
+  between the grounded face and 30\,mm, where the anode's structure is.
+\item[Near-edge] 4096 points around the copper edges and hole rims: around a
+  copper node within one grid spacing of an edge, at a distance uniform in
+  $\ln\rho$ from $h/2$ to 4\,mm, in a random direction.  The potential varies
+  as $\sqrt{\rho}$ there, and this gives each decade of distance equal weight.
+\item[Copper] 2048 copper nodes, where $\Bc - g$ is known.
+\end{description}
+All points are drawn on the training device, in arrays of fixed size, so that
+nothing makes the host wait for the device inside a step.
+
+\subsection{Optimisation}
+
+Adam with its default moments, the learning rate decaying exponentially from
+$10^{-3}$ to $10^{-5}$ over the run: 20\,000 steps for drift and 6000 for
+weighting problems.  The network is trained in single precision ($\Bc$ and
+its errors at the copper nodes are double precision).  The loss is compiled by
+a just-in-time compiler that fuses its many elementwise operations, and the
+optimiser updates all parameters in one fused kernel.

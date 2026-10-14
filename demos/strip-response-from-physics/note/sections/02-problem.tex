@@ -1,0 +1,115 @@
+\section{The boundary-value problems}
+\label{sec:problem}
+
+\subsection{Coordinates and the nominal design}
+
+$y$ is the drift coordinate.  It is zero at the collection strips and
+increases toward the cathode, so electrons drift toward smaller $y$.  $x$ is
+across the collection strips (the W view) and $z$ along them.  Lengths are in
+mm and potentials in volts.  A strip view at angle $a$ from $z$ has the
+\emph{pitch coordinate} $\xi = x\cos a - z\sin a$, which measures position
+across its strips.
+
+The charge-readout plane has four copper layers on two FR4 boards, each
+3.2\,mm thick (Table~\ref{tab:design}, Fig.~\ref{fig:stack}).  The upper
+board carries a solid copper \emph{shield} on its top face and the first
+induction view (U) on its bottom face.  The lower board carries the second
+induction view (V) on its top face and the collection view (W) on its bottom
+face, the side away from the drift.  The strip pitches, plane positions and
+angles are those of the PDVD strip-geometry and field-response files.  The
+copper is 35\,$\mu$m thick; we treat each layer as a sheet of zero thickness.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrll@{}}
+\toprule
+layer & $y$ [mm] & potential [V] & copper & board face \\
+\midrule
+cathode & 250 & \cVcath & face, fixed & \\
+shield  & 16.4 & $-1500$ & solid plane with holes & top of board 1 \\
+U       & 13.2 & $-500$  & strips, 7.65\,mm pitch, $+60^\circ$ & bottom of board 1 \\
+V       & 3.2  & 0       & strips, 7.65\,mm pitch, $-60^\circ$ & top of board 2 \\
+W       & 0    & $+1000$ & strips, 5.1\,mm pitch, $0^\circ$ & bottom of board 2 \\
+ground  & $-10$ & 0      & face, fixed & \\
+\bottomrule
+\end{tabular}
+\caption{The nominal design.  Strip gaps are 0.5\,mm.  The cathode potential
+  gives 500\,V/cm above the shield.  The grounded face 10\,mm below W stands
+  for the structure behind the readout plane.}
+\label{tab:design}
+\end{table}
+
+\paragraph{The holes.}  Holes of \cR\,mm radius go through both boards at the
+same positions.  They form a triangular lattice: rows along $z$ spaced
+$D = \cD$\,mm apart in $x$, holes $A = 2D/\sqrt3 = \cA$\,mm apart along a
+row, and alternate rows shifted by $A/2$ (Fig.~\ref{fig:layers}).  This
+lattice has rows along $0^\circ$ and $\pm60^\circ$, the three strip
+directions.  Every gap between strips lies on a row of holes.  W strips
+(pitch $2D$) are centred on the even rows, and U and V strips (pitch $3D$)
+have their gaps on every third row of their own direction.  So every hole is
+either wholly inside a strip or split evenly by a gap.  The holes leave
+\cOpen\% of each layer open.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{stack}
+  \caption{The readout plane in cross-section across the W strips, cut
+    through the centres of a row of holes.  Copper (coloured lines) lies on
+    the faces of the two FR4 boards (shaded); white bands are holes.}
+  \label{fig:stack}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{layers}
+  \caption{The four copper layers seen from the cathode.  Dashed: the
+    periodic drift cell, \cCellX\ by \cCellZ\,mm.  U and V strips run at
+    $\pm60^\circ$; every gap between strips runs along a row of holes.}
+  \label{fig:layers}
+\end{figure}
+
+\subsection{Drift and weighting problems}
+
+Let $\Omega$ be the region between the grounded face ($y = y_{\rm lo} =
+-10$\,mm) and the cathode ($y = y_{\rm hi} = 250$\,mm), outside the copper.
+Its boundary has two parts: the two \emph{faces} and the \emph{copper}.
+Both problems ask for $\Phi$ with
+\begin{equation}
+  \nabla\cdot\big(\varepsilon(\rvec)\nabla\Phi\big) = 0 \ \text{in } \Omega, \qquad
+  \Phi = g \ \text{on the faces and the copper},
+  \label{eq:bvp}
+\end{equation}
+where $g$ is the required potential on each boundary.
+\begin{description}
+\item[Drift problem.]  $g$ is each electrode's potential
+  (Table~\ref{tab:design}).  The solution is the drift potential $V$.  It
+  spans $\Vref = \eSpan$\,V.
+\item[Weighting problem.]  $g = 1$ on one \emph{sensing} strip and 0 on every
+  other conductor and on both faces.  The solution is that strip's weighting
+  potential $\phi$, dimensionless.  There is one problem per view (U, V, W).
+\end{description}
+Within the boards $\varepsilon$ is that of FR4 outside the holes; elsewhere
+it is liquid argon's.  At the boards' faces and the hole walls, $\Phi$ and
+$\varepsilon\,\partial\Phi/\partial n$ are continuous.
+
+\subsection{Periodic cells}
+\label{sec:cells}
+
+The anode is about two metres across.  A solver represents a small part of it
+and replaces the rest by periodicity.
+\begin{itemize}
+\item \emph{Drift.}  All strips of a view are at one potential, so the
+  problem has the periodicity of the structure itself.  The smallest
+  rectangle that contains whole periods of all three views and the hole
+  lattice is $6D \times 3A = \cCellX \times \cCellZ$\,mm, with 18 holes per
+  layer (Fig.~\ref{fig:layers}).
+\item \emph{Weighting.}  Only the sensing strip is at unit potential.  The
+  usual approximation repeats it every $N$ strips, so the solution is that of
+  the sensing strip \emph{plus} all its images.  We use $N = 21$ for W and
+  $N = 24$ for U and V, the nearest sizes that are whole multiples of the
+  structure's period.  A U or V cell is a rectangle in that view's own frame,
+  rotated by $\pm60^\circ$ about $y$ so that its strips run along the cell;
+  the triangular hole lattice is unchanged by that rotation.
+  Section~\ref{sec:symmetry} measures what the choice of $N$ costs.
+\end{itemize}

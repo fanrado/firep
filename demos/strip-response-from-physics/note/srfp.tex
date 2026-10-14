@@ -1,0 +1,60 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\geometry{margin=1in}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\graphicspath{{figs/}}
+
+% Numbers are macros written by the recipes (../Snakefile).
+\IfFileExists{figs/concepts.tex}{\input{figs/concepts}}{}
+\IfFileExists{figs/errors.tex}{\input{figs/errors}}{}
+\IfFileExists{figs/netsize.tex}{\input{figs/netsize}}{}
+\IfFileExists{figs/landing.tex}{\input{figs/landing}}{}
+\IfFileExists{figs/symmetry.tex}{\input{figs/symmetry}}{}
+\IfFileExists{figs/param.tex}{\input{figs/param}}{}
+\IfFileExists{figs/bench.tex}{\input{figs/bench}}{}
+
+\newcommand{\Bc}{B_c}
+\newcommand{\Nth}{N_\theta}
+\newcommand{\Vref}{V_{\rm ref}}
+\newcommand{\rvec}{\mathbf{r}}
+\newcommand{\kvec}{\mathbf{k}}
+
+\title{Strip field responses from physics:\\
+  spectral single layers and a SIREN for the ProtoDUNE vertical-drift anode}
+\author{Brett Viren}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\IfFileExists{sections/00-abstract.tex}{\input{sections/00-abstract}}{}
+
+\tableofcontents
+
+\input{sections/01-intro}
+\input{sections/02-problem}
+\input{sections/03-geometries}
+\input{sections/04-basis}
+\input{sections/05-learning}
+\IfFileExists{figs/errors.tex}{\input{sections/06-errors}}{}
+\IfFileExists{figs/netsize.tex}{\input{sections/07-netsize}}{}
+\IfFileExists{figs/landing.tex}{\input{sections/08-landing}}{}
+\IfFileExists{figs/symmetry.tex}{\input{sections/09-symmetry}}{}
+\IfFileExists{figs/param.tex}{\input{sections/10-param}}{}
+\input{sections/11-architectures}
+\IfFileExists{figs/bench.tex}{\input{sections/12-performance}}{}
+\IfFileExists{sections/13-summary.tex}{\input{sections/13-summary}}{}
+\input{sections/99-bib}
+
+\end{document}

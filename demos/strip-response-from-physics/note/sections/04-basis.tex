@@ -1,0 +1,189 @@
+\section{The analytic part \texorpdfstring{$\Bc$}{Bc}}
+\label{sec:basis}
+
+\subsection{Why an analytic part}
+
+Near the edge of a thin conductor the potential varies as $\sqrt{d}$ and the
+field as $d^{-1/2}$, where $d$ is the distance from the edge.  A neural network
+is a smooth function: it can approximate the field near an edge only by
+resolving it, and every strip edge and hole rim of the anode needs this.  A
+network that is harmonic everywhere, the copper included, also carries no net
+charge on any conductor.  So, as for wires~\cite{wrfp,sirennote}, the singular
+part of the solution and its charge are given to an analytic part, $\Bc$, and
+the network is left with what remains.
+
+\subsection{Single layers in a periodic slab}
+
+Each copper layer at height $y_\ell$ carries a surface charge
+$\varepsilon_0\,\sigma_\ell(x, z)$ ($\sigma_\ell$ in V/mm).  In a cell that is
+periodic with cell vectors $\mathbf{e}_1, \mathbf{e}_2$ (in the $x$--$z$
+plane), $\sigma_\ell$ is a Fourier series over the reciprocal lattice,
+\begin{equation}
+  \sigma_\ell(\rvec_\perp) = \sum_{\kvec} \hat\sigma_{\ell,\kvec}\,
+    e^{i\kvec\cdot\rvec_\perp}, \qquad
+  \kvec = 2\pi(m\,\mathbf{b}_1 + n\,\mathbf{b}_2),
+\end{equation}
+where $\rvec_\perp = (x, z)$, $m$ and $n$ are integers, and the reciprocal
+vectors satisfy $\mathbf{b}_i\cdot\mathbf{e}_j = \delta_{ij}$.  Each mode's
+potential is the slab's one-dimensional Green's function $g_\kappa$, with
+$\kappa = |\kvec|$:
+\begin{equation}
+  \Phi_\ell(\rvec) = \sum_{\kvec} \hat\sigma_{\ell,\kvec}\, g_\kappa(y, y_\ell)\,
+    e^{i\kvec\cdot\rvec_\perp}.
+  \label{eq:sheet}
+\end{equation}
+$g_\kappa$ solves $-\frac{d}{dy}\big(\varepsilon\frac{dg}{dy}\big) + \varepsilon
+\kappa^2 g = \delta(y - y_\ell)$ with $g = 0$ on both faces.  In a uniform
+medium it is
+\begin{equation}
+  g_\kappa(y, y') = \frac{\sinh\kappa(y_< - y_{\rm lo})\,\sinh\kappa(y_{\rm hi} - y_>)}
+    {\varepsilon\,\kappa\,\sinh\kappa(y_{\rm hi} - y_{\rm lo})},
+  \label{eq:green}
+\end{equation}
+where $y_<$ and $y_>$ are the smaller and the larger of $y$ and $y'$; for
+$\kappa = 0$ it is $(y_< - y_{\rm lo})(y_{\rm hi} - y_>)/(\varepsilon H)$, with
+$H = y_{\rm hi} - y_{\rm lo}$.  Each mode is exactly harmonic away from the
+sheet and zero on both faces.  The analytic part is
+\begin{equation}
+  \Bc(\rvec) = \Phi_{\rm lin}(y) + \sum_\ell \Phi_\ell(\rvec),
+  \label{eq:bc}
+\end{equation}
+with $\Phi_{\rm lin}$ the potential between the faces when the copper carries
+no charge (linear in $y$ for a uniform medium).  Whatever the densities,
+$\Bc$ satisfies Eq.~\eqref{eq:bvp} exactly in the bulk and on both faces;
+only the copper conditions remain.
+
+On a grid of $n_1\times n_2$ points in the cell, one FFT of the sampled density
+gives its modes, and Eq.~\eqref{eq:sheet} evaluated on any plane $y$ is one
+inverse FFT.  On the copper's own plane that inverse FFT is exact for the
+sampled density; elsewhere the mode sum converges exponentially.
+
+\subsection{The densities}
+
+Each density is a fixed weight times a smooth field,
+\begin{equation}
+  \sigma_\ell(\rvec_\perp) = w_\ell(\rvec_\perp)\, u_\ell(\rvec_\perp).
+\end{equation}
+\begin{itemize}
+\item The \emph{edge factor} $w_\ell$ is $d^{-1/2}$ on the copper and zero
+  off it, with $d$ the distance to the nearest edge of the layer's copper (a
+  strip edge or a hole rim), computed from a signed distance function.  The
+  thin-conductor singularity is therefore in every density with the right
+  strength.  On the grid the singularity is averaged over each node's cell:
+  a node at signed distance $s$ (negative inside the copper), on a grid of
+  spacing $h$, gets
+  \begin{equation}
+    w = \frac{2}{h}\Big(\sqrt{\max(-s + h/2, 0)} - \sqrt{\max(-s - h/2, 0)}\Big),
+  \end{equation}
+  the average of $d^{-1/2}$ over the depths its cell covers.  Nodes that an
+  edge passes through get the share of their cell that is copper.  With this
+  weighting the solution converges much faster than with point samples of
+  $d^{-1/2}$.  Figure~\ref{fig:density} shows a fitted density.
+\item The \emph{smooth factor} $u_\ell$ is given by its values on a coarse
+  periodic grid of spacing $H$ and interpolated piecewise linearly to the
+  fine grid.  Those coarse values are the unknowns, one per coarse node near
+  copper.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{density}
+  \caption{The fitted density of the W layer in the 3D uniform drift problem.  Left:
+    over the drift cell (clipped at its 99th percentile; it is largest at the
+    strip edges and hole rims).  Right: its median against the distance from
+    the nearest edge, with the $d^{-1/2}$ of a thin conductor's edge for
+    comparison.}
+  \label{fig:density}
+\end{figure}
+
+\subsection{The fit}
+
+The coarse values are chosen so that $\Bc$ equals the copper's voltage on
+every copper node of every layer:
+\begin{equation}
+  \min_{u}\ \sum_\ell \sum_{j\,\in\,\text{copper}_\ell}
+    \big(\Bc(\rvec_j) - g(\rvec_j)\big)^2 .
+  \label{eq:lsq}
+\end{equation}
+This is a linear least-squares problem, too large to form as a matrix: a 3D
+drift cell has about \eUniDriftUnknowns\ unknowns and $10^5$ copper nodes.  We
+solve it matrix-free.
+\begin{itemize}
+\item Applying the design (coarse values to potentials on the copper nodes)
+  takes one FFT per layer, a mode-wise product per pair of layers, and one
+  inverse FFT per layer.
+\item Its transpose is the same in reverse, because $g_\kappa$ is real and even
+  in $\kvec$.
+\end{itemize}
+Conjugate gradients on the normal equations (CGLS), with each unknown scaled
+by the inverse root of its column's energy, converges to the least-squares
+minimum in a few thousand iterations.  Like the wire basis, the coefficients
+are linear in the voltages $g$ (Sec.~\ref{sec:param}).
+
+The fine grid ($h$) and the coarse grid ($H$) set the resolution of the
+densities.  We use $h = 0.0025$, $H = 0.025$\,mm in 2D, and in 3D $h =
+0.025$, $H = 0.05$\,mm for drift and $0.05$, $0.1$\,mm for the larger
+weighting cells.  Section~\ref{sec:errors} measures the convergence.
+
+\subsection{The FR4 boards}
+\label{sec:fr4}
+
+\paragraph{Solid boards are exact.}  If the boards had no holes, the medium
+would be layered, and Eq.~\eqref{eq:sheet} would still hold with $g_\kappa$
+the Green's function of the layered slab.  Its two homogeneous solutions
+$\varphi_{\rm lo}$ (zero at the bottom face) and $\varphi_{\rm hi}$ (zero at
+the top) are carried through the layers as $\ln\varphi$ and $\psi =
+\varphi'/(\kappa\varphi)$.  Within a layer $\psi$ evolves through $\tanh$,
+and at an interface $\varphi$ and $\varepsilon\varphi'$ are continuous.  Then
+\begin{equation}
+  g_\kappa(y, y') = \frac{\varphi_{\rm lo}(y_<)\,\varphi_{\rm hi}(y_>)}
+    {\varepsilon\,\kappa\,\varphi_{\rm lo}\varphi_{\rm hi}(\psi_{\rm lo} - \psi_{\rm hi})\big|_{y'}},
+\end{equation}
+which never overflows.  Against a one-dimensional finite-difference solution
+it agrees to better than $10^{-5}$ relative, interfaces included.
+
+\paragraph{The holes break the layering.}  Inside a hole the permittivity is
+liquid argon's, not FR4's.  Relative to the layered background, that
+difference is equivalent to a bound surface charge on the hole's boundary,
+\begin{equation}
+  \sigma_b = -(\varepsilon_{\rm hole} - \varepsilon_{\rm board})\,
+    \frac{\partial\Phi}{\partial n}\Big|_{\rm inside},
+  \label{eq:bound}
+\end{equation}
+with $n$ the boundary's outward normal and the derivative taken just inside
+the hole.  The boundary is the hole's wall and its two end caps (the hole's
+disks on the board faces).  We represented the caps as further sheets in the
+copper planes and the wall as ring sheets at Gauss--Legendre heights through
+each board, and added Eq.~\eqref{eq:bound} at nodes just inside each hole as
+further rows of the fit.  Three checks:
+\begin{itemize}
+\item with $\varepsilon_{\rm board} = \varepsilon_{\rm hole}$ the bound
+  charges vanish (to $10^{-5}$ of the copper charge) and the solution equals
+  the uniform model's;
+\item with solid boards (holes filled with FR4) the layered basis agrees with
+  an independent finite-volume solution as well as the uniform model does
+  (Sec.~\ref{sec:errors});
+\item with the real holes it does not.  The bound-charge rows stall at
+  residuals of several volts, concentrated within 0.1\,mm of the rims, and
+  the potential stays \fbEightLo--\fbEightHi\,V RMS from the finite-volume
+  solution, depending on the region (Sec.~\ref{sec:validation}).  Refining the
+  wall's ring sheets reduces this but does not remove it.
+\end{itemize}
+The rim is where a copper edge, the end of the wall and the cap meet at a
+dielectric corner, whose singularity none of these sheets carries, and the
+wall's condition is taken a fraction of a millimetre from sheets that are
+discrete in height.  A correct analytic part would need corner functions at
+every rim and wall columns continuous in height.  We therefore compute the
+FR4 model's field with a finite-volume solver, as Sec.~\ref{sec:arch}
+anticipates for media that are not layered.
+
+\paragraph{The finite-volume solver.}  The cell of Sec.~\ref{sec:cells} is
+divided into a regular transverse grid of spacing $h$ and, in $y$, a grid of
+spacing $h$ up to 20\,mm that then grows geometrically to the cathode.  Every
+layer height is a grid plane.  Each cell has the permittivity at its centre;
+copper nodes and both faces are fixed.  The symmetric finite-volume operator
+is solved by preconditioned conjugate gradients on the GPU, to a relative
+residual of $10^{-8}$ ($10^{-6}$ for the large weighting cells).  We use $h =
+0.05$\,mm for drift and $0.1$\,mm for weighting.  Its accuracy is set by $h$
+at the copper edges, where it converges as $\sqrt h$; Sec.~\ref{sec:errors}
+compares it with the spectral solutions.

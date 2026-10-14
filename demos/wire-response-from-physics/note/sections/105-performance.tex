@@ -61,7 +61,11 @@ problem & 1 thread & 16 threads & 16 tasks & 1 task & 2 tasks & 4 tasks \\
 \bottomrule
 \end{tabular}
 \caption{Time per training step of one task, in ms.  ``16 tasks'' are 16
-  single-thread tasks at once; ``2 tasks'' and ``4 tasks'' share one GPU.}
+  single-thread tasks at once; ``2 tasks'' and ``4 tasks'' share one GPU.
+  Simultaneous tasks run in parallel: each entry is the wall-clock time per
+  step of one task while all of them run, averaged over the tasks, not a sum.
+  With no contention the multi-task entries would equal the single-task ones;
+  the excess is the slowdown each task suffers from sharing the device.}
 \label{tab:benchstep}
 \end{table}
 
@@ -78,7 +82,10 @@ problem & 1 thread & 16 threads & 16 tasks & 1 task & 2 tasks & 4 tasks \\
 \bottomrule
 \end{tabular}
 \caption{Throughput: training steps per second summed over all simultaneous
-  tasks, and in parentheses relative to one CPU thread.}
+  tasks (the number of tasks divided by the per-task time of
+  Table~\ref{tab:benchstep}), and in parentheses relative to one CPU thread.
+  Perfect parallelism would multiply the single-task throughput by the number
+  of tasks.}
 \label{tab:benchthroughput}
 \end{table}
 

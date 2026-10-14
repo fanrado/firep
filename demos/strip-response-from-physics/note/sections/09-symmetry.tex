@@ -1,0 +1,124 @@
+\section{Dependence on the size of the weighting cell}
+\label{sec:symmetry}
+
+Every model represents a small part of the anode and replaces the rest by
+periodicity (Sec.~\ref{sec:cells}).
+\begin{itemize}
+\item \emph{Drift:} the cell holds whole periods of every layer, so its
+  periodicity is that of the infinite anode and is exact.
+\item \emph{Weighting:} the sensing strip is repeated every $N$ strips.  This
+  is an approximation: the solution is the weighting potential of the sensing
+  strip \emph{plus} those of all its images.
+\end{itemize}
+This section measures the second.  We solved the W weighting problem of the
+2D aligned model with $N = 21$, 42, 84 and 168 strips (images every 107, 214,
+428 and 857\,mm) and took the largest as the reference.  For the 3D uniform
+model we solved $N = 21$ and 42.
+
+\subsection{The potential}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{sym-potential}
+  \caption{W weighting potential across the W strips (in pitches from the
+    sensing strip), 2D aligned model, at $y = 20$\,mm (left) and at the
+    response plane, $y = 100$\,mm (right).  Top: the potential for each
+    cell size.  Bottom: its difference from the 168-strip potential.}
+  \label{fig:sympotential}
+\end{figure}
+
+Figure~\ref{fig:sympotential} shows the potential above the anode.  It is
+small: W lies below both boards and the shield, a solid plane that the
+sensing strip's field reaches through the holes only.  Directly above the
+sensing strip the potential is about $2.5\times10^{-5}$ at $y = 20$\,mm
+and $2\times10^{-6}$ at $y = 100$\,mm.  Relative to the reference, the
+difference at strips 5 and 10 is:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{$y = 20$\,mm} & \multicolumn{2}{c}{$y = 100$\,mm} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+strips in the cell & strip 5 & strip 10 & strip 5 & strip 10 \\
+\midrule
+21 & \syTwentyOneYTwentyKFive\% & \syTwentyOneYTwentyKTen\% & \syTwentyOneYHundredKFive\% & \syTwentyOneYHundredKTen\% \\
+42 & \syFortyTwoYTwentyKFive\% & \syFortyTwoYTwentyKTen\% & \syFortyTwoYHundredKFive\% & \syFortyTwoYHundredKTen\% \\
+84 & \syEightyFourYTwentyKFive\% & \syEightyFourYTwentyKTen\% & \syEightyFourYHundredKFive\% & \syEightyFourYHundredKTen\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent At the response plane the 21-strip potential is 1.7 to 2.5 times
+the reference; each doubling of the cell then reduces the difference by a
+factor of 5 to 20.  The exception, strip 10 at $y = 20$\,mm with 84 strips,
+is at the potential's level of accuracy, about $10^{-8}$.  The 3D model shows the same: between its 21- and
+42-strip cells the potential at $y = 100$\,mm differs by \syThreeDYHundredKZero\%
+over the sensing strip and \syThreeDYHundredKTen\% at strip 10, and at $y =
+20$\,mm by \syThreeDYTwentyKZero\% and \syThreeDYTwentyKTen\%.  This is a
+property of the periodic cell, not of the 2D approximation.
+
+\paragraph{Why.}  Between two grounded faces a distance $L$ apart (here $L =
+260$\,mm), the potential of a localised charge spreads sideways over a
+distance of order $L/\pi \approx 83$\,mm, about 16 strip pitches.  Images 107\,mm
+apart therefore overlap far above the anode, and the 21-strip potential there
+is largely that of the images.  Near the copper the other strips and the
+shield screen the images completely.
+
+\subsection{The responses}
+
+Electrons starting at $y = 100$\,mm cross the region where the potentials
+differ.  Figure~\ref{fig:symresponse} compares the induced currents, averaged
+over the impact position across a pitch and shaped by a $(t/\tau)^2
+e^{-t/\tau}$ filter with $\tau = 2\,\mu$s, computed with the same drift paths
+(traced in the 2D aligned drift field) and each weighting solution.
+\begin{itemize}
+\item On the collection strip the responses agree to
+  \syRespTwentyOneKZero\% with 21 strips.  Nearly all of its signal is
+  induced in the last few millimetres, inside the holes, where the images do
+  not reach.
+\item The far strips' responses are tiny: the peak at strip $\pm5$ is
+  \syPeakFive\ of the collection strip's, and at $\pm10$ \syPeakTen.  The
+  shield screens W from a drifting electron until the electron reaches the
+  holes, and by then it is far from strip $\pm5$.
+\item Relative to these tiny peaks, the 21-strip cell is wrong by
+  \syRespTwentyOneKFive\% at strip $\pm5$, \syRespTwentyOneKEight\% at $\pm8$
+  and \syRespTwentyOneKTen\% at $\pm10$.  The 42- and 84-strip cells agree
+  with the reference to \syRespFortyTwoKFive\% and \syRespEightyFourKFive\%
+  at strip $\pm5$, and to \syRespFortyTwoKEight\% and
+  \syRespEightyFourKEight\% at $\pm8$: no better with 84 strips than with 42.
+  That is a floor set by the accuracy of the solutions, not by the images.
+  At strip $\pm8$ the response is of order $10^{-6}$ of the collection
+  strip's, the size of the weighting solutions' copper error
+  (Sec.~\ref{sec:errors}).
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{sym-response}
+  \caption{Shaped, impact-averaged currents of W strips $\pm5$ and $\pm10$ for
+    electrons from $y = 100$\,mm, with the 168-strip (solid) and the 21-strip
+    (dashed) weighting potentials, and (right) the largest difference
+    relative to the 168-strip peak of the same strip, against the strip's
+    offset, for each cell size.}
+  \label{fig:symresponse}
+\end{figure}
+
+\subsection{Recommendations}
+
+\begin{itemize}
+\item For the collection view of this anode, the cell size hardly matters:
+  the shield and the boards confine the induction to the last few
+  millimetres of a path.  The 21-strip cell of this note gives the
+  collection strip's response to better than $10^{-6}$.
+\item The far-strip responses are small but are summed over many strips by a
+  long track.  Where they matter, the cell should extend several decay
+  lengths ($L/\pi$) beyond the farthest strip used: 42 strips to strip
+  $\pm5$, 84 or more beyond.  The weighting solutions must then also be
+  accurate to better than a ppm, which needs a finer grid than this note's
+  near the edges.
+\item We measured the collection view only.  The induction views, U and V,
+  lie closer to the shield and have their own screening, and their
+  sensitivity to the cell size should be measured in the same way.
+\item The drift problem needs no such care.
+\end{itemize}

@@ -1,0 +1,99 @@
+\section{Why a SIREN, and when something else}
+\label{sec:arch}
+
+\subsection{What a PDE asks of a network}
+
+A network trained on a PDE residual (a physics-informed neural network,
+PINN~\cite{raissi}) must have useful second derivatives, the right frequency
+content, a way to meet the boundary conditions, and loss terms whose
+gradients stay in balance~\cite{wang-gradflow,wang-ntk}.  Activations
+differ in how they meet these.
+\begin{itemize}
+\item \emph{ReLU} networks are piecewise linear; their Laplacian vanishes
+  almost everywhere and teaches nothing.
+\item \emph{tanh, SiLU, GELU} are smooth and serve well for slowly varying
+  solutions, but learn high frequencies slowly (spectral bias~\cite{rahaman}).
+  Fourier features of the inputs~\cite{tancik}, at one or several
+  scales~\cite{wang-eigen,mscale}, are the usual remedy.
+\item \emph{Sine} (SIREN~\cite{siren}): every derivative of a SIREN is again a
+  sine network, so derivative terms in the loss are well conditioned, and the
+  Laplacian can be propagated forward through the layers in one pass.  Its
+  bandwidth is set by $\omega$ and the initialisation.
+\end{itemize}
+The companion wire note compared sine, tanh and SiLU networks on the same kind
+of problem~\cite{wrfp}.  With the analytic part, all three left the solution
+exactly at the basis's accuracy.  Without it, all three stalled at a few per
+cent of the potential span, and giving them more Fourier features did not
+help.  The obstruction was the conductors' charge, not the network's spectrum.
+Section~\ref{sec:netsize} confirms the same for strips.  For these problems
+the SIREN's advantage is practical: its Laplacian is cheap to compute exactly.
+
+\subsection{Other architectures and formulations}
+
+\begin{description}
+\item[Multiscale encodings] (Fourier features at several
+  bands~\cite{wang-eigen}, multiscale networks~\cite{mscale}, trainable
+  multiresolution grids~\cite{hashgrid}) give a network local resolution
+  where it is needed.
+\item[Domain decomposition]~\cite{xpinn} uses separate networks on
+  subdomains joined by interface conditions.  It is the natural way to give a
+  network a jump in $\varepsilon\,\partial\Phi/\partial n$ across a dielectric
+  interface, such as a hole wall.
+\item[Hard constraints]~\cite{sukumar} build the boundary conditions into the
+  form of the solution.  The periodic features and the face envelope of
+  Sec.~\ref{sec:learning} are examples, and so is $\Bc$.
+\item[Variational losses] such as Deep Ritz~\cite{deepritz} minimise the
+  field energy $\frac12\int\varepsilon|\nabla\Phi|^2$ instead of the squared
+  residual, and need only first derivatives.
+\item[Operator learning] (DeepONet~\cite{deeponet}, Fourier neural
+  operators~\cite{fno}) learns the map from a problem's data to its solution
+  over a family of problems, trained on solutions from another solver.
+\item[Integral-equation expansions.]  When the medium's Green's function is
+  known, the solution is a single layer on the conductors, and only the
+  surface densities need fitting.  This is the method of fundamental
+  solutions and the boundary-element method~\cite{mfs}.  $\Bc$ is one, with
+  the densities' edge singularities built in.
+\end{description}
+
+\subsection{Matching the method to the problem}
+
+\begin{itemize}
+\item \emph{Linear PDE, known Green's function?}  Then let a single layer or
+  harmonic expansion carry as much of the solution as possible.  It is exact
+  in the bulk, and its error is a boundary quantity.
+\item \emph{Singular structure at known places} (edges, corners, thin wires)?
+  Put it in by hand, as a weight on the density (here $d^{-1/2}$) or as basis
+  terms.  This is the network analogue of enriched finite elements~\cite{xfem}.
+\item \emph{Smooth but multiscale in the bulk?}  A SIREN or Fourier features
+  matched to the scales, or a multiscale encoding.
+\item \emph{Many related problems, fast?}  Operator learning, trained on a
+  solver.
+\end{itemize}
+
+\subsection{When the analytic part stops working: the FR4 boards}
+
+The analytic part needs the potential of each conductor's charge in the
+domain's background medium in closed form.  For the solid boards it exists:
+the layered Green's function of Sec.~\ref{sec:fr4}.  The holes break the
+layering.  The hole walls are interfaces orthogonal to the layers, and their
+rims are dielectric corners where copper edges also end.  We tried to keep the
+analytic part by adding bound charge on the walls and caps, and it did not
+reach the accuracy of the rest (Sec.~\ref{sec:fr4}).  What would be needed is
+known:
+\begin{itemize}
+\item singular functions at the rim corners, whose exponents depend on the
+  permittivity ratio and the corner angle;
+\item wall charges continuous in height, with the wall's self-interaction
+  handled analytically rather than by a nearby evaluation;
+\item or, inside each board, a modal basis: the board is invariant in $y$, so
+  its field separates into transverse eigenfunctions of
+  $\nabla_\perp\cdot(\varepsilon\nabla_\perp)$ times exponentials in $y$, which
+  can be matched to the single layers at the faces.
+\end{itemize}
+Each is a substantial development.  A network does not escape the
+difficulty, because the normal derivative jumps by the permittivity ratio
+($4.4/1.505 \approx 2.9$) across every hole wall.  One smooth network cannot
+represent that jump; two networks joined at the wall can (domain
+decomposition), at the cost of resolving every wall.  A finite-volume solver
+handles all of this without special treatment, at the cost of resolution.
+That is why the FR4 model uses one.

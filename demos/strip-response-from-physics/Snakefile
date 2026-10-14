@@ -1,0 +1,325 @@
+# Recipes for the strip-response-from-physics demo (PDVD strips and holes).
+#
+#     snakemake -j4 --resources gpu=4 note     # everything, then the PDF
+#
+# Every GPU job takes the least-busy GPU when it starts (scripts/pickgpu.sh).
+# The benchmark rules take every GPU slot and wait for a quiet machine.
+
+import glob
+import math
+import os
+
+configfile: "config.yaml"
+
+X = lambda s: os.path.expandvars(os.path.expanduser(str(s)))
+PY = X(config["python"])
+ENV = ("export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True MPLCONFIGDIR=$HOME/tmp/mplcfg TRITON_HOME=$HOME/.cache/triton"
+       " TRITON_CACHE_DIR=$HOME/.cache/triton/cache TORCHINDUCTOR_CACHE_DIR=$HOME/.cache/torchinductor")
+R = config["rundir"]
+FIGS = "note/figs"
+NSLICE = int(config["slices"])
+A_ROW = 2 * 2.55 / math.sqrt(3)
+RES = config["resolution"]
+
+wildcard_constraints:
+    geom=r"slots|slice\d+|nofr4|fr4",
+    prob="drift|u|v|w",
+    n=r"\d+",
+    hidden=r"\d+",
+    layers=r"\d+",
+
+
+def model_of(geom):
+    return "slice" if geom.startswith("slice") else geom
+
+
+def z0_of(geom):
+    if not geom.startswith("slice"):
+        return 0.0
+    k = int(geom[5:])
+    return (k + 0.5) * 3 * A_ROW / NSLICE
+
+
+def res_args(geom, prob):
+    m = model_of(geom)
+    if m in ("slots", "slice"):
+        h, H = RES["2d"]
+    elif m == "nofr4":
+        h, H = RES["3d_drift"] if prob == "drift" else RES["3d_weight"]
+    else:
+        return f"--h {RES['fr4_drift'] if prob == 'drift' else RES['fr4_weight']}"
+    return f"--h {h} --H {H}"
+
+
+GEOMS = ["slots"] + [f"slice{k}" for k in range(NSLICE)] + ["nofr4", "fr4"]
+PROBS = ["drift", "u", "v", "w"]
+
+
+rule solve:
+    input:
+        script="scripts/solve.py",
+    output:
+        f"{R}/sol/{{geom}}-{{prob}}.npz",
+        f"{R}/sol/{{geom}}-{{prob}}.json",
+    log:
+        f"{R}/sol/{{geom}}-{{prob}}.log",
+    resources:
+        # 3D solves fill much of a GPU: two slots each (of two per GPU)
+        gpu=lambda w: 2 if w.geom in ("fr4", "nofr4") else 1,
+    params:
+        model=lambda w: model_of(w.geom),
+        args=lambda w: f"{res_args(w.geom, w.prob)} --z0 {z0_of(w.geom)} --iters {config['iters']}",
+    shell:
+        "{ENV}; {PY} {input.script} {params.model} {wildcards.prob} {output[0]} {params.args}"
+        " --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule siren:
+    input:
+        sol=f"{R}/sol/{{geom}}-{{prob}}.npz",
+        script="scripts/train_siren.py",
+    output:
+        f"{R}/siren/{{geom}}-{{prob}}.npz",
+        f"{R}/siren/{{geom}}-{{prob}}.json",
+    log:
+        f"{R}/siren/{{geom}}-{{prob}}.log",
+    wildcard_constraints:
+        geom=r"slots|slice\d+|nofr4",
+    resources:
+        gpu=1,
+    params:
+        steps=lambda w: config["siren_steps"]["drift" if w.prob == "drift" else "weighting"],
+    shell:
+        "{ENV}; {PY} {input.script} {input.sol} {output[0]} --steps {params.steps}"
+        " --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule landing:
+    input:
+        sol=f"{R}/sol/{{geom}}-drift.npz",
+        script="scripts/landing.py",
+    output:
+        f"{R}/land/{{geom}}.npz",
+        f"{R}/land/{{geom}}.json",
+    log:
+        f"{R}/land/{{geom}}.log",
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {input.sol} {output[0]} --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+SOLS = expand(f"{R}/sol/{{g}}-{{p}}.json", g=GEOMS, p=PROBS)
+SIRENS = expand(f"{R}/siren/{{g}}-{{p}}.json", g=[g for g in GEOMS if g != "fr4"], p=PROBS)
+LANDS = expand(f"{R}/land/{{g}}.json", g=GEOMS)
+
+rule compute:
+    input:
+        SOLS, SIRENS, LANDS
+
+
+rule convergence:
+    input:
+        script="scripts/convergence.py",
+    output:
+        f"{R}/conv.json",
+    log:
+        f"{R}/conv.log",
+    resources:
+        gpu=4,
+    shell:
+        "{ENV}; {PY} {input.script} {output} --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule fd2d_check:
+    input:
+        sol=f"{R}/sol/slots-drift.npz",
+        script="scripts/fd2d_check.py",
+    output:
+        f"{R}/fd2d_check.json",
+    log:
+        f"{R}/fd2d_check.log",
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {input.sol} {output} --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+NS = config["netsize"]
+
+rule netsize_run:
+    input:
+        sol=f"{R}/sol/slots-drift.npz",
+        script="scripts/train_siren.py",
+    output:
+        f"{R}/size/{{base}}-h{{hidden}}-l{{layers}}.json",
+    wildcard_constraints:
+        base="basis|plain",
+    log:
+        f"{R}/size/{{base}}-h{{hidden}}-l{{layers}}.log",
+    resources:
+        gpu=1,
+    params:
+        nb=lambda w: " --no-basis" if w.base == "plain" else "",
+    shell:
+        "{ENV}; {PY} {input.script} {input.sol} {R}/size/{wildcards.base}-h{wildcards.hidden}-l{wildcards.layers}.npz"
+        " --hidden {wildcards.hidden} --layers {wildcards.layers} --steps {config[siren_steps][drift]}{params.nb}"
+        " --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+SIZE = (expand(f"{R}/size/basis-h{{h}}-l{{l}}.json", h=NS["hidden"], l=NS["layers"])
+        + expand(f"{R}/size/plain-h{{h}}-l4.json", h=[32, 128, 512]))
+
+
+rule symmetry_run:
+    input:
+        sol=f"{R}/sol/slots-drift.npz",
+        script="scripts/symmetry.py",
+    output:
+        f"{R}/sym.npz",
+    log:
+        f"{R}/sym.log",
+    resources:
+        gpu=2,
+    params:
+        w2=",".join(str(n) for n in config["symmetry"]["wires2d"]),
+        w3=",".join(str(n) for n in config["symmetry"]["wires3d"]),
+    shell:
+        "{ENV}; {PY} {input.script} {input.sol} {output} --wires {params.w2} --wires3d {params.w3}"
+        " --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule param_run:
+    input:
+        script="scripts/param.py",
+    output:
+        f"{R}/param.json",
+    log:
+        f"{R}/param.log",
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {output} --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule experiments:
+    input:
+        SOLS, SIRENS, LANDS, SIZE, f"{R}/conv.json", f"{R}/sym.npz", f"{R}/param.json",
+        f"{R}/fr4basis.json"
+
+
+# ---------------------------------------------------------------------------
+# figures and the note
+# ---------------------------------------------------------------------------
+
+rule fig_concepts:
+    input:
+        sol=f"{R}/sol/nofr4-drift.npz",
+        script="scripts/fig_concepts.py",
+    output:
+        f"{FIGS}/concepts.tex", f"{FIGS}/density.pdf",
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {FIGS} --solution {input.sol}"
+
+
+rule fig_errors:
+    input:
+        SOLS, SIRENS, f"{R}/conv.json", f"{R}/fr4basis.json", f"{R}/fd2d_check.json",
+        script="scripts/fig_errors.py",
+    output:
+        f"{FIGS}/errors.tex", f"{FIGS}/loss.pdf", f"{FIGS}/edge.pdf", f"{FIGS}/convergence.pdf",
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {R} {FIGS} --slices {NSLICE}"
+
+
+rule fig_netsize:
+    input:
+        SIZE,
+        script="scripts/fig_netsize.py",
+    output:
+        f"{FIGS}/netsize.tex", f"{FIGS}/netsize.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {R}/size {FIGS}"
+
+
+rule fig_landing:
+    input:
+        LANDS,
+        script="scripts/fig_landing.py",
+    output:
+        f"{FIGS}/landing.tex", f"{FIGS}/landing.pdf", f"{FIGS}/paths.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {R}/land {FIGS} --slices {NSLICE}"
+
+
+rule fig_symmetry:
+    input:
+        f"{R}/sym.npz",
+        script="scripts/fig_symmetry.py",
+    output:
+        f"{FIGS}/symmetry.tex", f"{FIGS}/sym-potential.pdf", f"{FIGS}/sym-response.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {R}/sym.npz {FIGS}"
+
+
+rule fig_param:
+    input:
+        f"{R}/param.json",
+        script="scripts/fig_param.py",
+    output:
+        f"{FIGS}/param.tex", f"{FIGS}/param.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {R}/param.json {FIGS}"
+
+
+FIGTEX = [f"{FIGS}/{n}.tex" for n in ("concepts", "errors", "netsize", "landing", "symmetry", "param", "bench")]
+
+rule note:
+    input:
+        FIGTEX,
+        tex="note/srfp.tex",
+        sections=glob.glob("note/sections/*.tex"),
+    output:
+        "note/srfp.pdf",
+    shell:
+        "make -C note pdf"
+
+
+rule fr4_basis:
+    input:
+        script="scripts/fr4_basis.py",
+    output:
+        f"{R}/fr4basis.json",
+    log:
+        f"{R}/fr4basis.log",
+    resources:
+        gpu=2,
+    shell:
+        "{ENV}; {PY} {input.script} {output} --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule bench_run:
+    input:
+        script="scripts/bench.py",
+    output:
+        f"{R}/bench.json",
+    log:
+        f"{R}/bench.log",
+    resources:
+        gpu=4,
+    shell:
+        "{ENV}; {PY} {input.script} {output} > {log} 2>&1"
+
+
+rule fig_bench:
+    input:
+        f"{R}/bench.json",
+        script="scripts/fig_bench.py",
+    output:
+        f"{FIGS}/bench.tex",
+    shell:
+        "{ENV}; {PY} {input.script} {input[0]} {FIGS}"

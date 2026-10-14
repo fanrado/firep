@@ -1,0 +1,20 @@
+# Parameters for the strip-response-from-physics demo (PDVD strips and holes).
+rundir: runs
+python: ~/.cache/firep-cu124/bin/python
+gpus: 2
+
+slices: 8                 # phase slices along W (one U/V crossing period, 3A = 8.83 mm)
+iters: 6000               # CGLS iterations of a spectral fit
+resolution:               # fine grid h and coarse density spacing H [mm]
+  2d: [0.0025, 0.025]
+  3d_drift: [0.025, 0.05]
+  3d_weight: [0.05, 0.1]
+  fr4_drift: 0.05
+  fr4_weight: 0.1
+siren_steps: {drift: 20000, weighting: 6000}
+netsize:
+  hidden: [16, 32, 64, 128, 256, 512]
+  layers: [2, 4, 6]
+symmetry:
+  wires2d: [21, 42, 84, 168]
+  wires3d: [21, 42]

@@ -1,0 +1,324 @@
+\section{Errors}
+\label{sec:errors}
+
+\subsection{Measures of error}
+
+The exact solution is not known, so we measure how well a candidate $\Phi$
+satisfies the conditions that define it, Eq.~\eqref{eq:bvp}, and compare it
+with independent solvers.
+
+\paragraph{The copper error.}  The faces are exact by construction, so what
+remains is the difference $\Phi - g$ on the copper, where $g$ is the voltage
+the copper must have.  We report four versions of its RMS:
+\begin{description}
+\item[nodes] over the copper nodes of the fine grid, the rows of the fit
+  (Eq.~\eqref{eq:lsq});
+\item[interior nodes] the same, without the nodes within $2h$ of an edge;
+\item[off grid] over 4000 random points on each layer's copper, between the
+  nodes, with $\Bc$ evaluated by its full mode sum;
+\item[off grid, interior] the same, without the points within $2h$ of an
+  edge.
+\end{description}
+The off-grid measures test what the fit never saw.  For the drift problem we
+quote errors in mV; for a weighting problem, in parts per million (ppm) of
+the sensing strip's unit potential.
+
+\paragraph{Why the copper error is the right measure.}  Let $\Phi_{\rm true}$
+be the exact solution and $\delta = \Phi - \Phi_{\rm true}$ the error.  If
+$\Phi$ satisfies the field equation exactly, as $\Bc$ does, then so does
+$\delta$, and $\delta$ takes its largest and smallest values on the boundary
+of the domain (the maximum principle; it holds also for a piecewise-constant
+$\varepsilon$).  The boundary is the faces, where $\delta = 0$, and the
+copper, where $\delta = \Phi - g$; the periodic sides are not a boundary.
+Therefore
+\begin{equation}
+  |\delta(\rvec)| \le \max_{\rm copper} |\Phi - g| \quad\text{everywhere in } \Omega .
+  \label{eq:maxprinciple}
+\end{equation}
+The largest copper error of $\Bc$, over the whole copper surface and not only
+its nodes, bounds its error anywhere in the cell.  For a weighting potential
+the bound has a direct meaning: by the Shockley--Ramo theorem, the charge an
+electron induces on the sensing strip between two points is the electron
+charge times the difference of $\phi$ between them, so no induced charge is
+wrong by more than twice the bound.  The bound does not extend to the field,
+whose error near an edge is larger; the electron paths depend on the field.
+
+For strips the bound is weaker in practice than for wires.  Between the nodes
+nearest an edge, the true density grows as $d^{-1/2}$, and a density sampled
+on the grid represents that growth only on average.  The off-grid maximum
+therefore lies within a grid spacing of an edge and is much larger than the
+RMS.  It controls the error in a thin layer around each edge; a little
+further away the error is of the size of the interior RMS.
+
+\paragraph{With the network.}  $\Bc + \sigma\Nth\,4t(1-t)$ does not satisfy
+the field equation exactly, and the maximum principle then gives only a loose
+bound.  We therefore also report the RMS scaled Laplacian of the network term
+(as in the loss) and the RMS size of the network's contribution over the
+collocation points, which is the most the trained model can differ from
+$\Bc$.
+
+\paragraph{The finite-volume solutions} of the FR4 model are measured by the
+relative residual of the discrete equations and, through the uniform and
+solid-board models, by comparison with the spectral solutions
+(Sec.~\ref{sec:validation}).
+
+\subsection{Results}
+
+Table~\ref{tab:errors} gives the error measures of $\Bc$ for each model and
+problem, and the change after training the network.  The phase-slice entries
+combine the 8 slices in quadrature (their maxima are the largest over the
+slices).  Table~\ref{tab:fv} gives the finite-volume solutions of the FR4
+model.
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}llrrrrrrrr@{}}
+\toprule
+ & & & \multicolumn{3}{c}{nodes} & \multicolumn{3}{c}{off grid} & \\
+\cmidrule(lr){4-6}\cmidrule(lr){7-9}
+model & problem & unknowns & RMS & max & interior & RMS & interior & int.\ max & $+\sigma\Nth$ \\
+\midrule
+2D aligned & drift & \eSlotsDriftUnknowns & \eSlotsDriftNode & \eSlotsDriftNodemax & \eSlotsDriftInterior & \eSlotsDriftOff & \eSlotsDriftOffint & \eSlotsDriftOffintmax & \eSlotsDriftChange\% \\
+           & U     & \eSlotsUUnknowns & \eSlotsUNode & \eSlotsUNodemax & \eSlotsUInterior & \eSlotsUOff & \eSlotsUOffint & \eSlotsUOffintmax & \eSlotsUChange\% \\
+           & V     & \eSlotsVUnknowns & \eSlotsVNode & \eSlotsVNodemax & \eSlotsVInterior & \eSlotsVOff & \eSlotsVOffint & \eSlotsVOffintmax & \eSlotsVChange\% \\
+           & W     & \eSlotsWUnknowns & \eSlotsWNode & \eSlotsWNodemax & \eSlotsWInterior & \eSlotsWOff & \eSlotsWOffint & \eSlotsWOffintmax & \eSlotsWChange\% \\
+\midrule
+2D slices  & drift & \eSliceDriftUnknowns & \eSliceDriftNode & \eSliceDriftNodemax & \eSliceDriftInterior & \eSliceDriftOff & \eSliceDriftOffint & \eSliceDriftOffintmax & \eSliceDriftChange\% \\
+           & U     & \eSliceUUnknowns & \eSliceUNode & \eSliceUNodemax & \eSliceUInterior & \eSliceUOff & \eSliceUOffint & \eSliceUOffintmax & \eSliceUChange\% \\
+           & V     & \eSliceVUnknowns & \eSliceVNode & \eSliceVNodemax & \eSliceVInterior & \eSliceVOff & \eSliceVOffint & \eSliceVOffintmax & \eSliceVChange\% \\
+           & W     & \eSliceWUnknowns & \eSliceWNode & \eSliceWNodemax & \eSliceWInterior & \eSliceWOff & \eSliceWOffint & \eSliceWOffintmax & \eSliceWChange\% \\
+\midrule
+3D uniform & drift & \eUniDriftUnknowns & \eUniDriftNode & \eUniDriftNodemax & \eUniDriftInterior & \eUniDriftOff & \eUniDriftOffint & \eUniDriftOffintmax & \eUniDriftChange\% \\
+           & U     & \eUniUUnknowns & \eUniUNode & \eUniUNodemax & \eUniUInterior & \eUniUOff & \eUniUOffint & \eUniUOffintmax & \eUniUChange\% \\
+           & V     & \eUniVUnknowns & \eUniVNode & \eUniVNodemax & \eUniVInterior & \eUniVOff & \eUniVOffint & \eUniVOffintmax & \eUniVChange\% \\
+           & W     & \eUniWUnknowns & \eUniWNode & \eUniWNodemax & \eUniWInterior & \eUniWOff & \eUniWOffint & \eUniWOffintmax & \eUniWChange\% \\
+\bottomrule
+\end{tabular}
+\caption{Copper error of $\Bc$: drift in mV, weighting in ppm.  ``unknowns''
+  are the coarse-grid values of the fit; ``interior'' leaves out points
+  within $2h$ of an edge.  The last column is the relative change of the
+  node RMS after training the network.  Grids: $h = 0.0025$, $H = 0.025$\,mm
+  in 2D; in 3D $h = 0.025$, $H = 0.05$\,mm for drift and $h = 0.05$, $H =
+  0.1$\,mm for weighting.  The drift potential spans $\Vref = \eSpan$\,V.}
+\label{tab:errors}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+problem & $h$ [mm] & CG iterations & relative residual & time [s] \\
+\midrule
+drift & \eFrDriftH & \eFrDriftIters & \eFrDriftRes & \eFrDriftWall \\
+U     & \eFrUH & \eFrUIters & \eFrURes & \eFrUWall \\
+V     & \eFrVH & \eFrVIters & \eFrVRes & \eFrVWall \\
+W     & \eFrWH & \eFrWIters & \eFrWRes & \eFrWWall \\
+\bottomrule
+\end{tabular}
+\caption{The finite-volume solutions of the FR4 model: transverse grid
+  spacing, conjugate-gradient iterations, final relative residual and time
+  on one GPU.  The weighting cells are larger (Sec.~\ref{sec:cells}) and use
+  single precision.}
+\label{tab:fv}
+\end{table}
+
+\paragraph{The basis does the work.}  In no model does the trained network
+reduce the copper error by more than a rounding; in 3D weighting it raises
+it by up to 1.4\%.  Its own contribution is \eSlotsDriftNet\,mV RMS in the 2D
+aligned drift problem and \eUniDriftNet\,mV in 3D, in a \eSpan\,V problem.
+For 3D weighting it reaches \eUniWNet\,ppm (W) and \eUniUNet\,ppm (U), with
+a scaled Laplacian of \eUniWPde\ and \eUniUPde: the network has learned
+small, nearly harmonic structure that does not lower the copper error.  The
+error it would have to remove lies within a few grid spacings of the edges
+(Fig.~\ref{fig:edge}), on a scale far below that of the network's features.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.65\textwidth]{edge}
+  \caption{RMS copper error of $\Bc$ at the nodes, against the node's
+    distance from the nearest copper edge or hole rim (drift).  Dotted:
+    twice the grid spacing.}
+  \label{fig:edge}
+\end{figure}
+
+\paragraph{Where the error is.}  Figure~\ref{fig:edge} shows that the error
+falls by one to three orders of magnitude from the edges to the interior of
+the copper.  The interior RMS is a quarter to two fifths of the overall RMS
+at the nodes.  The off-grid RMS is larger than at the nodes, by a factor of 2
+to 11, mostly from points within a grid spacing of an edge, where the sampled
+density misses the $d^{-1/2}$ growth between nodes (Sec.~\ref{sec:basis}).
+Away from the edges the off-grid error is two to three times that at the
+interior nodes.
+
+\paragraph{The size of the errors.}
+\begin{itemize}
+\item \emph{Drift, 2D.}  \eSlotsDriftNode\,mV RMS at the nodes and
+  \eSlotsDriftInterior\,mV in the interior, against a \eSpan\,V span: about
+  one part per million.
+\item \emph{Drift, 3D.}  \eUniDriftNode\,mV at the nodes and
+  \eUniDriftInterior\,mV in the interior, at a grid spacing ten times
+  coarser than in 2D.  Off the grid, \eUniDriftOff\,mV RMS and up to
+  \eUniDriftOffintmax\,mV away from the edges.  A volt or so near the
+  copper, in a structure with hundreds of volts between layers.
+\item \emph{Weighting.}  A few ppm RMS in 2D and 175--280\,ppm in 3D, where
+  the grid is twenty times coarser than in 2D.  The largest node error in 3D
+  is \eUniUNodemax\,ppm, at an edge node.  By Eq.~\eqref{eq:maxprinciple}
+  that bounds the error everywhere, so the rigorous bound on an induced
+  charge from this source is a few per cent of an electron's charge.  The
+  error that large is confined to a layer of about a grid spacing around the
+  edges; elsewhere it is of the size of the interior errors, about
+  $10^{-4}$.  Section~\ref{sec:symmetry} compares these with the effect
+  of the periodic images.
+\item \emph{The phase slices} have errors similar to the aligned 2D model,
+  except for their largest node errors, the largest of the 2D models.  We
+  attribute them to the narrow chords that some slices cut through the
+  holes, where two edges are a few grid spacings apart.
+\end{itemize}
+
+\subsection{Convergence and validation}
+\label{sec:validation}
+
+\paragraph{Grid refinement.}  Figure~\ref{fig:convergence} refines the fine
+grid of the drift problem, with $H = 10h$ in 2D and $H = 2h$ in 3D.
+\begin{itemize}
+\item \emph{2D.}  The copper error does not fall steadily with $h$: it is
+  dominated by the few nodes nearest each edge, and its value depends on
+  where the edges fall relative to the nodes.  At the finest grid it is
+  \cvTwoFinest\,V RMS.  The potential at probe points between the layers,
+  which is what matters for the electrons, changes by \cvTwoProbeChange\,V
+  RMS between the two finest grids.
+\item \emph{3D.}  The copper error falls roughly in proportion to $h$, to
+  \cvThreeFinest\,V at $h = 0.025$\,mm.  The probe potentials change by
+  \cvThreeProbeChange\,V RMS between the two finest grids, so the 3D drift
+  potential is converged to somewhat better than a volt, $5\times10^{-5}$
+  of its span.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{convergence}
+  \caption{Refining the fine grid, drift problem.  Circles: RMS copper error
+    at the nodes.  Squares: RMS change of the potential at probe points
+    between the layers, relative to the finest grid.}
+  \label{fig:convergence}
+\end{figure}
+
+\paragraph{Independent solvers.}  We compare with two solvers that share
+nothing with the spectral method but the geometry.  In 2D, a five-point
+finite-difference solution of the aligned drift problem, solved directly,
+with the copper nodes fixed (Table~\ref{tab:fd2d}).  A finite-difference
+layer of copper is the set of nodes inside it, so its edges sit up to half a
+spacing from the true ones, by an amount that depends on how the grid falls
+on the strips.  Shifting the grid by half a spacing changes the
+finite-difference solution at the probes by up to 2\,V, much more than the
+spectral solution changes with its own grid.  The agreement is closest
+(\fdTwoFinePlaced\,V RMS, $3\times10^{-6}$ of the span) for the finest grid as
+placed.  At every spacing the mean differences of the two placements have
+opposite signs: the two finite-difference solutions bracket the spectral
+one.  The finite-difference
+reference cannot check the spectral solution to better than about half a
+volt at these spacings; it confirms it to that level.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{grid as placed} & \multicolumn{2}{c}{shifted by $h/2$} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+$h$ [mm] & copper nodes & RMS [V] & copper nodes & RMS [V] \\
+\midrule
+0.05   & \fdTwoCoarsePlacedCu & \fdTwoCoarsePlaced & \fdTwoCoarseShiftCu & \fdTwoCoarseShift \\
+0.025  & \fdTwoMidPlacedCu & \fdTwoMidPlaced & \fdTwoMidShiftCu & \fdTwoMidShift \\
+0.0125 & \fdTwoFinePlacedCu & \fdTwoFinePlaced & \fdTwoFineShiftCu & \fdTwoFineShift \\
+\bottomrule
+\end{tabular}
+\caption{2D aligned drift problem: RMS difference between the
+  finite-difference and the spectral solutions at 360 probes between the
+  layers, for three spacings and two placements of the finite-difference
+  grid.  ``copper nodes'': nodes per layer inside the copper, out of
+  $15.3\,{\rm mm}/h$.}
+\label{tab:fd2d}
+\end{table}
+
+\noindent In 3D, the finite-volume solver of
+Sec.~\ref{sec:fr4}, with liquid argon throughout (the uniform model) and
+with solid boards (holes filled with FR4, for which the layered Green's
+function makes $\Bc$ exact in the bulk).  Table~\ref{tab:validation} gives
+the RMS differences at 300 random probes in each of five regions, all more
+than 0.2\,mm from copper.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+ & below W & W--V holes & between boards & U--shield holes & above shield \\
+\midrule
+uniform, FV $h = 0.1$   & \vfCoarseBelow & \vfCoarseHolesTwo & \vfCoarseBetween & \vfCoarseHolesOne & \vfCoarseAbove \\
+uniform, FV $h = 0.05$  & \vfFineBelow & \vfFineHolesTwo & \vfFineBetween & \vfFineHolesOne & \vfFineAbove \\
+solid boards, FV $h = 0.1$  & \vsCoarseBelow & \vsCoarseHolesTwo & \vsCoarseBetween & \vsCoarseHolesOne & \vsCoarseAbove \\
+solid boards, FV $h = 0.05$ & \vsFineBelow & \vsFineHolesTwo & \vsFineBetween & \vsFineHolesOne & \vsFineAbove \\
+\bottomrule
+\end{tabular}
+\caption{RMS difference in volts between the 3D spectral drift solution ($h
+  = 0.025$\,mm) and the finite-volume solution at two grid spacings, by
+  region: below the W layer, within the holes of the lower board (W to V),
+  between the boards, within the holes of the upper board (U to shield), and
+  above the shield.}
+\label{tab:validation}
+\end{table}
+
+The differences fall with the finite-volume grid spacing by a factor of 1.4
+to 1.7 per halving, close to the $\sqrt{2}$ expected of a solver whose error
+is set by unresolved $\sqrt d$ behaviour at the copper edges.  They are
+largest below W and above the shield, where the difference is nearly a
+uniform offset: the finite-volume solution's edge error, carried away from
+the copper by the field.  The solid-board comparison agrees as well as the
+uniform one, which validates the layered Green's function and the
+finite-volume treatment of the dielectric together.  That leaves the hole
+walls, which only the finite-volume solver represents.
+
+\paragraph{The bound-charge attempt.}  For the record, the bound-charge
+basis of Sec.~\ref{sec:fr4} on the same probes: with 8 wall sheets per board
+the copper error is \fbEightCopper\,V RMS and the potential differs from the
+finite-volume solution by \fbEightLo--\fbEightHi\,V RMS across the five
+regions; with 24 wall sheets, \fbTwentyFourCopper\,V and
+\fbTwentyFourLo--\fbTwentyFourHi\,V.  With equal permittivities the bound
+charge is \fbEqualBound\ of the copper charge, as it should be.
+
+\subsection{Training curves}
+
+Figure~\ref{fig:loss} shows the loss of Eq.~\eqref{eq:loss} and the RMS
+copper error of each step's batch during training, for the drift and the W
+weighting problems.
+\begin{itemize}
+\item The copper error stays at the basis's level (dashed) from start to end.
+  In 2D it fluctuates around it from batch to batch; the network does not
+  move it.
+\item In the first few hundred steps the network learns to be nearly
+  harmonic, and the Laplace term falls by many orders of magnitude, with
+  bursts.  After that the total loss is the copper term, which is the basis's
+  error.
+\item The 3D W weighting run shows an instability: from the first steps
+  the network's Laplace term grows, by more than twenty orders of magnitude
+  over a few hundred steps, to dominate the loss, and it recovers only after
+  a few thousand.  The
+  copper error is unaffected, because the network is still small there, but
+  such a run spends most of its steps undoing its own excursion.  A smaller
+  learning rate or gradient clipping would avoid it; since the network adds
+  nothing, we did not pursue it.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{loss}
+  \caption{Training.  Top: the total loss (solid) and its Laplace term
+    (dotted).  Bottom: RMS copper error of each step's batch; dashed lines
+    are the basis alone.  Left: drift; right: W weighting.  One phase slice
+    is shown.}
+  \label{fig:loss}
+\end{figure}

@@ -1,0 +1,75 @@
+\section{Introduction}
+\label{sec:intro}
+
+The ProtoDUNE vertical-drift detector (PDVD) reads ionization charge with
+\emph{charge-readout planes}: two printed-circuit boards whose copper is
+etched into strips and perforated by a lattice of holes.  Electrons drifting
+toward the anode pass through the holes of both boards.  On the way they
+induce bipolar currents on two views of induction strips, and they end on the
+strips of the third view, which collects them.  The signal of a strip is the
+current that the moving charge induces on it.  Its \emph{field response} is
+that current, as a function of time, for one electron starting at a given
+position.
+
+Computing a field response takes two kinds of electrostatic solution.
+\begin{itemize}
+\item The \emph{drift potential} $V(\rvec)$, with every electrode at its
+  operating voltage.  Electrons follow $-\nabla V$.
+\item A \emph{weighting potential} $\phi_k(\rvec)$ for each strip $k$ that is
+  read out: the potential with strip $k$ at one unit and every other conductor
+  at zero.  By the Shockley--Ramo theorem~\cite{shockley,ramo}, an electron of
+  charge $-e$ at $\rvec(t)$ induces the charge $Q_k(t) = e\,\phi_k(\rvec(t))$
+  on strip $k$, and so the current $i_k = dQ_k/dt$.
+\end{itemize}
+Both satisfy the electrostatic equation $\nabla\cdot(\varepsilon\nabla\Phi)
+= 0$ in the space between the conductors, with fixed potentials on the
+conductors.  Here $\varepsilon$ is the relative permittivity: 1.505 in liquid
+argon and about 4.4 in the FR4 of the boards.
+
+Three features make this harder than a wire anode.
+\begin{itemize}
+\item \emph{Edges.}  A strip is a thin conductor.  The charge on it grows as
+  $d^{-1/2}$, where $d$ is the distance to its nearest edge, and every strip
+  has two long edges and the rim of every hole it surrounds.  The copper
+  between two holes is only \cWebbing\,mm wide.
+\item \emph{No invariant direction.}  The holes make the anode genuinely three
+  dimensional.  No cross-section is representative.
+\item \emph{A dielectric with holes in it.}  The boards change the
+  permittivity across their faces and around every hole wall.
+\end{itemize}
+
+This note describes how we compute these potentials with the technique used
+for wire anodes in a companion note~\cite{wrfp}, adapted to strips, and
+measures how well it works.  The note is self-contained.  The potential is
+written as
+\begin{equation}
+  \Phi(\rvec) = \Bc(\rvec) + \sigma\,\Nth(\rvec).
+  \label{eq:split}
+\end{equation}
+$\Bc$ is the \emph{analytic part}.  It is the potential of surface charges on
+the copper, each an exactly harmonic single layer that carries the edge
+singularity explicitly, with coefficients found by linear least squares
+(Sec.~\ref{sec:basis}).  $\Nth$ is a sinusoidal representation network
+(SIREN)~\cite{siren}, a neural network with sine activations and trainable
+parameters $\theta$, scaled by a fixed $\sigma$ and trained to remove what
+$\Bc$ leaves wrong (Sec.~\ref{sec:learning}).
+
+We use the nominal PDVD design throughout, except where a section says
+otherwise.  Section~\ref{sec:problem} defines the problem and
+Sec.~\ref{sec:geometries} four models of the anode: two in 2D and two in 3D,
+the last including the FR4 boards.  For that model the analytic part could not
+be made accurate, for reasons Sec.~\ref{sec:fr4} explains, and its field comes
+from a finite-volume solver instead.  The rest of the note measures the
+method.
+\begin{itemize}
+\item Section~\ref{sec:errors}: its errors, their convergence, and checks
+  against independent finite-difference solutions.
+\item Section~\ref{sec:netsize}: the size of the network.
+\item Section~\ref{sec:landing}: where electrons land in each model.
+\item Section~\ref{sec:symmetry}: how a weighting solution depends on the
+  periodic cell it is solved in.
+\item Section~\ref{sec:param}: solutions that depend on a parameter.
+\item Section~\ref{sec:arch}: the choice of network, and where the analytic
+  part stops being possible.
+\item Section~\ref{sec:performance}: compute cost.
+\end{itemize}

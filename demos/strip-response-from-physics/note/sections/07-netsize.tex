@@ -1,0 +1,38 @@
+\section{Does the size of the network matter?}
+\label{sec:netsize}
+
+We trained the network on the 2D aligned drift problem with 16 to 512 units
+per hidden layer and 2, 4 or 6 hidden layers (\nsParamLo\ to \nsParamHi\
+parameters), everything else at its default.  Three more runs used no
+analytic part: the network alone, on top of the potential between the faces
+(4 layers of 32, 128 and 512 units).  Figure~\ref{fig:netsize} shows the
+results.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{netsize}
+  \caption{After training, against the number of network parameters.  Left:
+    RMS copper error with the basis (circles, by depth) and without it
+    (squares); dashed, the basis alone.  Middle: RMS scaled Laplacian of the
+    network.  Right: RMS size of the network's output.}
+  \label{fig:netsize}
+\end{figure}
+
+\paragraph{With the basis, size does not help.}  Every network with two
+hidden layers, and every network up to 64 units wide at any depth, ends with
+exactly the basis's copper error, \nsBc\,mV RMS.  Its own output stays at a
+few microvolts.  The error that remains lies within a few grid spacings of the
+copper edges (Sec.~\ref{sec:errors}), on a scale no pitch-scale feature of the
+network represents, whatever its size.
+
+\paragraph{Larger networks do harm.}  At four layers of 256 units and beyond,
+and at six layers of 128, the network grows high-frequency structure with a
+Laplacian up to \nsPdeHi\ in the dimensionless units of the loss, and an
+output of up to \nsNetHi\,mV.  The copper error rises to \nsBasisHi\,mV.
+Small networks are as good as any, and cheaper.
+
+\paragraph{Without the basis, size does not help either.}  A network alone
+stalls at \nsPlainLo--\nsPlainHi\,V RMS on the copper, about \nsPlainPct\% of
+the potential span, for every size.  The obstruction is the copper's charge
+and its edge singularities, which a smooth network does not carry
+(Sec.~\ref{sec:basis}), not the network's capacity.

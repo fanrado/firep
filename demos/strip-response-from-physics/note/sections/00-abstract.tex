@@ -1,0 +1,26 @@
+\begin{abstract}
+  A strip field response needs two kinds of electrostatic solution: the drift
+  potential, which steers the ionization electrons, and one weighting
+  potential per readout view, which converts their motion into induced
+  current.  This note computes both for the charge-readout planes of the
+  ProtoDUNE vertical-drift detector: two printed-circuit boards with three
+  views of strips and a shield, perforated by a lattice of 2.5\,mm holes.  The
+  potential is written as $\Phi = \Bc + \sigma\Nth$.  $\Bc$ is the potential
+  of surface charges on the copper, expanded in the Fourier modes of a
+  periodic cell, with the $d^{-1/2}$ edge singularity of a thin conductor
+  built into each density and the rest fitted to the copper voltages by
+  least squares.  $\sigma\Nth$ is a sinusoidal representation network
+  (SIREN) trained on the Laplace residual and the copper errors.  We apply it
+  to two 2D and two 3D models of the anode.  The basis alone reaches
+  \eSlotsDriftNode\,mV RMS on the copper in 2D and \eUniDriftNode\,mV in 3D, in a
+  \eSpan\,V drift problem, and agrees with an independent finite-volume
+  solution to about a volt.  Training the network does not reduce these
+  errors at any size.  The FR4 boards' holes break the layered medium that
+  the analytic part needs, and an extension with bound charge on the hole
+  walls was not accurate enough, so the model with FR4 uses a finite-volume
+  solution.  We use the solutions to trace electrons through the holes
+  (\laFrW\% reach the collection strips with FR4), to scan electrode voltages
+  and the hole radius, and to measure how a weighting solution depends on
+  its periodic cell.  We also discuss the choice of network and the compute
+  cost on CPUs and a GPU.
+\end{abstract}

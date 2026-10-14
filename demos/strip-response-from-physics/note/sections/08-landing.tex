@@ -1,0 +1,67 @@
+\section{Where electrons land}
+\label{sec:landing}
+
+A readout plane must pass every drifting electron through both boards to the
+collection strips.  This transparency is the first physical check of a drift
+solution, and it separates the four models more sharply than their
+potentials do.  Electrons start at the response plane, $y = 100$\,mm, at random
+over the drift cell (across it in 2D), and follow $-\mathbf{E}$ until they
+reach copper, enter a board's material outside an opening, or leave the
+domain (Sec.~\ref{sec:basis}; the tracer's step is a fraction of the distance
+to the nearest copper or board).  Their drift speed is that of liquid argon
+at the local field.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{landing}
+  \caption{Left: the fraction of electrons from $y = 100$\,mm that do not
+    reach W, per model (the slices pooled).  Right: their transit times to W,
+    relative to each model's median.}
+  \label{fig:landing}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+model & W & V & U & shield & FR4 & median time [$\mu$s] \\
+\midrule
+2D aligned  & \laSlotsW & \laSlotsV & \laSlotsU & \laSlotsShield & \laSlotsBoard & \laSlotsTimeMed \\
+2D slices   & \laSliceW & \laSliceV & \laSliceU & \laSliceShield & \laSliceBoard & \laSliceTimeMed \\
+3D uniform  & \laUniW & \laUniV & \laUniU & \laUniShield & \laUniBoard & \laUniTimeMed \\
+3D with FR4 & \laFrW & \laFrV & \laFrU & \laFrShield & \laFrBoard & \laFrTimeMed \\
+\bottomrule
+\end{tabular}
+\caption{Where electrons from the response plane end, in per cent, and their
+  median transit time to W.  ``FR4'' counts electrons that reach a board's
+  material, mostly a hole wall.}
+\label{tab:landing}
+\end{table}
+
+\begin{itemize}
+\item \emph{The 3D models} pass nearly every electron to W.  With the FR4
+  boards, \laFrBoard\% end on a hole wall, against \laUniBoard\% with uniform
+  permittivity.  This is the uncharged state.  In operation, charge collected
+  on the FR4 changes the field near the walls until little more is collected.
+\item \emph{The 2D aligned model} passes every electron, through slots that are
+  open along their whole length.
+\item \emph{The phase slices} disagree with the 3D models and with one
+  another.  At some heights the cut passes near the edges of a row's holes,
+  where the openings are narrow chords, and up to a fifth of the electrons end
+  on the board or on the shield.  Averaged over the eight slices, \laSliceW\%
+  reach W.  A 2D cut cannot represent a round hole's transmission, which
+  depends on the whole opening.  This is the main limitation of the
+  phase-slice idea for strips, which worked well for crossed wires.
+\end{itemize}
+The transit times agree among the models to within a fraction of a
+microsecond; their spread (5--95\%) is \laUniTimeSpread\,$\mu$s in 3D.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{paths}
+  \caption{Paths below 20\,mm in the 3D models, coloured by where they end
+    (black: on FR4).  Electrons funnel through the holes of both boards and
+    turn back up onto the underside of the W strips.}
+  \label{fig:paths}
+\end{figure}
