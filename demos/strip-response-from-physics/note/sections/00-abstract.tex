@@ -17,8 +17,9 @@
   solution to about a volt.  Training the network does not reduce these
   errors at any size.  The FR4 boards' holes break the layered medium that
   the analytic part needs, and an extension with bound charge on the hole
-  walls was not accurate enough, so the model with FR4 uses a finite-volume
-  solution.  We use the solutions to trace electrons through the holes
+  walls was not accurate enough.  Nor were networks trained on top of the
+  solid-board basis, one per region, to restore the holes; the model with
+  FR4 uses a finite-volume solution.  We use the solutions to trace electrons through the holes
   (\laFrW\% reach the collection strips with FR4), to scan electrode voltages
   and the hole radius, and to measure how a weighting solution depends on
   its periodic cell.  We also discuss the choice of network and the compute

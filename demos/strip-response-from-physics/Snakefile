@@ -55,6 +55,9 @@ GEOMS = ["slots"] + [f"slice{k}" for k in range(NSLICE)] + ["nofr4", "fr4"]
 PROBS = ["drift", "u", "v", "w"]
 
 
+FS = config["fr4siren"]
+FR4SIREN = [f"{R}/fr4siren/{v}.json" for v in FS["variants"]]
+
 rule solve:
     input:
         script="scripts/solve.py",
@@ -131,6 +134,20 @@ rule convergence:
         "{ENV}; {PY} {input.script} {output} --device $(scripts/pickgpu.sh) > {log} 2>&1"
 
 
+rule gap_charge:
+    input:
+        sols=[f"{R}/sol/slots-drift.npz", f"{R}/sol/nofr4-drift.npz"],
+        script="scripts/gap_charge.py",
+    output:
+        f"{R}/gapcharge.json",
+    log:
+        f"{R}/gapcharge.log",
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {output} {input.sols} --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
 rule fd2d_check:
     input:
         sol=f"{R}/sol/slots-drift.npz",
@@ -205,7 +222,7 @@ rule param_run:
 rule experiments:
     input:
         SOLS, SIRENS, LANDS, SIZE, f"{R}/conv.json", f"{R}/sym.npz", f"{R}/param.json",
-        f"{R}/fr4basis.json"
+        f"{R}/fr4basis.json", FR4SIREN, f"{R}/fr4siren/reference.json", f"{R}/gapcharge.json"
 
 
 # ---------------------------------------------------------------------------
@@ -227,6 +244,7 @@ rule fig_concepts:
 rule fig_errors:
     input:
         SOLS, SIRENS, f"{R}/conv.json", f"{R}/fr4basis.json", f"{R}/fd2d_check.json",
+        FR4SIREN, f"{R}/fr4siren/reference.json", f"{R}/gapcharge.json",
         script="scripts/fig_errors.py",
     output:
         f"{FIGS}/errors.tex", f"{FIGS}/loss.pdf", f"{FIGS}/edge.pdf", f"{FIGS}/convergence.pdf",
@@ -300,6 +318,37 @@ rule fr4_basis:
         gpu=2,
     shell:
         "{ENV}; {PY} {input.script} {output} --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule fr4_siren:
+    input:
+        fv=f"{R}/sol/fr4-drift.npz",
+        script="scripts/fr4_siren.py",
+    output:
+        f"{R}/fr4siren/{{variant}}.json",
+    log:
+        f"{R}/fr4siren/{{variant}}.log",
+    params:
+        extra=lambda w: FS["variants"][w.variant],
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {R}/fr4siren/{wildcards.variant}.npz --fv {input.fv} "
+        "--lr {FS[lr]} --lr-final {FS[lr_final]} {params.extra} --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule fr4_reference:
+    input:
+        fv=f"{R}/sol/fr4-drift.npz",
+        script="scripts/fr4_reference.py",
+    output:
+        f"{R}/fr4siren/reference.json",
+    log:
+        f"{R}/fr4siren/reference.log",
+    resources:
+        gpu=2,
+    shell:
+        "{ENV}; {PY} {input.script} {input.fv} {output} --device $(scripts/pickgpu.sh) > {log} 2>&1"
 
 
 rule bench_run:

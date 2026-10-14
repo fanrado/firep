@@ -18,3 +18,11 @@ netsize:
 symmetry:
   wires2d: [21, 42, 84, 168]
   wires3d: [21, 42]
+fr4siren:                 # networks on the solid-board basis for the FR4 model
+  lr: 3.0e-4
+  lr_final: 1.0e-5
+  variants:               # name: extra arguments
+    multi: "--w-pde 10"
+    multi-pde1: "--w-pde 1"
+    single: "--w-pde 10 --single"
+    multi-long: "--w-pde 10 --steps 60000"

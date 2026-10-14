@@ -25,8 +25,8 @@ the sensing strip's unit potential.
 
 \paragraph{Why the copper error is the right measure.}  Let $\Phi_{\rm true}$
 be the exact solution and $\delta = \Phi - \Phi_{\rm true}$ the error.  If
-$\Phi$ satisfies the field equation exactly, as $\Bc$ does, then so does
-$\delta$, and $\delta$ takes its largest and smallest values on the boundary
+$\Phi$ satisfies the field equation exactly, as $\Bc$ does almost everywhere
+(see below), then so does $\delta$, and $\delta$ takes its largest and smallest values on the boundary
 of the domain (the maximum principle; it holds also for a piecewise-constant
 $\varepsilon$).  The boundary is the faces, where $\delta = 0$, and the
 copper, where $\delta = \Phi - g$; the periodic sides are not a boundary.
@@ -50,6 +50,62 @@ therefore lies within a grid spacing of an edge and is much larger than the
 RMS.  It controls the error in a thin layer around each edge; a little
 further away the error is of the size of the interior RMS.
 
+\paragraph{Charge in the gaps.}  $\Bc$ is a finite sum of Fourier modes and a
+linear ramp, each an exact solution, so it satisfies the field equation
+exactly everywhere between the copper planes.  But the planes themselves
+pass through the domain: off the copper, in the strip gaps and the holes,
+they are liquid argon.  There each sheet's density, a finite Fourier series,
+is zero at the grid nodes but not between them: the series rings next to
+every edge (Gibbs' phenomenon), the more so because the density there grows
+as $d^{-1/2}$.  That ringing is a spurious surface charge inside the domain,
+across which the normal field jumps, and Eq.~\eqref{eq:maxprinciple} does not
+account for it.  Neither does the network: its loss contains only the
+network's own Laplacian, so it cannot see a departure of $\Bc$ from the field
+equation, and a smooth network cannot represent a jump in the normal field in
+any case.
+
+Table~\ref{tab:gapcharge} measures this charge, by evaluating each density's
+Fourier series half-way between the nodes.  It alternates in sign from one
+half-node to the next, so its wavenumber is the grid's largest, $k = \pi/h$,
+and its potential, of order $\sigma_{\rm rms}/(2\varepsilon k)$ on the plane,
+falls by a factor $e$ every $h/\pi$ away from it: \gcTwoDecay\,$\mu$m in 2D
+and \gcThreeDecay\,$\mu$m in 3D.  Within a grid spacing of an edge the
+spurious charge is as large as the copper's own, and its potential on the
+plane reaches \gcTwoEdgeV\,V in 2D and \gcThreeEdgeV\,V in 3D, within the
+same thin layer around the edges where the off-grid copper error lies.  In
+the open holes, more than 0.2\,mm from copper, where electrons cross the
+planes, it is \gcTwoFar\% and \gcThreeFar\% of the copper's density, and its
+potential is \gcTwoFarV\,V (2D) and \gcThreeFarV\,V (3D) on the plane and
+\gcTwoFarVh\ and \gcThreeFarVh\,V one grid spacing away.  So
+Eq.~\eqref{eq:maxprinciple} holds everywhere except within a few grid
+spacings of the copper planes' gaps, where this grid-scale error adds to it;
+the comparisons with independent solvers (Sec.~\ref{sec:validation}), at
+probes more than 0.2\,mm from copper, see nothing beyond their own accuracy.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{distance from the nearest copper} \\
+\cmidrule(l){2-5}
+ & $< h$ & $h$--$4h$ & $4h$--0.2\,mm & $> 0.2$\,mm \\
+\midrule
+2D aligned, charge [\%]       & \gcTwoEdge & \gcTwoNear & \gcTwoMid & \gcTwoFar \\
+\quad potential on the plane [V] & \gcTwoEdgeV & \gcTwoNearV & \gcTwoMidV & \gcTwoFarV \\
+3D uniform, charge [\%]       & \gcThreeEdge & \gcThreeNear & \gcThreeMid & \gcThreeFar \\
+\quad potential on the plane [V] & \gcThreeEdgeV & \gcThreeNearV & \gcThreeMidV & \gcThreeFarV \\
+\bottomrule
+\end{tabular}
+\caption{The spurious charge of $\Bc$ in the gaps and holes of the copper
+  planes (drift problem; the largest over the four layers): RMS density
+  half-way between the nodes, in per cent of the RMS density on the copper
+  interior, and the estimate $\sigma_{\rm rms}/(2\varepsilon k)$, $k =
+  \pi/h$, of its potential on the plane.  The potential falls by $e$ every
+  $h/\pi$ away from the plane.  $h = 0.0025$\,mm in 2D and 0.025\,mm in 3D.}
+\label{tab:gapcharge}
+\end{table}
+
 \paragraph{With the network.}  $\Bc + \sigma\Nth\,4t(1-t)$ does not satisfy
 the field equation exactly, and the maximum principle then gives only a loose
 bound.  We therefore also report the RMS scaled Laplacian of the network term
@@ -68,7 +124,8 @@ Table~\ref{tab:errors} gives the error measures of $\Bc$ for each model and
 problem, and the change after training the network.  The phase-slice entries
 combine the 8 slices in quadrature (their maxima are the largest over the
 slices).  Table~\ref{tab:fv} gives the finite-volume solutions of the FR4
-model.
+model, and Sec.~\ref{sec:fr4net} what networks add to the analytic part
+there.
 
 \begin{table}[H]
 \centering
@@ -322,3 +379,130 @@ weighting problems.
     is shown.}
   \label{fig:loss}
 \end{figure}
+
+\subsection{The FR4 model with a network}
+\label{sec:fr4net}
+
+The finite-volume solution of the FR4 model has no network term.  To see
+whether a network can do for the FR4 boards what the analytic part cannot,
+we trained networks on top of the analytic part for \emph{solid} boards,
+whose layered Green's function makes it exact everywhere except that it fills
+the holes with FR4 (Sec.~\ref{sec:fr4}).  The network must then put the
+holes back.
+
+\paragraph{Three networks.}  The correction must let $\varepsilon\,\partial
+\Phi/\partial n$, not $\partial\Phi/\partial n$, be continuous across every
+board face and hole wall, so its normal derivative jumps there.  A single
+smooth network cannot do that.  We therefore use one network per region: A,
+the liquid argon outside the boards (with the face envelope); B, the board
+material; C, the hole interiors.  Each is a $128\times4$ SIREN with
+\fsNfeat\ periodic and layer features (wavelengths down to 1\,mm), scaled by
+$\sigma = \fsScale$\,V.  The loss has, besides the Laplace residual in each
+region and the copper error on both sides of every copper layer, two terms on
+every interface between regions $i$ and $j$:
+\begin{equation}
+  \Big\langle\Big(\frac{N_i - N_j}{\sigma}\Big)^2\Big\rangle, \qquad
+  \Big\langle\Big(\frac{\ell}{\varepsilon_{\rm LAr}\sigma}\big[\varepsilon_i\,\partial_n(\Bc + \sigma N_i)
+    - \varepsilon_j\,\partial_n(\Bc + \sigma N_j)\big]\Big)^2\Big\rangle ,
+\end{equation}
+continuity of the potential and of the normal flux, with $\partial_n$ the
+one-sided normal derivative and $\ell = 1$\,mm.  All terms are in the units
+of the correction ($\sigma$, $\ell$), not of the 14\,kV span: in the latter a
+correction tens of volts wrong costs almost nothing.  The interfaces are the
+board faces outside the copper (A--B, where $\Bc$ already satisfies the
+condition, and A--C across the hole caps) and the hole walls (B--C).  Points
+within \fsRim\,mm of a copper edge or of a wall's end are left out of the
+flux term: there the field is singular.  Adam with a learning rate decaying
+from $3\times10^{-4}$ to $10^{-5}$ and gradient clipping; at $10^{-3}$, as for
+the other models, the training diverged.  As a baseline, one network for all
+regions with the same loss.
+
+\paragraph{The reference.}  We compare with the finite-volume solution at
+300 probes in each of seven regions, more than 0.2\,mm from copper.  It
+changes by \fsRefCoarseBetween--\fsRefCoarseFrTwo\,V RMS between grid
+spacings of 0.1 and 0.05\,mm, so it is known to better than a volt.  The
+holes' effect, the difference between the finite-volume solutions with solid
+and with perforated boards, is 17--34\,V.
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{finite volumes} & \multicolumn{5}{c}{spectral, against finite volumes} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-8}
+ & holes' & $h$ & $\Bc$ & $+$1 & $+$3 & $+$3 & $+$3, 60k \\
+region & effect & change & solid & net & nets & ($w_{\rm pde} = 1$) & steps \\
+\midrule
+below W            & \fsRefSolidBelowW & \fsRefCoarseBelowW & \fsBasisBelowW & \fsSingleBelowW & \fsMultiBelowW & \fsMultiPdeOneBelowW & \fsMultiLongBelowW \\
+W--V board, holes  & \fsRefSolidHolesTwo & \fsRefCoarseHolesTwo & \fsBasisHolesTwo & \fsSingleHolesTwo & \fsMultiHolesTwo & \fsMultiPdeOneHolesTwo & \fsMultiLongHolesTwo \\
+W--V board, FR4    & \fsRefSolidFrTwo & \fsRefCoarseFrTwo & \fsBasisFrTwo & \fsSingleFrTwo & \fsMultiFrTwo & \fsMultiPdeOneFrTwo & \fsMultiLongFrTwo \\
+between boards     & \fsRefSolidBetween & \fsRefCoarseBetween & \fsBasisBetween & \fsSingleBetween & \fsMultiBetween & \fsMultiPdeOneBetween & \fsMultiLongBetween \\
+U--shield board, holes & \fsRefSolidHolesOne & \fsRefCoarseHolesOne & \fsBasisHolesOne & \fsSingleHolesOne & \fsMultiHolesOne & \fsMultiPdeOneHolesOne & \fsMultiLongHolesOne \\
+U--shield board, FR4   & \fsRefSolidFrOne & \fsRefCoarseFrOne & \fsBasisFrOne & \fsSingleFrOne & \fsMultiFrOne & \fsMultiPdeOneFrOne & \fsMultiLongFrOne \\
+above shield       & \fsRefSolidAbove & \fsRefCoarseAbove & \fsBasisAbove & \fsSingleAbove & \fsMultiAbove & \fsMultiPdeOneAbove & \fsMultiLongAbove \\
+\bottomrule
+\end{tabular}
+\caption{The FR4 model: RMS potential differences in volts at the probes of
+  each region.  ``holes' effect'': finite volumes with solid boards against
+  finite volumes with the holes.  ``$h$ change'': finite volumes at $h = 0.1$
+  against $0.05$\,mm.  The other columns compare with the finite-volume
+  solution ($h = 0.05$\,mm): the solid-board basis alone, with one network,
+  with three networks (Laplace weight 10 and 1), and with three networks
+  trained three times longer.}
+\label{tab:fr4net}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{flux mismatch} & \multicolumn{2}{c}{potential jump [V]} & copper, & \multicolumn{2}{c}{Laplacian} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){7-8}
+ & walls & faces & walls & faces & board side [V] & B & C \\
+\midrule
+$\Bc$ (solid) & \fsBasisWallFlux & \fsBasisFaceFlux & 0 & 0 & \fsBasisCu & 0 & 0 \\
+$+$1 network  & \fsSingleWallFlux & \fsSingleFaceFlux & 0 & 0 & \fsSingleCuB & \fsSinglePdeB & \fsSinglePdeC \\
+$+$3 networks & \fsMultiWallFlux & \fsMultiFaceFlux & \fsMultiWallJump & \fsMultiFaceJump & \fsMultiCuB & \fsMultiPdeB & \fsMultiPdeC \\
+$+$3, $w_{\rm pde} = 1$ & \fsMultiPdeOneWallFlux & \fsMultiPdeOneFaceFlux & \fsMultiPdeOneWallJump & \fsMultiPdeOneFaceJump & \fsMultiPdeOneCuB & \fsMultiPdeOnePdeB & \fsMultiPdeOnePdeC \\
+$+$3, 60k steps & \fsMultiLongWallFlux & \fsMultiLongFaceFlux & \fsMultiLongWallJump & \fsMultiLongFaceJump & \fsMultiLongCuB & \fsMultiLongPdeB & \fsMultiLongPdeC \\
+\bottomrule
+\end{tabular}
+\caption{How well each FR4 solution meets its conditions: RMS mismatch of the
+  normal flux $\varepsilon\,\partial_n\Phi$ (in $\varepsilon_{\rm LAr}$\,V/mm,
+  away from the rims) on the hole walls and on the board faces outside the
+  copper; RMS jump of the potential across them; RMS copper error on the
+  board side; RMS Laplacian of the network in the board material (B) and the
+  holes (C), in units of $\sigma/\ell^2 = 10$\,V/mm$^2$.  The copper error on
+  the liquid-argon side stays below \fsSingleCuA\,V.}
+\label{tab:fr4netres}
+\end{table}
+
+\paragraph{The networks do not put the holes back.}
+\begin{itemize}
+\item \emph{One network} changes nothing: it cannot have the kinks the
+  interfaces need, and the flux mismatch stays where the basis left it.
+\item \emph{Three networks} reduce the flux mismatch on the hole walls two-
+  to six-fold, but hardly on the board faces.  With the Laplace weight of 10
+  the error inside the board material falls from 16--17 to 12--14\,V; with a
+  weight of 1 it rises to 22--23\,V.  In the holes they gain at most a tenth,
+  or make it worse.  And they buy this by violating the other conditions:
+  their potentials differ across the interfaces by 3 to 15\,V, the
+  board-side copper is 3 to 4.5\,V off, and the networks are far from
+  harmonic in the boards (Laplacians of 16 to 64\,V/mm$^2$).  Training three times longer does not help: the run diverged once
+  and recovered, and ended no better.
+\item \emph{In the liquid argon} nothing changes.  There the holes' effect is
+  mostly an offset of the mean potential: \fsBasisAbove\,V, nearly uniform,
+  above the shield and 15\,V below W.  The holes change how much of each
+  layer's potential reaches through the perforated copper, so the whole
+  potential outside the anode shifts.  That offset is fixed by the balance
+  of flux over every hole of the cell, a global condition that the local
+  loss terms enforce only weakly; the networks never find it.
+\end{itemize}
+For the FR4 model, then, the network does not replace a missing analytic
+part.  The linear fit of $\Bc$ solves a global problem directly; a network
+trained on local residuals must discover the global solution through its
+gradients, and with interfaces whose conditions fight the Laplace term it
+does not.  The finite-volume solution remains the FR4 model's field.

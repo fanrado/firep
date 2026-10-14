@@ -9,6 +9,7 @@ RUNDIR/conv.json (convergence and validation).  Writes FIGDIR/errors.tex
 errors in mV; weighting errors in ppm of the sensing strip's potential.
 """
 import argparse
+import math
 import json
 import sys
 from pathlib import Path
@@ -129,6 +130,56 @@ def main():
             L += [macro(f"fb{tag}Copper", sig(row["copper_rms"], 2)), macro(f"fb{tag}Flux", sig(row["flux_rms"], 2))]
             vals = [row[k] for k in ("below W", "board 2 holes", "between boards", "board 1 holes", "above shield")]
             L += [macro(f"fb{tag}Lo", sig(min(vals), 2)), macro(f"fb{tag}Hi", sig(max(vals), 2))]
+
+    # spurious charge of B_c between the nodes in the gaps (gap_charge.py)
+    gc = rd / "gapcharge.json"
+    if gc.exists():
+        g = json.loads(gc.read_text())
+        BIN = ["Edge", "Near", "Mid", "Far"]
+        for model, tag in (("slots", "Two"), ("nofr4", "Three")):
+            lay = g[model]["layers"]
+            for k, b in enumerate(BIN):
+                fr = [l["bins"][k]["frac"] for l in lay.values()]
+                vp = [l["bins"][k]["v_plane"] for l in lay.values()]
+                vh = [l["bins"][k]["v_at_h"] for l in lay.values()]
+                L += [macro(f"gc{tag}{b}", sig(100 * max(fr))), macro(f"gc{tag}{b}V", sig(max(vp))),
+                      macro(f"gc{tag}{b}Vh", sig(max(vh)))]
+            L.append(macro(f"gc{tag}Decay", sig(g[model]["h"] / math.pi * 1e3)))
+
+    # networks on the solid-board basis for the FR4 model (fr4_siren.py)
+    fsd = rd / "fr4siren"
+    RT = {"below W": "BelowW", "board 2 holes": "HolesTwo", "board 2 FR4": "FrTwo", "between boards": "Between",
+          "board 1 holes": "HolesOne", "board 1 FR4": "FrOne", "above shield": "Above"}
+    VT = {"multi": "Multi", "multi-pde1": "MultiPdeOne", "single": "Single", "multi-long": "MultiLong"}
+    if (fsd / "reference.json").exists():
+        ref = json.loads((fsd / "reference.json").read_text())
+        for reg, t in RT.items():
+            L += [macro(f"fsRefCoarse{t}", sig(ref["coarse"][reg]["rms"])),
+                  macro(f"fsRefSolid{t}", sig(ref["solid"][reg]["rms"]))]
+    first = True
+    for v, t in VT.items():
+        f = fsd / f"{v}.json"
+        if not f.exists():
+            continue
+        j = json.loads(f.read_text())
+        if first:
+            for reg, rt in RT.items():
+                L.append(macro(f"fsBasis{rt}", sig(j["probes"][reg]["basis"])))
+            L += [macro("fsBasisWallFlux", sig(j["walls_basis"]["flux_rms"])),
+                  macro("fsBasisFaceFlux", sig(j["faces_basis"]["flux_rms"])),
+                  macro("fsBasisCu", sig(j["copper"]["basis"])), macro("fsRim", f"{j['rim']:g}"),
+                  macro("fsNfeat", str(j["nfeat"])), macro("fsScale", f"{j['scale']:g}")]
+            first = False
+        for reg, rt in RT.items():
+            L.append(macro(f"fs{t}{rt}", sig(j["probes"][reg]["full"])))
+        L += [macro(f"fs{t}WallFlux", sig(j["walls"]["flux_rms"])), macro(f"fs{t}FaceFlux", sig(j["faces"]["flux_rms"])),
+              macro(f"fs{t}WallJump", sig(j["walls"]["jump_rms"])), macro(f"fs{t}FaceJump", sig(j["faces"]["jump_rms"])),
+              macro(f"fs{t}CuA", sig(j["copper"]["above_or_below_A"])),
+              macro(f"fs{t}CuB", sig(j["copper"]["board_side_B"])),
+              macro(f"fs{t}Steps", f"{j['steps']:,}".replace(",", "\\,")),
+              macro(f"fs{t}Min", f"{j['wall_s'] / 60:.0f}"),
+              macro(f"fs{t}Nparam", f"{j['nparam']:,}".replace(",", "\\,"))]
+        L += [macro(f"fs{t}Pde{r}", sig(j["pde_rms_scaled"][r])) for r in "ABC"]
 
     # training curves
     fig, axs = plt.subplots(2, 2, figsize=(7.2, 5.2), sharex="col")

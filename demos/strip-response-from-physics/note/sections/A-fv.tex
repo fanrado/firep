@@ -1,0 +1,96 @@
+\section{The finite-volume method}
+\label{app:fv}
+
+The FR4 model's field, and the 3D references of Sec.~\ref{sec:validation},
+come from a finite-volume solver.  This appendix describes the method for a
+reader who knows finite differences, finite elements and boundary elements.
+
+\paragraph{The idea.}  Finite differences approximate the differential
+equation at each node.  Finite volumes approximate its integral form
+instead.  By Gauss's theorem, $\nabla\cdot(\varepsilon\nabla\Phi) = 0$ means
+that for every region $V$ free of charge
+\begin{equation}
+  \oint_{\partial V} \varepsilon\,\frac{\partial\Phi}{\partial n}\, dA = 0 :
+\end{equation}
+no net electric flux leaves it.  The method divides the domain into small
+\emph{control volumes}, one per unknown, and requires exactly that of each:
+the fluxes through its faces, each approximated from the unknowns on either
+side, sum to zero.
+
+\paragraph{The grid.}  The unknowns are the potentials $\Phi_P$ at the nodes
+$P$ of a rectangular grid: spacings $h_x$ and $h_z$ across, $\Delta y$
+varying in height.  Two families of boxes are built on it.
+\begin{itemize}
+\item \emph{Primary cells}, the boxes between eight neighbouring nodes, carry
+  the material: each has the permittivity at its centre, FR4 or liquid argon.
+\item \emph{Control volumes}, one around each node, extend half-way to its
+  six neighbours.  Each straddles the eight primary cells that meet at its
+  node, and each of its six faces cuts through four of them.
+\end{itemize}
+
+\paragraph{The equations.}  The flux from node $P$ to its neighbour $Q$, a
+distance $\Delta_{PQ}$ away, through the face $A_{PQ}$ of $P$'s control
+volume is approximated as
+\begin{equation}
+  F_{PQ} = \bar\varepsilon_{PQ}\, A_{PQ}\, \frac{\Phi_Q - \Phi_P}{\Delta_{PQ}} ,
+\end{equation}
+with $A_{PQ}$ the face's area and $\bar\varepsilon_{PQ}$ the area-weighted
+mean permittivity of the four primary cells it cuts.  Every free node then
+contributes one linear equation, $\sum_Q F_{PQ} = 0$ over its six
+neighbours.  Nodes inside copper and on the two faces are fixed at their
+potentials (Dirichlet conditions), as in finite differences.
+\begin{itemize}
+\item \emph{In a uniform medium on a uniform grid} the equation is the
+  familiar seven-point finite-difference Laplacian.  The two methods differ
+  only where the medium or the spacing varies.
+\item \emph{The dielectric interfaces need no special treatment.}  The flux
+  that leaves $P$ through a face is, by construction, the flux that enters
+  $Q$, so the discrete equations conserve flux exactly, cell by cell.
+  Continuity of $\Phi$ and of $\varepsilon\,\partial\Phi/\partial n$ across
+  a board face or a hole wall is what that conservation means, and the
+  jump in $\partial\Phi/\partial n$ emerges by itself.  A finite-difference
+  form of $\nabla\cdot(\varepsilon\nabla\Phi)$ would have to differentiate
+  a discontinuous $\varepsilon$ or treat each interface explicitly.
+\item \emph{The matrix is symmetric} ($F_{PQ} = -F_{QP}$ with the same
+  coefficient) and, with the fixed nodes moved to the right-hand side,
+  positive definite, so it can be solved by conjugate gradients.
+\end{itemize}
+
+\paragraph{Relation to the other methods.}  Like finite elements, finite
+volumes start from an integral statement of the equation, and on some meshes
+(linear elements on triangles, with suitably chosen control volumes) the two
+give the same equations.  But finite volumes need no basis functions or
+quadrature, only face fluxes, and conserve flux locally by construction.
+Boundary elements, like the analytic part of this note, discretise only the
+conductors and need the Green's function of the medium.  For boards with holes
+none is known in closed form (Sec.~\ref{sec:fr4}), which is why a volume
+method is used for them.
+
+\paragraph{Accuracy.}  Where the solution is smooth the method is second
+order in the spacing.  Two features of this problem limit it.
+\begin{itemize}
+\item \emph{Copper edges.}  A copper node is fixed if it lies inside the
+  copper, so each edge is placed only to within half a spacing.  Near a thin
+  conductor's edge the potential varies as $\sqrt d$, and the error there
+  falls only as about $\sqrt h$; it spreads, attenuated, into the volume
+  (Sec.~\ref{sec:validation}).
+\item \emph{Hole walls.}  A cell is FR4 or liquid argon according to its
+  centre, so each round hole wall becomes a staircase of cell faces at the
+  resolution $h$.
+\end{itemize}
+Table~\ref{tab:fr4net} shows the result: between $h = 0.1$ and 0.05\,mm the
+FR4 drift potential changes by less than a volt at probes more than 0.2\,mm
+from copper.
+
+\paragraph{The solver.}  The cell of Sec.~\ref{sec:cells} is periodic
+across, with the frame rotated for the U and V weighting cells so that the
+sensing strips run along a grid axis.  In height the spacing is $h$ from the
+grounded face to 20\,mm, so that all four layers lie on grid planes, and then
+grows by 6\% per plane, up to 4\,mm, to the cathode.  At $h = 0.05$\,mm the
+drift cell has $306 \times 177$ nodes across and 717 planes: $3.9\times10^7$
+unknowns.  The matrix is never formed.  The operator is applied as a
+seven-point stencil with precomputed face coefficients, and the system is
+solved by conjugate gradients preconditioned by the inverse diagonal, on the
+GPU (Table~\ref{tab:fv}).  The number of iterations grows as about $1/h$.
+For tracing electrons, the field at the nodes is taken by centred differences
+of the potential and interpolated trilinearly between them.

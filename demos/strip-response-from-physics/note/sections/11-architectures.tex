@@ -93,7 +93,12 @@ known:
 Each is a substantial development.  A network does not escape the
 difficulty, because the normal derivative jumps by the permittivity ratio
 ($4.4/1.505 \approx 2.9$) across every hole wall.  One smooth network cannot
-represent that jump; two networks joined at the wall can (domain
-decomposition), at the cost of resolving every wall.  A finite-volume solver
-handles all of this without special treatment, at the cost of resolution.
-That is why the FR4 model uses one.
+represent that jump; separate networks joined at the walls can (domain
+decomposition).  We tried both on top of the solid-board basis
+(Sec.~\ref{sec:fr4net}).  One network changed nothing.  Three networks, one
+per region, reduced the wall's flux mismatch but at the price of potential
+jumps of several volts across the interfaces and Laplacians far from zero,
+and they did not recover the holes' effect on the potential, which is 17 to
+34\,V and largely a global offset outside the anode.  A finite-volume
+solver handles all of this without special treatment, at the cost of
+resolution.  That is why the FR4 model uses one.
