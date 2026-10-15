@@ -20,7 +20,9 @@
   walls was not accurate enough.  Nor were networks trained on top of the
   solid-board basis, one per region, to restore the holes; the model with
   FR4 uses a finite-volume solution.  We use the solutions to trace electrons through the holes
-  (\laFrW\% reach the collection strips with FR4), to scan electrode voltages
+  (\laFrW\% reach the collection strips with FR4), to compute the equilibrium
+  in which the insulating boards have charged up until no electron ends on
+  them, to scan electrode voltages
   and the hole radius, and to measure how a weighting solution depends on
   its periodic cell.  We also discuss the choice of network and the compute
   cost on CPUs and a GPU.

@@ -1,0 +1,277 @@
+\section{Application: a CRP with a low W voltage, and the drift field}
+\label{sec:crp2}
+
+\subsection{The questions}
+
+The method of this note is now applied to two conditions met in PDVD.
+\begin{itemize}
+\item \emph{A W plane at low voltage.}  The liquid argon level once fell
+  below the top charge-readout planes (CRPs) while they were biased.  After
+  the argon was replenished, the supply of the W plane of one CRP (CRP2, in
+  the online numbering) drew a high current.  For a time it held only 10\,V,
+  and some days later 100\,V, against the nominal $V_W = 1000$\,V.  The other
+  planes of CRP2, and the neighbouring CRP3, were unaffected.
+\item \emph{The drift field.}  Data were also taken with drift fields of 450
+  and 733\,V/cm as well as the nominal 500\,V/cm.
+\end{itemize}
+For each condition we compute the transparency of the anode (where the
+electrons end) and the field responses of the three views.  These are the
+inputs to a later fit of the CRP2 W voltage to the data.  The other
+electrodes keep their nominal biases (Table~\ref{tab:design}); whether the
+anode biases were also changed in the runs at other drift fields remains to
+be checked.
+
+\subsection{Method}
+
+\paragraph{Superposition.}  The drift potential is linear in the potentials
+of the four layers and of the cathode (the lower face is grounded):
+\begin{equation}
+  V = \sum_{P} V_P\, \Phi_P + V_{\rm cathode}\, \Phi_{\rm cathode},
+\end{equation}
+where $\Phi_P$ is the solution with layer $P$ at 1\,V and every other
+conductor and both faces at 0, and $\Phi_{\rm cathode}$ the solution with the
+cathode at 1\,V and all copper at 0.  The five unit solutions are computed
+once per model; any $V_W$ and drift field is then a sum, with no new solve.
+The cathode potential for a drift field $E$ is $V_{\rm shield} - E\,(y_{\rm
+hi} - y_{\rm shield})$, as for the nominal field.  We use both 3D models: the
+uniform model, whose unit solutions are fits of $\Bc$ (without a network,
+which adds nothing; Sec.~\ref{sec:errors}), and the FR4 model, whose unit
+solutions are finite-volume solutions.  The weighting potentials depend only
+on the geometry and are those of Sec.~\ref{sec:errors}.
+
+\paragraph{Electrons and responses.}  Electrons start at $y = 100$\,mm on a
+regular grid of $72\times40$ points over the drift cell, one drift path per
+point, and are followed until they end (Sec.~\ref{sec:landing}).  For each
+view, the strip an electron starts over is strip 0; the charge it induces on
+strip $k$, $|k| \le 6$, is the electron charge times the change of that
+strip's weighting potential along the path.  The weighting potential of
+strip $k$ is that of the sensing strip translated by $k$ strips; for U and V
+the translation includes a shift along the strip, $A/2$ for an odd $k$,
+because one U or V pitch across the strips is not a period of the hole
+lattice.  An electron that lands on copper ends with exactly one unit of
+induced charge on the strip it lands on.  The currents, on a 0.1\,$\mu$s
+grid, are averaged over the electrons in each of ten bins of impact position
+across the pitch of strip 0 and, for the impact-averaged responses, over all
+electrons, wherever they end.
+
+\paragraph{What is left out.}  The fields are those of uncharged boards.
+Electrons that end on a hole wall charge it, and in operation that charge
+changes the field near the walls; with many electrons ending there, as at a
+low $V_W$, the steady state may differ from what is computed here.  The
+responses are field responses, before the electronics.
+
+\subsection{Transparency}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{crp2-transparency}
+  \caption{Where electrons from $y = 100$\,mm end, against $V_W$, for the
+    three drift fields.  Top: uncharged boards (on W, on V, on FR4).  Bottom:
+    boards charged up (Sec.~\ref{sec:charge}; on W, on V, on U).  Solid: the
+    FR4 model; dashed: uniform permittivity.  The other electrodes are at
+    their nominal biases.}
+  \label{fig:crp2transparency}
+\end{figure}
+
+Figure~\ref{fig:crp2transparency} and Table~\ref{tab:crp2} give the
+fractions.
+\begin{itemize}
+\item \emph{The W voltage.}  At 500\,V/cm with the FR4 boards, W collects
+  \crFrThousandFiveHundredW\% of the electrons at the nominal 1000\,V,
+  \crFrHundredFiveHundredW\% at 100\,V and \crFrTenFiveHundredW\% at 10\,V.  The rest end on the V strips and on the
+  walls of the holes in the lower board: at 100\,V, \crFrHundredFiveHundredV\%
+  and \crFrHundredFiveHundredWall\%; at 10\,V, \crFrTenFiveHundredV\% and
+  \crFrTenFiveHundredWall\%.  Collection on W rises steeply with
+  $V_W$, from about 50\% at 300\,V to 99\% at 800\,V.
+\item \emph{The drift field.}  At 733\,V/cm, with nominal biases, only
+  \crFrThousandSevenThreeThreeW\% reach W and \crFrThousandSevenThreeThreeU\%
+  end on the U strips.  With these biases the field between U and V is
+  500\,V over 10\,mm, the same as the nominal drift field.  A stronger drift
+  field brings more flux through the shield's holes than the U--V gap
+  carries on, and the excess field lines, with the electrons that follow
+  them, end on the underside of the U strips.  At 450\,V/cm the anode is a
+  little more transparent than at 500\,V/cm.  The U strips should show
+  unipolar, collection-like signals at 733\,V/cm unless the anode biases were
+  raised with the field.
+\item \emph{The two models} agree on these trends; the FR4 boards send a few
+  per cent more electrons to the hole walls.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{crp2-maps}
+  \caption{Where the electron from each start point ends, over the drift
+    cell (FR4 model, 500\,V/cm), for $V_W$ = 1000, 100 and 10\,V, with
+    uncharged (top) and charged-up boards (bottom).  Each start point is one
+    drift path.}
+  \label{fig:crp2maps}
+\end{figure}
+
+\paragraph{By drift path.}  Figure~\ref{fig:crp2maps} shows the fate of
+each drift path.  At the nominal voltage nearly every path reaches W; the few
+that do not start over particular points of the hole pattern and end on a
+hole wall.  At 100\,V, W collects only the paths that come down near the axes
+of the holes; around them is a ring of paths that end on the hole walls, and
+the paths that arrive between the holes end on V.  At 10\,V even the paths
+along the hole axes mostly end on the walls or on V.
+
+\subsection{Responses}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{crp2-resp-vw}
+  \caption{Impact-averaged field responses for $V_W$ = 1000, 100 and 10\,V
+    (FR4 model, 500\,V/cm): the strip the electron starts over (top) and the
+    mean of its two neighbours (bottom), for each view.  Time from the start
+    at $y = 100$\,mm.}
+  \label{fig:crp2respvw}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{crp2-resp-e}
+  \caption{As Fig.~\ref{fig:crp2respvw} at the nominal $V_W$ for the three
+    drift fields, with time from each case's median arrival on W.}
+  \label{fig:crp2respe}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lrrrrrrrrrrrrr@{}}
+\toprule
+ & & & \multicolumn{4}{c}{electrons ending on [\%]} & \multicolumn{3}{c}{charge, strip 0 [e]} & \multicolumn{3}{c}{peak, strip 0 [e/$\mu$s]} & \\
+\cmidrule(lr){4-7}\cmidrule(lr){8-10}\cmidrule(lr){11-13}
+model & $V_W$ & $E$ & W & V & U & wall & W & V & U & W & V$^-$ & U$^+$ & $t_W$ [$\mu$s] \\
+\midrule
+\crRows
+\bottomrule
+\end{tabular}
+\caption{Transparency and responses for each case: $V_W$ in volts, $E$ in
+  V/cm.  The charge is the integral of the impact-averaged current of strip
+  0 of each view (one unit when every electron is collected by it); the
+  peaks are the largest W current, the most negative V current and the
+  largest U current; $t_W$ is the median time from $y = 100$\,mm to W.}
+\label{tab:crp2}
+\end{table}
+
+\paragraph{The W voltage} (Fig.~\ref{fig:crp2respvw}).
+\begin{itemize}
+\item \emph{W.}  The collection peak falls from \crFrThousandFiveHundredPw\
+  to \crFrHundredFiveHundredPw\,e/$\mu$s at 100\,V and
+  \crFrTenFiveHundredPw\ at 10\,V, and it broadens: the electrons that still
+  reach W arrive later and more slowly.  The integrated charge on the W strip
+  is \crFrHundredFiveHundredQw\,e at 100\,V, more than the
+  \crFrHundredFiveHundredW\% of electrons it collects: the electrons that end
+  on the lower board's hole walls stop close to W and leave a net induced
+  charge on it.
+\item \emph{V} changes from an induction to a partly collection signal: its
+  integrated charge rises from zero to \crFrHundredFiveHundredQv\,e at 100\,V
+  and \crFrTenFiveHundredQv\,e at 10\,V, and its negative lobe all but
+  disappears.
+\item \emph{U}, above the lower board, does not change.
+\end{itemize}
+The V signal's integral and the W peak are both steep functions of $V_W$,
+which makes the W voltage of CRP2 measurable from its signals.
+
+\paragraph{The drift field} (Fig.~\ref{fig:crp2respe}).  The drift speed
+changes the arrival time from $y = 100$\,mm (\crFrThousandFourFiftyTw,
+\crFrThousandFiveHundredTw\ and \crFrThousandSevenThreeThreeTw\,$\mu$s at
+450, 500 and 733\,V/cm) and the time scale of the induction signals in
+the drift region above the anode.  Close to the anode the shapes change
+little at 450\,V/cm.  At 733\,V/cm the loss to U lowers the W charge to
+\crFrThousandSevenThreeThreeQw\,e and gives U a net charge of
+\crFrThousandSevenThreeThreeQu\,e.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{crp2-resp-impact}
+  \caption{The W collection strip's response by impact position across it
+    (from the strip centre outward), FR4 model, 500\,V/cm, for $V_W$ =
+    1000, 100 and 10\,V.}
+  \label{fig:crp2impact}
+\end{figure}
+
+\paragraph{By impact position} (Fig.~\ref{fig:crp2impact}).  At the nominal
+voltage every impact position gives a collection pulse, shortest near the
+strip's edges.  At 100\,V the response depends on the impact position more
+strongly; at 10\,V the W strip's signal is small and long, from the few
+electrons it collects and those that pass it or stop near it.
+
+\subsection{With the boards charged up}
+\label{sec:crp2charged}
+
+Section~\ref{sec:charge} describes the charged-up equilibrium of the boards.
+At a low $V_W$ a third or more of the electrons end on FR4 when it is
+uncharged, so for CRP2 the charged state matters most.
+\begin{itemize}
+\item \emph{Where electrons go} (Fig.~\ref{fig:crp2transparency}, bottom, and
+  Table~\ref{tab:crp2charged}).  Once charged, the boards take essentially no
+  electrons, and those that went to the walls are shared between W and V.  W
+  collects \ccrFrHundredFiveHundredW\% at 100\,V and
+  \ccrFrTenFiveHundredW\% at 10\,V (against \crFrHundredFiveHundredW\% and
+  \crFrTenFiveHundredW\% uncharged), and V \ccrFrHundredFiveHundredV\% and
+  \ccrFrTenFiveHundredV\%.  W collects 99\% from $V_W \approx \csCWnine$\,V
+  on, instead of about 1000\,V.  The two models agree to within two points.
+\item \emph{By drift path} (Fig.~\ref{fig:crp2maps}, bottom).  The rings of
+  paths that ended on the walls now end on W on their inner side and on V on
+  their outer side; the paths that reach W still come down near the hole
+  axes, in wider spots.
+\item \emph{Responses.}  With no electrons stranded near W, the integrated
+  charge on the W strip equals the fraction it collects: \ccrFrHundredFiveHundredQw\,e
+  at 100\,V (against \crFrHundredFiveHundredQw\,e uncharged, which included
+  the induction of the stranded electrons).  V turns further into a
+  collection signal: \ccrFrHundredFiveHundredQv\,e at 100\,V and
+  \ccrFrTenFiveHundredQv\,e at 10\,V, with its negative lobe nearly gone.
+\item \emph{The drift field.}  The loss to U at 733\,V/cm is not changed by
+  the charge: \ccrFrThousandSevenThreeThreeU\% of the electrons end on U at
+  the nominal $V_W$.  U is copper; its collection is not an effect of the
+  boards.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lrrrrrrrrrrrrr@{}}
+\toprule
+ & & & \multicolumn{4}{c}{electrons ending on [\%]} & \multicolumn{3}{c}{charge, strip 0 [e]} & \multicolumn{3}{c}{peak, strip 0 [e/$\mu$s]} & \\
+\cmidrule(lr){4-7}\cmidrule(lr){8-10}\cmidrule(lr){11-13}
+model & $V_W$ & $E$ & W & V & U & wall & W & V & U & W & V$^-$ & U$^+$ & $t_W$ [$\mu$s] \\
+\midrule
+\crRowsCharged
+\bottomrule
+\end{tabular}
+\caption{As Table~\ref{tab:crp2} with the boards charged up.  The drift
+  fields are on the 0.1\,mm grid of the charge-up, which lowers the W peak
+  by about 15\% against the 0.05\,mm grid at the nominal voltages.}
+\label{tab:crp2charged}
+\end{table}
+
+\paragraph{History.}  CRP2 ran at the nominal voltages before its W voltage
+fell, and charge is not removed when voltages change.  Starting from the
+charged-up state of nominal operation, a further equilibrium at 10\,V has W
+collecting \chHistTenW\% and V \chHistTenV\%, and then at 100\,V W
+\chHistHundredW\% and V \chHistHundredV\%: much less on W than from
+uncharged boards (\ccrFrHundredFiveHundredW\% at 100\,V).  The charge of the
+nominal state repels electrons from the rims of the W holes, where it was
+deposited.  This result is provisional: on the 0.1\,mm grid much of the
+nominal state's charge sits on the staircase steps of the hole rims, an
+artifact of the grid (uncharged, \chBeforeThousand\% of the electrons reach
+the board on that grid at the nominal voltages, against \crFrThousandFiveHundredWall\%
+on the 0.05\,mm grid).  It shows, however, that the state of CRP2 depends on
+its history, and that the history should be followed when the voltages are
+known.
+
+\subsection{Next steps}
+
+\begin{itemize}
+\item Convolve the responses with the electronics response and compare with
+  the CRP2 and CRP3 data, and with the data at the three drift fields.
+\item Fit $V_W$ of CRP2 to its data (Phase 2), using the steep dependence
+  of the V and W signals on it.  The superposition makes a fine scan of $V_W$
+  cheap.
+\item Follow the charging through the actual history of CRP2's voltages on
+  a finer grid, and assess whether FR4 in liquid argon holds its charge.
+\end{itemize}

@@ -24,6 +24,7 @@ def main():
     ap.add_argument("landdir")
     ap.add_argument("figdir")
     ap.add_argument("--slices", type=int, default=8)
+    ap.add_argument("--charged", default=None, help="chargeup.py outputs (charged boards)")
     a = ap.parse_args()
     d, out = Path(a.landdir), Path(a.figdir)
     data = {}
@@ -31,6 +32,14 @@ def main():
         z = np.load(d / f"{g}.npz", allow_pickle=True)
         data[g] = [z]
     data["slice"] = [np.load(d / f"slice{k}.npz", allow_pickle=True) for k in range(a.slices)]
+    charged = {}
+    if a.charged:
+        cd = Path(a.charged)
+        files = {"slots": ["slots.npz"], "slice": [f"slice{k}.npz" for k in range(a.slices)],
+                 "nofr4": ["nofr4-vw1000-e500.npz"], "fr4": ["fr4-vw1000-e500.npz"]}
+        for g, fs in files.items():
+            if all((cd / f).exists() for f in fs):
+                charged[g] = [np.load(cd / f, allow_pickle=True) for f in fs]
     L = []
     fig, axs = plt.subplots(1, 2, figsize=(7.2, 2.8))
     for i, g in enumerate(("slots", "slice", "nofr4", "fr4")):
@@ -44,13 +53,31 @@ def main():
         q = np.quantile(times[w], [0.05, 0.5, 0.95])
         L += [macro(f"la{NAME[g]}TimeMed", f"{q[1]:.1f}"), macro(f"la{NAME[g]}TimeSpread", f"{q[2] - q[0]:.2f}"),
               macro(f"la{NAME[g]}N", str(n))]
-        axs[0].bar(i, 100 - fr["w"], color=COL[g], width=0.6)
-        axs[0].text(i, 100 - fr["w"], f"{100 - fr['w']:.2f}%", ha="center", va="bottom", fontsize=7, color=INK)
+        wd = 0.38 if charged else 0.6
+        axs[0].bar(i - (0.2 if charged else 0), 100 - fr["w"], color=COL[g], width=wd)
+        axs[0].text(i - (0.2 if charged else 0), 100 - fr["w"], f"{100 - fr['w']:.2f}", ha="center", va="bottom",
+                    fontsize=6, color=INK)
+        if g in charged:
+            lc = np.concatenate([z["label"] for z in charged[g]])
+            lb = np.concatenate([z["label_before"] for z in charged[g]])
+            tc = np.concatenate([z["time"] for z in charged[g]])
+            for tag, lab_ in (("C", lc), ("CB", lb)):
+                for k in ("w", "v", "u", "shield", "fr4", "stalled"):
+                    L.append(macro(f"la{tag}{NAME[g]}{'Board' if k == 'fr4' else k.capitalize()}",
+                                   f"{100 * np.mean(lab_ == k):.2f}"))
+            fc = 100 * np.mean(lc == "w")
+            axs[0].bar(i + 0.2, 100 - fc, color=COL[g], width=wd, alpha=0.45, hatch="////", edgecolor=COL[g], lw=0)
+            axs[0].text(i + 0.2, 100 - fc, f"{100 - fc:.2f}", ha="center", va="bottom", fontsize=6, color=INK)
+            wc = lc == "w"
+            if wc.any():
+                qc = np.quantile(tc[wc], [0.05, 0.5, 0.95])
+                L += [macro(f"laC{NAME[g]}TimeMed", f"{qc[1]:.1f}"), macro(f"laC{NAME[g]}TimeSpread", f"{qc[2] - qc[0]:.2f}")]
         tt = times[w] - np.median(times[w])
         axs[1].hist(tt, bins=np.linspace(-1.0, 2.0, 61), histtype="step", color=COL[g], label=LAB[g], density=True)
     axs[0].set_xticks(range(4), [LAB[g] for g in ("slots", "slice", "nofr4", "fr4")], fontsize=7)
     axs[0].set_ylabel("electrons not reaching W [%]")
-    axs[0].set_title("from $y$ = 100 mm", fontsize=8.5, color=INK)
+    axs[0].set_title("from $y$ = 100 mm" + (" (hatched: boards charged up)" if charged else ""), fontsize=8.5,
+                     color=INK)
     axs[1].set_xlabel("transit time to W minus the median [$\\mu$s]")
     axs[1].set_ylabel("density")
     axs[1].legend(fontsize=6.5)

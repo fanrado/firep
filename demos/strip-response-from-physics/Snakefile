@@ -58,6 +58,20 @@ PROBS = ["drift", "u", "v", "w"]
 FS = config["fr4siren"]
 FR4SIREN = [f"{R}/fr4siren/{v}.json" for v in FS["variants"]]
 
+C2 = config["crp2"]
+CRP2_CASES = [f"{R}/crp2/{m}-vw{vw}-e{e}.json" for m in C2["models"] for vw in C2["vw"] for e in C2["efield"]]
+CRP2_SCANS = [f"{R}/crp2/scan-{m}-e{e}.json" for m in C2["models"] for e in C2["efield"]]
+
+CH = config["charge"]
+MED = {"fr4": "fr4", "nofr4": "lar"}
+CH_CASES = [f"{R}/charge/{m}-vw{vw}-e{e}.npz" for m in ("fr4", "nofr4") for vw in C2["vw"] for e in C2["efield"]]
+CH_HIST = [f"{R}/charge/fr4-hist-vw{v}.npz" for v in (10, 100)]
+CH_2D = [f"{R}/charge/slots.npz"] + [f"{R}/charge/slice{k}.npz" for k in range(NSLICE)]
+CH_SCAN = ([f"{R}/charge/scan/{m}-e{e}-vw{v}.json" for m, es in CH["scan_media"].items() for e in es
+            for v in CH["scan_vw"]] + [f"{R}/charge/scan/lar-e500-vv{v}.json" for v in CH["scan_vv"]]
+           + [f"{R}/charge/scan/lar-e500-r{r}.json" for r in CH["scan_r"]])
+CH_RESP = [f"{R}/crp2/charged-{m}-vw{vw}-e{e}.json" for m in ("fr4", "nofr4") for vw in C2["vw"] for e in C2["efield"]]
+
 rule solve:
     input:
         script="scripts/solve.py",
@@ -266,12 +280,12 @@ rule fig_netsize:
 
 rule fig_landing:
     input:
-        LANDS,
+        LANDS, CH_2D, f"{R}/charge/fr4-vw1000-e500.npz", f"{R}/charge/nofr4-vw1000-e500.npz",
         script="scripts/fig_landing.py",
     output:
         f"{FIGS}/landing.tex", f"{FIGS}/landing.pdf", f"{FIGS}/paths.pdf",
     shell:
-        "{ENV}; {PY} {input.script} {R}/land {FIGS} --slices {NSLICE}"
+        "{ENV}; {PY} {input.script} {R}/land {FIGS} --slices {NSLICE} --charged {R}/charge"
 
 
 rule fig_symmetry:
@@ -286,15 +300,27 @@ rule fig_symmetry:
 
 rule fig_param:
     input:
-        f"{R}/param.json",
+        f"{R}/param.json", [f for f in CH_SCAN if "/lar-" in f],
         script="scripts/fig_param.py",
     output:
         f"{FIGS}/param.tex", f"{FIGS}/param.pdf",
     shell:
-        "{ENV}; {PY} {input.script} {R}/param.json {FIGS}"
+        "{ENV}; {PY} {input.script} {R}/param.json {FIGS} --charged {R}/charge/scan"
 
 
-FIGTEX = [f"{FIGS}/{n}.tex" for n in ("concepts", "errors", "netsize", "landing", "symmetry", "param", "bench")]
+rule fig_crp2:
+    input:
+        CRP2_CASES, CRP2_SCANS, CH_RESP, CH_HIST, [f for f in CH_SCAN if "-vw" in f],
+        script="scripts/fig_crp2.py",
+    output:
+        f"{FIGS}/crp2.tex", f"{FIGS}/crp2-transparency.pdf", f"{FIGS}/crp2-maps.pdf",
+        f"{FIGS}/crp2-resp-vw.pdf", f"{FIGS}/crp2-resp-e.pdf", f"{FIGS}/crp2-resp-impact.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {R} {FIGS}"
+
+
+FIGTEX = [f"{FIGS}/{n}.tex" for n in ("concepts", "errors", "netsize", "landing", "symmetry", "param", "bench",
+                                      "crp2")]
 
 rule note:
     input:
@@ -349,6 +375,159 @@ rule fr4_reference:
         gpu=2,
     shell:
         "{ENV}; {PY} {input.script} {input.fv} {output} --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule crp2_units:
+    input:
+        script="scripts/crp2_units.py",
+    output:
+        f"{R}/crp2/units-{{model}}.npz",
+    log:
+        f"{R}/crp2/units-{{model}}.log",
+    resources:
+        gpu=2,
+    shell:
+        "{ENV}; {PY} {input.script} {wildcards.model} {output} --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule crp2_case:
+    input:
+        units=f"{R}/crp2/units-{{model}}.npz",
+        weights=lambda w: [f"{R}/sol/{w.model}-{v}.npz" for v in "uvw"],
+        script="scripts/crp2_case.py",
+    output:
+        f"{R}/crp2/{{model}}-vw{{vw}}-e{{e}}.json",
+    log:
+        f"{R}/crp2/{{model}}-vw{{vw}}-e{{e}}.log",
+    params:
+        efield=lambda w: float(w.e) / 10.0,
+    resources:
+        gpu=2,
+    shell:
+        "{ENV}; {PY} {input.script} {wildcards.model} {input.units} {R}/crp2/{wildcards.model}-vw{wildcards.vw}-e{wildcards.e}.npz "
+        "--vw {wildcards.vw} --efield {params.efield} --grid {C2[grid]} --kmax {C2[kmax]} "
+        "--device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule crp2_scan:
+    input:
+        units=f"{R}/crp2/units-{{model}}.npz",
+        script="scripts/crp2_case.py",
+    output:
+        f"{R}/crp2/scan-{{model}}-e{{e}}.json",
+    log:
+        f"{R}/crp2/scan-{{model}}-e{{e}}.log",
+    params:
+        efield=lambda w: float(w.e) / 10.0,
+        scan=",".join(str(v) for v in C2["scan_vw"]),
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {wildcards.model} {input.units} {output} --scan {params.scan} "
+        "--efield {params.efield} --grid {C2[scan_grid]} --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule crp2:
+    input:
+        CRP2_CASES, CRP2_SCANS
+
+
+rule chargeup_case:
+    input:
+        script="scripts/chargeup.py",
+    wildcard_constraints:
+        model="fr4|nofr4",
+    output:
+        f"{R}/charge/{{model}}-vw{{vw}}-e{{e}}.npz",
+    log:
+        f"{R}/charge/{{model}}-vw{{vw}}-e{{e}}.log",
+    params:
+        medium=lambda w: MED[w.model],
+        efield=lambda w: float(w.e) / 10.0,
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {output} --medium {params.medium} --h {CH[h]} --vw {wildcards.vw} "
+        "--efield {params.efield} --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule chargeup_history:
+    # the CRP2 sequence: nominal operation, then 10 V, then 100 V, the charge kept throughout
+    input:
+        prev=lambda w: f"{R}/charge/fr4-vw1000-e500.npz" if w.v == "10" else f"{R}/charge/fr4-hist-vw10.npz",
+        script="scripts/chargeup.py",
+    output:
+        f"{R}/charge/fr4-hist-vw{{v}}.npz",
+    log:
+        f"{R}/charge/fr4-hist-vw{{v}}.log",
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {output} --medium fr4 --h {CH[h]} --vw {wildcards.v} --initial {input.prev} "
+        "--device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule chargeup_2d:
+    input:
+        script="scripts/chargeup.py",
+    output:
+        f"{R}/charge/{{geom}}.npz",
+    log:
+        f"{R}/charge/{{geom}}.log",
+    wildcard_constraints:
+        geom=r"slots|slice\d+",
+    params:
+        args=lambda w: "--geom slots" if w.geom == "slots" else
+        f"--geom slice --z0 {z0_of(w.geom)}",
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {output} {params.args} --medium lar --h {CH[h_2d]} --grid 4000,1 "
+        "--device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule chargeup_scan:
+    input:
+        script="scripts/chargeup.py",
+    output:
+        f"{R}/charge/scan/{{medium}}-e{{e}}-{{par}}{{val}}.json",
+    log:
+        f"{R}/charge/scan/{{medium}}-e{{e}}-{{par}}{{val}}.log",
+    wildcard_constraints:
+        par="vw|vv|r",
+    params:
+        efield=lambda w: float(w.e) / 10.0,
+        opt=lambda w: {"vw": "--vw", "vv": "--vv", "r": "--radius"}[w.par],
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {R}/charge/scan/{wildcards.medium}-e{wildcards.e}-{wildcards.par}{wildcards.val}.npz "
+        "--medium {wildcards.medium} --h {CH[h_scan]} --efield {params.efield} {params.opt} {wildcards.val} "
+        "--grid 48,28 --batch 2000 --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule crp2_charged:
+    input:
+        field=f"{R}/charge/{{model}}-vw{{vw}}-e{{e}}.npz",
+        weights=lambda w: [f"{R}/sol/{w.model}-{v}.npz" for v in "uvw"],
+        script="scripts/crp2_case.py",
+    output:
+        f"{R}/crp2/charged-{{model}}-vw{{vw}}-e{{e}}.json",
+    log:
+        f"{R}/crp2/charged-{{model}}-vw{{vw}}-e{{e}}.log",
+    params:
+        efield=lambda w: float(w.e) / 10.0,
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {wildcards.model} none {R}/crp2/charged-{wildcards.model}-vw{wildcards.vw}-e{wildcards.e}.npz "
+        "--field {input.field} --vw {wildcards.vw} --efield {params.efield} --grid {C2[grid]} --kmax {C2[kmax]} "
+        "--device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule charge:
+    input:
+        CH_CASES, CH_HIST, CH_2D, CH_SCAN, CH_RESP
 
 
 rule bench_run:

@@ -62,9 +62,16 @@ def main():
     t = rng.uniform(size=a.n) if model in ("nofr4", "fr4") else np.zeros(a.n)
     start = np.column_stack((s * e1[0] + t * e2[0], np.full(a.n, a.y0), s * e1[1] + t * e2[1]))
     layers = [S.Layer(p.name, p.y, P.layer_sdf(p, model, z0), None) for p in P.PLANES]
-    kw = dict(boards=P.BOARDS, open_sdf=P.open_sdf(model, z0), layers=layers, y_lo=P.Y_LO, y_hi=P.Y_HI,
-              land_tol=tol)
+    op = P.open_sdf(model, z0)
+    if hasattr(vol, "sol"):           # finite volumes: the openings as the grid has them
+        import fv
+        op = fv.staircase_open("fr4", z0, vol.sol.hx, vol.sol.hz, vol.sol.V.shape[1], vol.sol.V.shape[2],
+                               vol.sol.theta)
+    kw = dict(boards=P.BOARDS, open_sdf=op, layers=layers, y_lo=P.Y_LO, y_hi=P.Y_HI, land_tol=tol)
     res = S.trace(vol, start, **kw)
+    if hasattr(vol, "sol"):
+        import fv
+        res.label = fv.relabel_rims(res.label, res.end, vol.sol.hx, model, z0)
     sel = np.linspace(0, a.n - 1, a.paths).astype(int)
     pr = S.trace(vol, start[sel], store_every=2, **kw)
     names, counts = np.unique(res.label, return_counts=True)

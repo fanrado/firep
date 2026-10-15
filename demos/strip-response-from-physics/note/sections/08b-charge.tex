@@ -1,0 +1,114 @@
+\section{Boards charged up}
+\label{sec:charge}
+
+\subsection{The charging of an insulator}
+
+Section~\ref{sec:landing} counts the electrons that end on a board's
+material: a hole wall, or a board face in a gap between strips.  If FR4 is a
+perfect insulator, they stay there.  The negative charge grows, and with it a
+field that turns later electrons away, until none ends on the board.  The
+state the anode works in is then this charged-up equilibrium, not the
+uncharged one of the preceding sections.  It has three properties.
+\begin{itemize}
+\item Charge is only negative and only accumulates.
+\item It sits only where electrons arrived: on surface reached by field lines
+  from the drift region.
+\item Wherever there is charge, the normal field on the liquid-argon side is
+  zero or points away from the surface, so no further electrons arrive.
+\end{itemize}
+The equilibrium depends on the history: the charge left by one set of
+voltages remains when they change.  Whether a real board keeps its charge
+depends on the surface and bulk resistivity of FR4 in liquid argon, which we
+have not assessed; the charged-up state is the limit of a good insulator.
+
+\subsection{Method}
+
+We simulate the charging with the finite-volume solver of the FR4 model
+(Appendix~\ref{app:fv}), in which a free charge at a node is a source in the
+node's flux balance.  The exposed surface is the set of nodes that touch both
+a board cell and a liquid-argon cell, each with a normal into the liquid
+argon.  Each round:
+\begin{enumerate}
+\item 3000 electrons start at random over the cell at $y = 30$\,mm and are
+  traced in the current field;
+\item the exposed nodes where electrons end, and those within three grid
+  spacings of them (field lines feed regions; the batch samples them), form
+  the round's fed region;
+\item every fed node with a field pointing into the surface receives the
+  charge that would cancel the normal field there,
+  $\Delta q = -(\varepsilon_{\rm LAr} + \varepsilon_{\rm board})\,
+  E_n\, A$, with $A$ the node's area;
+\item the field of the accumulated charge is re-solved, starting from the
+  previous solution.
+\end{enumerate}
+Charge thus grows only where electrons currently arrive.  Rounds stop when
+fewer than 0.2\% of the electrons end on a board, after \chRoundsMin\ to
+\chRoundsMax\ rounds and \chMinMin\ to \chMinMax\ minutes per case.  Two
+details matter.
+\begin{itemize}
+\item \emph{Geometry consistent with the field.}  The tracer takes an
+  electron to have entered a board where the grid has board cells (a
+  staircase of cell faces around each round hole), not at the exact circle;
+  otherwise charge is deposited where the field solver has liquid argon.
+  An electron that enters a board within one grid spacing of a copper layer,
+  next to that layer's copper, has reached the copper: the grid does not
+  resolve the junction of a hole wall and a copper edge.
+\item \emph{Charging only where electrons are arriving.}  Charging every node
+  ever reached, cumulatively, over-charges nodes next to copper edges, where
+  field lines from the copper, not from the drift region, end, and changes the
+  result by tens of per cent.
+\end{itemize}
+
+\paragraph{Uncertainties.}  The 3D charged states are computed on a 0.1\,mm
+grid; on the 0.05\,mm grid one case (FR4, $V_W = 100$\,V, 500\,V/cm) ends
+with W collecting \chkW\% and V \chkV\%, against \ccrFrHundredFiveHundredW\%
+and \ccrFrHundredFiveHundredV\% at 0.1\,mm, after \chkRounds\ rounds and
+\chkMin\ minutes.  A different charging schedule (smaller steps, cumulative
+fed region excluded) changes the fractions by about two points.  We take
+five points as the uncertainty of the charged-up landing fractions.  The
+uncharged fractions of the FR4 model are themselves uncertain by a few points
+at a low $V_W$, from the unresolved rims.
+
+\subsection{Transparency at the nominal voltages}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+model & W & V & U & shield & board \\
+\midrule
+2D aligned, charged  & \laCSlotsW & \laCSlotsV & \laCSlotsU & \laCSlotsShield & \laCSlotsBoard \\
+2D slices, charged   & \laCSliceW & \laCSliceV & \laCSliceU & \laCSliceShield & \laCSliceBoard \\
+3D uniform, charged  & \laCUniW & \laCUniV & \laCUniU & \laCUniShield & \laCUniBoard \\
+3D FR4, charged      & \laCFrW & \laCFrV & \laCFrU & \laCFrShield & \laCFrBoard \\
+\bottomrule
+\end{tabular}
+\caption{Where electrons from $y = 100$\,mm end, in per cent, with the boards
+  charged up (nominal voltages, 500\,V/cm); compare
+  Table~\ref{tab:landing}.  The 2D models by finite volumes on a
+  0.0125\,mm grid, the 3D models on 0.1\,mm.}
+\label{tab:landingcharged}
+\end{table}
+
+At the nominal voltages the boards take few electrons even uncharged, and
+charging removes the rest: W collects \laCFrW\% in the FR4 model and
+\laCUniW\% with uniform permittivity (Fig.~\ref{fig:landing}, hatched).
+Half of the phase slices still lose 2--4\% of the electrons to the shield
+and U; that is the slices' own limitation (Sec.~\ref{sec:landing}), not the
+boards'.
+
+\subsection{How long charging takes}
+
+The charge needed is large.  In the FR4 model at 500\,V/cm it is about
+\chQThousand\ electrons per mm$^2$ of anode at 1000\,V (much of it on the
+staircase steps of the 0.1\,mm grid), \chQHundred\ at 100\,V and \chQTen\ at
+10\,V.  The electrons come from the ionization drifting to the anode.  For
+PDVD at the surface it is dominated by cosmic muons: about one per cm$^2$
+per minute, each leaving about $6\times10^4$ electrons per cm of track in the
+drift volume.  Over a drift length of order 3\,m this brings about
+$3\times10^3$ electrons per mm$^2$ per second to the anode.  If, as at 100\,V,
+about 40\% end on the boards at first, and fewer as the charge grows,
+reaching the equilibrium takes of order several hours to a day.  After a
+change of voltage the response therefore changes over hours, from the
+uncharged to the charged-up state, and data taken in that time see neither.

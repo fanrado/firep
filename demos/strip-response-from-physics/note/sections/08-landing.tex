@@ -15,7 +15,8 @@ at the local field.
   \centering
   \includegraphics[width=\textwidth]{landing}
   \caption{Left: the fraction of electrons from $y = 100$\,mm that do not
-    reach W, per model (the slices pooled).  Right: their transit times to W,
+    reach W, per model (the slices pooled); hatched, with the boards charged
+    up (Sec.~\ref{sec:charge}).  Right: their transit times to W,
     relative to each model's median.}
   \label{fig:landing}
 \end{figure}
@@ -54,6 +55,10 @@ model & W & V & U & shield & FR4 & median time [$\mu$s] \\
   depends on the whole opening.  This is the main limitation of the
   phase-slice idea for strips, which worked well for crossed wires.
 \end{itemize}
+These fractions are for uncharged boards.  An insulating board keeps the
+electrons it receives, and its charge turns later ones away;
+Section~\ref{sec:charge} computes that equilibrium.  At the nominal voltages
+it leaves essentially no electron on the boards.
 The transit times agree among the models to within a fraction of a
 microsecond; their spread (5--95\%) is \laUniTimeSpread\,$\mu$s in 3D.
 

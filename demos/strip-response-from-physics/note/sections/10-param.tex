@@ -41,6 +41,16 @@ Conditions that fix a parameter, such as ``W collects 99\%'', are not linear in
 the parameter.  They need a search, which superposition makes cheap: each step
 of a bisection costs a field evaluation and a few thousand traced electrons.
 
+\paragraph{With the boards charged up} the scans change markedly
+(Fig.~\ref{fig:param}, dashed; Sec.~\ref{sec:charge}).  The electrons that
+the uncharged boards take are turned onto copper, and mostly onto W: W keeps
+at least 99\% for $V_W \ge \paCWmin$\,V (instead of \paWmin\,V) and for
+$\paCVmin \le V_V \le \paCVmax$\,V (instead of \paVmax\,V).  At $V_W =
+100$\,V, W collects \paCWHundred\% charged against \paCBWHundred\%
+uncharged on the same grid.  The superposition of unit solutions does not
+extend to the charged state, whose charge depends non-linearly on the
+voltages; each charged value is a separate charge-up.
+
 \subsection{Geometric parameters}
 
 A geometric parameter (hole radius, strip width, board thickness) changes the
@@ -49,7 +59,9 @@ fit must be repeated at each value.  A 3D fit takes about a minute, so scans
 are affordable.  Figure~\ref{fig:param} (right) scans the hole radius: W
 collects \paRAW\% of the electrons with 1.0\,mm holes, \paRBW\% with 1.125,
 \paRCW\% with the nominal 1.25 and \paRDW\% with 1.375\,mm.  The smaller
-holes lose electrons to the shield and the hole walls.
+holes lose electrons to the shield and the hole walls.  With the boards
+charged up, the 1.0\,mm holes pass \paCRAW\% to W, and the larger ones
+essentially all.
 
 Three further aspects matter for parameterised solutions.
 \begin{itemize}
@@ -76,6 +88,8 @@ Three further aspects matter for parameterised solutions.
   \caption{Fractions of electrons from $y = 100$\,mm landing on each electrode
     (3D uniform model), against the W voltage and the V voltage (by
     superposition of unit solutions) and against the hole radius (refitted at
-    each value).  Dotted lines: the nominal design.}
+    each value).  Dashed, squares: with the boards charged up
+    (Sec.~\ref{sec:charge}; finite volumes on a 0.1\,mm grid).  Dotted
+    lines: the nominal design.}
   \label{fig:param}
 \end{figure}

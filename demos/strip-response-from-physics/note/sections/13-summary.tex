@@ -56,6 +56,24 @@
   matters: the shield and boards confine W's induction to the holes, the
   collection strip's response is unchanged to below $10^{-6}$, and the far
   strips' responses are $10^{-5}$ of it or less.
+\item \emph{Charged boards} (Sec.~\ref{sec:charge}).  If FR4 is a perfect
+  insulator, the electrons it receives charge it until none arrives.  We
+  simulate that charging with the finite-volume solver.  At the nominal
+  voltages the charged boards pass \laCFrW\% of the electrons to W.  The
+  charged state widens the operating windows ($V_W \ge \paCWmin$\,V and
+  $\paCVmin \le V_V \le \paCVmax$\,V for 99\% on W), takes hours to reach
+  with cosmic-ray ionization, and depends on the history of the voltages.
+\item \emph{A W plane at low voltage, and the drift field}
+  (Sec.~\ref{sec:crp2}).  By superposing five unit solutions, any electrode
+  voltages and drift field cost only the tracing.  With the FR4 boards, W
+  collects \crFrHundredFiveHundredW\% of the electrons at $V_W = 100$\,V and
+  \crFrTenFiveHundredW\% at 10\,V; the rest end on V and on the hole walls,
+  and the V strips' signal turns from induction into collection.  With the
+  boards charged up, W collects \ccrFrHundredFiveHundredW\% and
+  \ccrFrTenFiveHundredW\%, and V nearly all the rest.  At
+  733\,V/cm with the nominal biases, \crFrThousandSevenThreeThreeU\% of the
+  electrons end on U, because the U--V field is then weaker than the drift
+  field.
 \item \emph{Cost.}  A 2D fit takes about a second and a 3D fit 20 to 100
   seconds on a GPU; a finite-volume FR4 solution takes minutes.  Training the
   network adds minutes and nothing to the accuracy.  Section~\ref{sec:performance}
