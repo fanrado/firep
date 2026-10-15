@@ -72,6 +72,9 @@ CH_SCAN = ([f"{R}/charge/scan/{m}-e{e}-vw{v}.json" for m, es in CH["scan_media"]
            + [f"{R}/charge/scan/lar-e500-r{r}.json" for r in CH["scan_r"]])
 CH_RESP = [f"{R}/crp2/charged-{m}-vw{vw}-e{e}.json" for m in ("fr4", "nofr4") for vw in C2["vw"] for e in C2["efield"]]
 
+ZN = config["znf"]
+ZNF = [f"{R}/charge/znf/fr4-vw100-e500-{v}.json" for v in ZN["variants"]]
+
 rule solve:
     input:
         script="scripts/solve.py",
@@ -310,7 +313,7 @@ rule fig_param:
 
 rule fig_crp2:
     input:
-        CRP2_CASES, CRP2_SCANS, CH_RESP, CH_HIST, [f for f in CH_SCAN if "-vw" in f],
+        CRP2_CASES, CRP2_SCANS, CH_RESP, CH_HIST, [f for f in CH_SCAN if "-vw" in f], ZNF,
         script="scripts/fig_crp2.py",
     output:
         f"{FIGS}/crp2.tex", f"{FIGS}/crp2-transparency.pdf", f"{FIGS}/crp2-maps.pdf",
@@ -525,9 +528,25 @@ rule crp2_charged:
         "--device $(scripts/pickgpu.sh) > {log} 2>&1"
 
 
+rule chargeup_znf:
+    input:
+        script="scripts/chargeup_znf.py",
+    output:
+        f"{R}/charge/znf/fr4-vw100-e500-{{variant}}.json",
+    log:
+        f"{R}/charge/znf/fr4-vw100-e500-{{variant}}.log",
+    params:
+        args=lambda w: ZN["variants"][w.variant],
+    resources:
+        gpu=2,
+    shell:
+        "{ENV}; {PY} {input.script} {R}/charge/znf/fr4-vw100-e500-{wildcards.variant}.npz {ZN[case]} {params.args} "
+        "--device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
 rule charge:
     input:
-        CH_CASES, CH_HIST, CH_2D, CH_SCAN, CH_RESP
+        CH_CASES, CH_HIST, CH_2D, CH_SCAN, CH_RESP, ZNF
 
 
 rule bench_run:

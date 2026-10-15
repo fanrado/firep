@@ -255,6 +255,18 @@ def main():
         L += [macro("chkW", f"{la.get('w', 0):.1f}"), macro("chkV", f"{la.get('v', 0):.1f}"),
               macro("chkBoardBefore", f"{lb.get('fr4', 0):.1f}"), macro("chkRounds", str(j["rounds"])),
               macro("chkMin", f"{j['wall_s'] / 60:.0f}"), macro("chkQ", sig(-j["q_total"] * E0 / cells, 2))]
+    # the charged state as a (repelling) normal-field condition: margin study
+    ZW = {"m0": "MZero", "m1": "MOne", "m2": "MTwo", "m5": "MFive", "m0h05": "MZeroFine", "m2h05": "MTwoFine"}
+    for v, tag in ZW.items():
+        f = rd / "charge" / "znf" / f"fr4-vw100-e500-{v}.json"
+        if not f.exists():
+            continue
+        j = json.loads(f.read_text())
+        la = j["landing_after"]
+        L += [macro(f"zn{tag}W", f"{la.get('w', 0):.1f}"), macro(f"zn{tag}V", f"{la.get('v', 0):.1f}"),
+              macro(f"zn{tag}Board", f"{la.get('fr4', 0):.1f}"), macro(f"zn{tag}Rounds", str(j["rounds"])),
+              macro(f"zn{tag}Sec", f"{j['wall_s']:.0f}"), macro(f"zn{tag}Min", f"{j['wall_s'] / 60:.1f}"),
+              macro(f"zn{tag}Q", sig(-j["q_total"] * E0 / cells, 2))]
     (out / "crp2.tex").write_text("\n".join(L) + "\n")
 
 

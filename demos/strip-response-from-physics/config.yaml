@@ -42,3 +42,12 @@ charge:                   # charged-up FR4 surfaces (chargeup.py): perfect insul
   scan_media: {fr4: [450, 500, 733], lar: [500]}
   scan_vv: [-300, -200, -100, 0, 100, 200, 300, 400, 600]
   scan_r: [1.0, 1.125, 1.25, 1.375]
+znf:                      # the charged state solved as a repelling-margin boundary condition (chargeup_znf.py)
+  case: "--vw 100 --efield 50"
+  variants:               # name: arguments (margin in V/mm on the charged surface)
+    m0: "--h 0.1 --margin 0 --dilate 3 --rounds 40"
+    m1: "--h 0.1 --margin 1 --dilate 6 --rounds 10"
+    m2: "--h 0.1 --margin 2 --dilate 6 --rounds 25"
+    m5: "--h 0.1 --margin 5 --dilate 6 --rounds 10"
+    m0h05: "--h 0.05 --margin 0 --dilate 3 --rounds 15"
+    m2h05: "--h 0.05 --margin 2 --dilate 6 --rounds 8"

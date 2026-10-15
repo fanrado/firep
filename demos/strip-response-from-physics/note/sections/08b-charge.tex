@@ -59,15 +59,109 @@ details matter.
   result by tens of per cent.
 \end{itemize}
 
-\paragraph{Uncertainties.}  The 3D charged states are computed on a 0.1\,mm
-grid; on the 0.05\,mm grid one case (FR4, $V_W = 100$\,V, 500\,V/cm) ends
-with W collecting \chkW\% and V \chkV\%, against \ccrFrHundredFiveHundredW\%
-and \ccrFrHundredFiveHundredV\% at 0.1\,mm, after \chkRounds\ rounds and
-\chkMin\ minutes.  A different charging schedule (smaller steps, cumulative
-fed region excluded) changes the fractions by about two points.  We take
-five points as the uncertainty of the charged-up landing fractions.  The
-uncharged fractions of the FR4 model are themselves uncertain by a few points
-at a low $V_W$, from the unresolved rims.
+\paragraph{Numerical uncertainties.}  The 3D charged states are computed on
+a 0.1\,mm grid; on the 0.05\,mm grid one case (FR4, $V_W = 100$\,V,
+500\,V/cm) ends with W collecting \chkW\% and V \chkV\%, against
+\ccrFrHundredFiveHundredW\% and \ccrFrHundredFiveHundredV\% at 0.1\,mm,
+after \chkRounds\ rounds and \chkMin\ minutes (sharing the GPU with other
+work).  A different charging schedule changes the fractions by about two
+points.  The numerical uncertainty of the charged-up landing fractions is
+about five points.  The uncharged fractions of the FR4 model are themselves
+uncertain by a few points at a low $V_W$, from the unresolved rims.  A
+larger uncertainty, of a physical kind, is the subject of the next
+subsection.
+
+\subsection{How much charge: the repelling margin}
+\label{sec:margin}
+
+\paragraph{The equilibrium is not unique.}  The least charge that stops
+electrons from landing makes the normal field on the charged surface exactly
+zero: the field lines graze it.  Any further charge makes the surface repel
+electrons, by a normal field we call the margin, and it too stops them.
+Which state the anode reaches depends on what delivers the last electrons to
+a surface whose field lines only graze it.  In the absence of diffusion,
+nothing does, and the charge is the least.  Electrons do diffuse, so some
+always reach a grazing surface; the charge grows until the margin pushes them
+back faster than diffusion brings them.
+
+\paragraph{An estimate of the margin.}  Near the surface the competition is
+between diffusion, with a transverse coefficient $D_T \approx 5$--13\,cm$^2$/s
+in liquid argon, and drift away from the surface at the speed $\mu E_n$, with
+the mobility $\mu \approx 320$\,cm$^2$/(V\,s) at 500\,V/cm.  Their ratio is
+an energy, $eD_T/\mu \approx 0.02$--0.04\,eV.  An electron grazes a surface
+for a time $t$ of order 0.3\,$\mu$s (0.5\,mm of path) and diffuses across
+$\sqrt{2D_Tt} \approx 0.02$--0.03\,mm in it.  To keep it off, the potential
+across that distance must exceed $D_T/\mu$ several times over: $E_n$ of order
+1\,V/mm, a few times more for a strongly suppressed flux.  The flux falls
+exponentially with the margin, so the charge keeps growing slowly, roughly
+logarithmically in the electrons delivered.
+
+\paragraph{The charged state as a boundary condition.}  This view gives a
+second method, which also bears on cost.  The charged part $S$ of the
+exposed surface is given a prescribed normal field on its liquid-argon side,
+zero or the margin; there, the flux balance of the liquid-argon part of each
+node's control volume replaces the full one.  The field then follows from
+one solve of a non-symmetric system (stabilised biconjugate gradients), and
+the charge each node of $S$ needs from its full flux balance.  $S$ grows
+from the nodes that traced electrons reach where the field points into the
+surface, widened by six grid spacings, and loses any node that would need
+positive charge.  Table~\ref{tab:margin} compares it with the charging of
+Sec.~\ref{sec:charge} for the FR4 model at $V_W = 100$\,V and 500\,V/cm.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+method & grid & rounds & time & W [\%] & V [\%] & board [\%] & charge [e/mm$^2$] \\
+\midrule
+charging            & 0.1\,mm  & -- & -- & \ccrFrHundredFiveHundredW & \ccrFrHundredFiveHundredV & \ccrFrHundredFiveHundredWall & \chQHundred \\
+charging            & 0.05\,mm & \chkRounds & \chkMin\,min$^*$ & \chkW & \chkV & -- & \chkQ \\
+$E_n = 0$           & 0.1\,mm  & \znMZeroRounds & \znMZeroSec\,s & \znMZeroW & \znMZeroV & \znMZeroBoard & \znMZeroQ \\
+margin 1\,V/mm      & 0.1\,mm  & \znMOneRounds & \znMOneSec\,s & \znMOneW & \znMOneV & \znMOneBoard & \znMOneQ \\
+margin 2\,V/mm      & 0.1\,mm  & \znMTwoRounds & \znMTwoSec\,s & \znMTwoW & \znMTwoV & \znMTwoBoard & \znMTwoQ \\
+margin 5\,V/mm      & 0.1\,mm  & \znMFiveRounds & \znMFiveSec\,s & \znMFiveW & \znMFiveV & \znMFiveBoard & \znMFiveQ \\
+$E_n = 0$           & 0.05\,mm & \znMZeroFineRounds & \znMZeroFineMin\,min & \znMZeroFineW & \znMZeroFineV & \znMZeroFineBoard & \znMZeroFineQ \\
+margin 2\,V/mm      & 0.05\,mm & \znMTwoFineRounds & \znMTwoFineMin\,min & \znMTwoFineW & \znMTwoFineV & \znMTwoFineBoard & \znMTwoFineQ \\
+\bottomrule
+\end{tabular}
+\caption{The charged state of the FR4 model at $V_W = 100$\,V, 500\,V/cm,
+  by charging (Sec.~\ref{sec:charge}) and as a boundary condition with a
+  prescribed normal field on the charged surface.  Times on one GPU alone,
+  including the initial solve and the tracing before and after;
+  $^*$sharing the GPU with other work.  ``board'': electrons still ending on
+  FR4 (grazing the surface).  Charge: electrons per mm$^2$ of anode.}
+\label{tab:margin}
+\end{table}
+
+\paragraph{What it shows.}
+\begin{itemize}
+\item \emph{Speed.}  Each solve takes a few hundred iterations and a few
+  seconds on the 0.1\,mm grid, and the state settles in three or four
+  rounds.  On the 0.05\,mm grid a margin of 2\,V/mm takes
+  \znMTwoFineMin\ minutes against over an hour of charging, about ten times
+  less, of which three minutes are the initial solve.
+\item \emph{Exactly zero normal field} leaves 7--11\% of the electrons
+  grazing onto the boards: with the field tangent to the surface, a traced
+  electron's finite steps cross it.  It is the least charge, a third of the
+  charging method's.
+\item \emph{The margin matters.}  From 1 to 5\,V/mm, W's share at 100\,V
+  falls from \znMOneW\% to \znMFiveW\%, and V's rises from \znMOneV\% to
+  \znMFiveV\%.  The charging method of Sec.~\ref{sec:charge} lands within
+  this range, near a margin of 2--3\,V/mm, a value set by its step size, not
+  by physics.
+\end{itemize}
+
+\paragraph{Consequences.}  The charged-up results of this note carry this
+uncertainty in addition to the numerical one: at a low $V_W$, about ten
+points in the shares of W and V.  At the nominal voltages it is negligible,
+since the uncharged boards take few electrons.  Because the margin grows
+slowly with the electrons delivered, a CRP whose boards take many electrons,
+such as CRP2 at a low $V_W$, should see W's share decline slowly for a long
+time after each change of voltage; the data may show it.  A better estimate
+would need the electron transport near the surface (diffusion along with
+drift, in the field the charge itself shapes), and the properties of FR4 in
+liquid argon.
 
 \subsection{Transparency at the nominal voltages}
 
