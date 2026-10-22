@@ -1,0 +1,180 @@
+\section{Cathode-HV runs}
+\label{sec:runs}
+
+SBND has data at four cathode voltages, all with the nominal wire biases
+($-200$, 0, $+430$\,V on U, V, W): $-100$, $-80$, $-65$ and $-55$\,kV,
+nominally 500, 400, 325 and 275\,V/cm.  The W-to-mesh distance is still the
+assumed 3\,mm.  For each run we computed the three firep models and a
+Garfield response, traced where the electrons end, and repeated the three
+methods.  The simulated transport is Wire-Cell's in every case
+($\DL = \DLtrue\cmsq$), so the results show how the methods respond to the
+run, not how $\DL$ itself changes with the field.  Li et al.\ predict only
+a small change (\RunHundredDLLi\ to \RunFiftyFiveDLLi\cmsq\ over these
+fields, Table~\ref{tab:runs}).
+
+\paragraph{Garfield at other cathode voltages.}  We ran Garfield ourselves,
+with Yichen Li's 2022 SBND cell, gas deck and signal settings
+(Sec.~\ref{sec:garfield}) and only the cathode plane's voltage changed
+(\texttt{scripts/garfield\_sbnd.py}).  With the original $-10$\,kV the
+output reproduces \texttt{garfield-sbnd-v1} on every path to round-off,
+which validates the setup.  For the other runs the cell's cathode voltage
+is chosen so that its drift field equals the one firep solves for SBND at
+that cathode voltage: $-$\RunEightyGfVolts, $-$\RunSixtyFiveGfVolts\ and
+$-$\RunFiftyFiveGfVolts\,kV.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{runs}
+  \caption{Collection line responses for the four cathode voltages: firep
+    full 3D (solid) and Garfield (dashed).  (a) Current: at lower drift
+    fields the electrons take longer from the response plane to the wires.
+    (b) With the electronics, normalised and aligned on the peak.}
+  \label{fig:runs}
+\end{figure}
+
+\subsection{Where the electrons end}
+\label{sec:runlanding}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{landing}
+  \caption{Fraction of electrons from the response plane that end on V (a)
+    and on U (b) against the drift field, for the firep models of SBND
+    (mesh 3\,mm behind W) and for Garfield's cell (ground plane 20\,mm
+    behind W), all traced by firep with \RunsNtrace\ electrons per point.
+    No electron reaches the mesh in any case.}
+  \label{fig:landing}
+\end{figure}
+
+\begin{table}[htb]
+  \centering
+  \small
+  \input{figs/tab-landing}
+  \caption{Where electrons from the response plane end, by model and
+    cathode voltage, traced by firep with \RunsNtrace\ electrons at random
+    start positions.  The last row is Garfield itself: the number of its
+    \RunsGfTracks\ tracks (0 to 1.5\,mm in steps of 25\,$\mu$m) that end on
+    W.}
+  \label{tab:landing}
+\end{table}
+
+Lowering the cathode voltage lowers the drift field but leaves the fields
+between the wire planes almost unchanged, since those are set by the biases.
+The field ratios across U and V therefore grow, and the induction planes
+become more transparent (Fig.~\ref{fig:landing}, Table~\ref{tab:landing}).
+\begin{itemize}
+\item \emph{Full 3D} loses \RunHundredLostVFull\% of the electrons on V at
+  $-100$\,kV, \RunEightyLostVFull\% at $-80$\,kV,
+  \RunSixtyFiveLostVFull\% at $-65$\,kV and \RunFiftyFiveLostVFull\% at
+  $-55$\,kV.  The phase slices follow the same trend
+  (\RunHundredLostVSlices\% to \RunFiftyFiveLostVSlices\%).
+\item \emph{Aligned 2D} never loses electrons on V, because each V wire is
+  shadowed by the U wire above it.  It loses \RunHundredLostAligned\% on U
+  at $-100$\,kV and nothing at the lower voltages.
+\item \emph{Garfield's cell}, with its ground plane 20\,mm behind W, loses
+  nothing at any voltage, both when traced by firep and in Garfield's own
+  tracks.
+\item No electron reaches the mesh in any model or run: the reversed field
+  between W and the mesh stops them.
+\end{itemize}
+The losses at the higher voltages depend on the mesh gap
+(Sec.~\ref{sec:detector}).  With a larger gap they would be smaller at every
+voltage.
+
+\subsection{What the methods extract}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{runs-dl}
+  \caption{The methods against the drift field.  (a) The method-1 intercept
+    (raw Gaussian fit) for each truth response.  (b) $\DL$ from methods 1
+    and 2 for the full-3D truth.  Method 2 deconvolves either with the
+    nominal Garfield response, which is what SBND uses for every run, or
+    with Garfield at the run's own field.  (c) Method 3 with the nominal
+    Garfield response as the model, with a free intercept (filled) and
+    through the origin (open, dotted), for each truth.  Dotted grey: the
+    simulated $\DL$.}
+  \label{fig:runsdl}
+\end{figure}
+
+\begin{table}[htb]
+  \centering
+  \scriptsize
+  \input{figs/tab-runs}
+  \caption{The cathode-HV runs.  Drift field and bulk speed from firep's
+    solution; $\DL$ from Li et al.\ at that field; the cathode voltage of
+    Garfield's cell that gives the same drift field.  Then the method-1
+    intercepts and the $\DL$ [cm$^2$/s] from each method, for each truth
+    response.  M2: Gaussian fit after deconvolution with the nominal Garfield
+    response or with Garfield at the run's field.  M3: raw Gaussian-fit
+    widths with the nominal Garfield response as the model.  The simulated
+    $\DL$ is \DLtrue.}
+  \label{tab:runs}
+\end{table}
+
+The drift field is \RunHundredField, \RunEightyField, \RunSixtyFiveField\
+and \RunFiftyFiveField\,V/cm, and the bulk speed \RunHundredSpeed,
+\RunEightySpeed, \RunSixtyFiveSpeed\ and \RunFiftyFiveSpeed\,mm/$\mu$s.  At
+lower speed the same $\DL$ gives a larger time spread ($\propto 1/v^2$), so
+the slope must be converted with the speed measured in that run.  Electrons
+also take longer from the response plane to the wires, and the response
+stretches in time (Fig.~\ref{fig:runs}).
+\begin{itemize}
+\item \emph{Method 1.}  The RMS stays exact at every field (\RunsMOneRms\ for
+  the firep truths).  The Gaussian-fit and FWHM biases shrink as the field
+  drops: the Gaussian fit goes from \RunsMOneGausFullHigh\ to
+  \RunsMOneGausFullLow\ for full 3D and from \RunsMOneGausGarfHigh\ to
+  \RunsMOneGausGarfLow\ for Garfield, and Garfield's FWHM from
+  \RunsMOneFwhmGarfHigh\ to \RunsMOneFwhmGarfLow\cmsq.  At fixed drift
+  distance the diffusion term grows as $1/v^3$, so at low speed diffusion
+  dominates the response more and the pulses are more nearly Gaussian.
+\item \emph{The intercept.}  From $-100$ to $-55$\,kV it grows by
+  \RunsSzChangeGarfield$\us^2$ for Garfield and \RunsSzChangeAligned$\us^2$
+  for aligned 2D, but only \RunsSzChangeFull$\us^2$ for full 3D, with the
+  phase slices similar.  The spread between models at a given field
+  therefore grows: it is \RunsSzSpread$\us^2$ from $-100$ to $-55$\,kV
+  (Fig.~\ref{fig:runsdl}a).  Part of Garfield's growth is its slow pedestal
+  (Sec.~\ref{sec:pedestal}), which lasts longer at lower speed.  Why the 2D
+  models change more than the crossed ones is not yet understood.
+\item \emph{Method 2.}  With the nominal Garfield response, as SBND would
+  use it for every run, the firep truths give \RunsMTwoNom\cmsq.  The
+  Garfield truth, the closest analogue of Wire-Cell simulation of a
+  low-field run, goes from 4.00 at $-100$\,kV to \RunsMTwoNomGarfLow\ at
+  $-55$\,kV.  With Garfield computed at each run's own field the firep
+  truths give \RunsMTwoRun.  Using one response for all runs therefore costs
+  at most about 1\% in $\DL$ here.  The change of the response with field
+  acts like a nearly constant extra smearing, which the free intercept
+  absorbs.
+\item \emph{Method 3} with the nominal Garfield model and a free intercept
+  gives \RunsMThreeFree\cmsq\ at every field.  Through the origin it is far
+  off everywhere.  For the Garfield truth, which matches the model exactly
+  at $-100$\,kV, it drifts from 4.00 to \RunsMThreeOriginGarfLow\ at
+  $-55$\,kV.  The change of the response with field alone breaks a
+  fixed-intercept analysis.  For the firep truths it moves from
+  \RunsMThreeOriginFullHigh\ to \RunsMThreeOriginFullLow\ (full 3D) as their
+  intercept and the model's happen to approach each other.
+\end{itemize}
+
+\paragraph{Drift speed.}  Below 500\,V/cm the drift speed must come from a
+parameterisation that is valid there.  Walkowiak's~\cite{walkowiak}, fitted
+above 0.5\,kV/cm and used in an earlier version of this note, gives 1.591,
+1.464, 1.357 and 1.276\,mm/$\mu$s at these four fields, 0.3, 4, 9 and 14\%
+above the global-fit table that Garfield uses.  Li et al.\ agree with the
+table to about 1\%, and MicroBooNE measured 1.098\,mm/$\mu$s at
+273.9\,V/cm~\cite{ubdiff}.  With Walkowiak's speeds the firep responses
+arrived up to 10$\us$ earlier than Garfield's at $-55$\,kV.  With the table,
+used throughout now, the two agree at every field
+(Fig.~\ref{fig:runs}a).  The speed also converts the fitted slope to $\DL$
+($\DL \propto v^2$), so a 14\% error in $v$ would be a 30\% error in $\DL$.
+
+Wire-Cell's SBND simulation uses \texttt{garfield-sbnd-v1}, the nominal
+response, for every run.  A simulation of the low-field runs with that file
+gets the response's timing and shape wrong in the same way as method 2 with
+the nominal response here: harmless for a slope fitted with a free
+intercept, but not for anything that uses the intercept.
+
+\paragraph{Lattice registration.}  For comparison, the nominal run with
+$\delta = 0$ (triple crossings) changes the crossed models' intercepts by
+a few hundredths of a $\mu$s$^2$ and how strongly a horizontal track's charge
+alternates between wires (Sec.~\ref{sec:responses}).  It does not change
+the methods' biases.

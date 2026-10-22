@@ -1,0 +1,66 @@
+\section{Introduction}
+\label{sec:intro}
+
+Ionization electrons drifting through liquid argon spread out by diffusion.
+Along the drift direction the spread is set by the longitudinal diffusion
+constant $\DL$.  After a drift time $t$ a point-like deposit has become a
+Gaussian of variance $\sigma_L^2 = 2\DL t$ along the drift, and so it
+arrives at the anode spread over a time $\sigma_L/v$, where $v$ is the drift
+speed.  The constant matters for simulation, for hit finding and for any
+measurement of the drift coordinate from the pulse shape.  It depends on
+the field.  The parameterisation of Li et al.~\cite{li2016} gives about
+\DLLi\cmsq\ at SBND's 500\,V/cm, MicroBooNE measured
+$3.74^{+0.28}_{-0.29}\cmsq$ at 273.9\,V/cm~\cite{ubdiff}, and SBND's
+Wire-Cell simulation uses 4.0\cmsq.
+
+The usual measurement uses tracks at a fixed drift distance, isochronous
+tracks that run parallel to the wire planes.  Every electron on such a track
+starts at the same time, so the time width of the pulse on a collection wire
+is the diffusion width combined with the detector's own response.  If one
+speed $v$ describes the drift,
+\begin{equation}
+  \sigma_t^2(t) = \sigma_0^2 + \frac{2\DL}{v^2}\,t ,
+  \label{eq:model}
+\end{equation}
+where $\sigma_0$ is an intrinsic width from the electronics, the field
+response and its variation over the line of charge.  A linear fit of the
+squared width against drift time gives $\DL/v^2$.  This note asks how well
+that works in the Short-Baseline Near Detector (SBND)~\cite{sbndapa} and
+studies three analyses.
+\begin{enumerate}
+\item \emph{Raw widths.}  Select isochronous muons perpendicular to the
+  collection wires, measure the width of the raw collection ADC pulse, and
+  fit Eq.~\eqref{eq:model}.  This needs no signal processing and no field
+  response.  SBND's first look used the FWHM of collection waveforms that
+  passed a goodness selection.
+\item \emph{Signal-processed widths.}  The same, after Wire-Cell signal
+  processing (deconvolution of the detector response and a Gaussian filter).
+  This is how MicroBooNE measured $\DL$~\cite{ubdiff}.  In this note the
+  processing is an idealised deconvolution (Sec.~\ref{sec:ideal}).  The model fits the
+  processed pulses better because they are closer to Gaussian.
+\item \emph{A forward function.}  A function that predicts the measured
+  width, raw or processed, from the diffusion width, so that each measured
+  width can be turned directly into a diffusion width.
+\end{enumerate}
+We are not SBND collaborators.  Everything here uses simulation built from
+public information (SBND papers and Wire-Cell's SBND configuration).  The
+aim is a recipe, and tables or functions, that a collaborator can apply to
+real data.
+
+Two things vary.  The first is the run: the cathode voltage sets the drift
+field, and the wire biases set how the electrons pass through the anode.
+The second is the geometry model of the anode used to compute the field
+response.  We use three of the four models of the wire-response note~\cite{wrfp}:
+aligned 2D, phase slices and full 3D (Sec.~\ref{sec:responses}).  We also
+use the Garfield response that SBND's simulation and signal processing use.
+
+This is a first pass.  It uses an idealised, noise-free simulation and
+signal processing written for this study, not Wire-Cell's, and so measures
+the biases of the methods themselves.  Noise, real Wire-Cell signal processing and the
+statistical precision come next (Sec.~\ref{sec:data}).  Section~\ref{sec:width}
+sets out what a pulse width measures.  Section~\ref{sec:detector} describes
+the detector model and Sec.~\ref{sec:responses} the field responses.
+Section~\ref{sec:forward} gives the forward model and the three methods.
+Section~\ref{sec:methods} shows the results, Sec.~\ref{sec:splat} compares
+them with Wire-Cell's DepoFluxSplat, and Sec.~\ref{sec:runs} shows the
+dependence on the run.  Section~\ref{sec:data} discusses real data.

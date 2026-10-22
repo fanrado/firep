@@ -1,0 +1,401 @@
+# Recipes for the diffusion-from-data demo.  See README.md.
+#
+#     snakemake -j4 note --resources gpu=2     # everything, then the PDF
+#
+# Field-response jobs need a GPU torch (config "python") and take the
+# least-busy GPU when they start (scripts/pickgpu.sh).
+
+import glob
+import os
+
+configfile: "config.yaml"
+
+X = lambda s: os.path.expandvars(os.path.expanduser(str(s)))
+PY = X(config["python"])
+ENV = "export MPLCONFIGDIR=$HOME/tmp/mplcfg"
+R = config["rundir"]
+FIGS = "note/figs"
+RUNS = config["runs"]
+MODELS = config["models"]
+TP = config["transport"]
+
+wildcard_constraints:
+    run=r"[a-z0-9]+",
+    model="aligned|slices|full3d",
+
+
+rule all:
+    input:
+        "note/dfd.pdf"
+
+
+rule fr:
+    """Per-electron collection responses of one geometry model and run."""
+    input:
+        script="scripts/fr.py",
+    output:
+        f"{R}/fr/{{run}}-{{model}}.npz",
+    log:
+        f"{R}/fr/{{run}}-{{model}}.log",
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {wildcards.model} {output} --run {wildcards.run}"
+        " --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+HV_RUNS = config["hv_runs"]
+
+
+def garfield_spec(run):
+    """The Garfield response of a run: wire-cell-data's file for the nominal
+    run, garfield_sbnd.py at the run's drift field otherwise."""
+    return "garfield" if run == "nominal" else f"{R}/garfield/{run}.json.bz2"
+
+
+def analysis_args(run):
+    """Responses the deconvolution / forward function may assume: the fixed
+    nominal Garfield response (what SBND uses for every run), the run's own
+    Garfield response, and the run's firep responses."""
+    out = []
+    for m in config["analysis_models"]:
+        out.append("garfield=garfield" if m == "garfield" else f"{m}={R}/fr/{run}-{m}.npz")
+    if run in HV_RUNS and run != "nominal":
+        out.append(f"garfrun={garfield_spec(run)}")
+    return " ".join(out)
+
+
+rule gf_run:
+    """Garfield (Yichen Li's 2022 SBND cell) at a run's drift field."""
+    input:
+        script="scripts/garfield_sbnd.py",
+    output:
+        f"{R}/garfield/{{run}}.json.bz2",
+    wildcard_constraints:
+        run="|".join(config["hv_runs"]),
+    threads: 6
+    shell:
+        "{ENV}; {PY} {input.script} {output} --run {wildcards.run} --jobs {threads}"
+
+
+rule gf_landing:
+    """Garfield's landing scan: 61 tracks over half a pitch."""
+    input:
+        script="scripts/garfield_sbnd.py",
+    output:
+        f"{R}/garfield/{{run}}-landing.json.bz2",
+    wildcard_constraints:
+        run="|".join(config["hv_runs"]),
+    threads: 16
+    shell:
+        "{ENV}; {PY} {input.script} {output} --run {wildcards.run} --tracks 0:1.5:0.025 --jobs {threads}"
+
+
+rule landing:
+    """Fractions of electrons ending on U, V, W and the mesh, every model."""
+    input:
+        gf=f"{R}/garfield/{{run}}.json.bz2",
+        script="scripts/landing.py",
+    output:
+        f"{R}/landing/{{run}}.json",
+    wildcard_constraints:
+        run="|".join(config["hv_runs"]),
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {output} --run {wildcards.run} --n 20000"
+        " --garfield-volts $({PY} -c \"import bz2,json; print(json.load(bz2.open('{input.gf}'))['meta']['cathode_volts'])\")"
+        " --device $(scripts/pickgpu.sh) > {output}.log 2>&1"
+
+
+rule scan:
+    """Widths against drift distance; D_L from methods 1-3 (noise-free)."""
+    input:
+        expand(f"{R}/fr/{{{{run}}}}-{{model}}.npz", model=MODELS),
+        lambda w: [garfield_spec(w.run)] if (w.run in HV_RUNS and w.run != "nominal") else [],
+        script="scripts/scan.py",
+    output:
+        f"{R}/scan/{{run}}.json",
+    log:
+        f"{R}/scan/{{run}}.log",
+    params:
+        truths=lambda w: " ".join(f"{m}={R}/fr/{w.run}-{m}.npz" for m in MODELS)
+                         + (f" garfield={garfield_spec(w.run)}" if w.run in HV_RUNS else ""),
+        sps=lambda w: analysis_args(w.run),
+    shell:
+        "{ENV}; {PY} {input.script} {output} --truth {params.truths} --sp {params.sps}"
+        " --dl {TP[dl]} --dt {TP[dt]} --temperature {TP[temperature]} > {log} 2>&1"
+
+
+rule fig_fr:
+    input:
+        expand(f"{R}/fr/{{{{run}}}}-{{model}}.npz", model=MODELS),
+        script="scripts/fig_fr.py",
+    output:
+        f"{FIGS}/{{run}}-fr.tex",
+    shell:
+        "{ENV}; {PY} {input.script} {FIGS} --run {wildcards.run} --frdir {R}/fr"
+
+
+rule fig_methods:
+    input:
+        f"{R}/scan/nominal.json",
+        expand(f"{R}/fr/nominal-{{model}}.npz", model=MODELS),
+        script="scripts/fig_methods.py",
+    output:
+        f"{FIGS}/methods.tex",
+        f"{FIGS}/tab-m12.tex",
+        f"{FIGS}/tab-m3raw.tex",
+        f"{FIGS}/tab-m3sp.tex",
+        f"{FIGS}/track-height.pdf",
+        f"{FIGS}/shapes.pdf",
+        f"{FIGS}/tab-shapes.tex",
+    shell:
+        "{ENV}; {PY} {input.script} {input[0]} {FIGS} --frdir {R}/fr"
+
+
+rule fig_concepts:
+    input:
+        f"{R}/fr/nominal-full3d.npz",
+        script="scripts/fig_concepts.py",
+    output:
+        f"{FIGS}/geometry.pdf",
+        f"{FIGS}/models.pdf",
+        f"{FIGS}/chain.pdf",
+        f"{FIGS}/waveforms.pdf",
+        f"{FIGS}/gaussianity.pdf",
+        f"{FIGS}/tab-gaussianity.tex",
+    shell:
+        "{ENV}; {PY} {input.script} {FIGS} --frdir {R}/fr"
+
+
+rule fig_runs:
+    """SBND's cathode-HV runs: landing, responses and the methods."""
+    input:
+        expand(f"{R}/scan/{{run}}.json", run=HV_RUNS),
+        expand(f"{R}/landing/{{run}}.json", run=HV_RUNS),
+        expand(f"{R}/garfield/{{run}}-landing.json.bz2", run=HV_RUNS),
+        [f"{R}/garfield/{r}.json.bz2" for r in HV_RUNS if r != "nominal"],
+        expand(f"{R}/fr/{{run}}-{{model}}.npz", run=HV_RUNS, model=MODELS),
+        script="scripts/fig_runs.py",
+    output:
+        f"{FIGS}/runs.tex",
+        f"{FIGS}/tab-runs.tex",
+        f"{FIGS}/tab-landing.tex",
+        f"{FIGS}/runs.pdf",
+        f"{FIGS}/landing.pdf",
+        f"{FIGS}/runs-dl.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {FIGS} --runs {HV_RUNS} --rundir {R}"
+
+
+GF_SPEEDS = ["89k", "87.7k", "89.6k", "walkowiak"]
+GF_BUILD = config["garfield_build"]
+
+
+rule fr_gfgeom:
+    """firep solving Yichen Li's Garfield cell (run gfgeom), timed with one
+    of Garfield's velocity tables or Walkowiak's parameterisation."""
+    input:
+        script="scripts/fr.py",
+    output:
+        f"{R}/fr/gfgeom-aligned-{{speed}}.npz",
+    log:
+        f"{R}/fr/gfgeom-aligned-{{speed}}.log",
+    wildcard_constraints:
+        speed="|".join(s.replace(".", r"\.") for s in GF_SPEEDS),
+    params:
+        sp=lambda w: "walkowiak" if w.speed == "walkowiak" else f"table:{w.speed}",
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} aligned {output} --run gfgeom --speed {params.sp}"
+        " --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule garfield_provenance:
+    """Match garfield-sbnd-v1 path by path against Yichen Li's Garfield outputs."""
+    input:
+        script="scripts/garfield_provenance.py",
+    output:
+        f"{R}/garfield/provenance.json",
+    shell:
+        "{ENV}; {PY} {input.script} {output} --build {GF_BUILD}"
+
+
+rule fig_garfield:
+    input:
+        f"{R}/garfield/provenance.json",
+        expand(f"{R}/fr/gfgeom-aligned-{{speed}}.npz", speed=GF_SPEEDS),
+        f"{R}/fr/nominal-aligned.npz",
+        script="scripts/fig_garfield.py",
+    output:
+        f"{FIGS}/garfield.tex",
+        f"{FIGS}/tab-garfield.tex",
+        f"{FIGS}/garfield.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {input[0]} {FIGS} --frdir {R}/fr"
+
+
+rule fig_meshgap:
+    """Transparency against the Y-to-mesh distance (drift solves + tracing)."""
+    input:
+        script="scripts/fig_meshgap.py",
+    output:
+        f"{FIGS}/meshgap.tex",
+        f"{FIGS}/tab-meshgap.tex",
+        f"{FIGS}/meshgap.pdf",
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {FIGS} --device $(scripts/pickgpu.sh)"
+
+
+rule fig_invariance:
+    """Time gaps of drifting electrons are set in the bulk (toy + traced paths)."""
+    input:
+        script="scripts/fig_invariance.py",
+    output:
+        f"{FIGS}/invariance.tex",
+        f"{FIGS}/invariance.pdf",
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {FIGS} --device $(scripts/pickgpu.sh)"
+
+
+rule splat:
+    """Morse procedure + DepoFluxSplat against sim+SP (noise-free)."""
+    input:
+        expand(f"{R}/fr/nominal-{{model}}.npz", model=MODELS),
+        script="scripts/splat.py",
+    output:
+        f"{R}/splat/nominal.json",
+    log:
+        f"{R}/splat/nominal.log",
+    params:
+        truths=" ".join(f"{m}={R}/fr/nominal-{m}.npz" for m in MODELS) + " garfield=garfield",
+    shell:
+        "{ENV}; {PY} {input.script} {output} --truth {params.truths} --sp garfield=garfield"
+        " --dl {TP[dl]} --temperature {TP[temperature]} > {log} 2>&1"
+
+
+rule fig_splat:
+    input:
+        f"{R}/splat/nominal.json",
+        script="scripts/fig_splat.py",
+    output:
+        f"{FIGS}/splat.tex",
+        f"{FIGS}/tab-splat.tex",
+        f"{FIGS}/splat.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {input[0]} {FIGS}"
+
+
+rule fig_pedestal:
+    """Garfield's slow pedestal: grounded cathode and +-10-wire truncation."""
+    input:
+        f"{R}/fr/nominal-aligned.npz",
+        f"{R}/fr/gfgeom-aligned-89k.npz",
+        script="scripts/fig_pedestal.py",
+    output:
+        f"{FIGS}/pedestal.tex",
+        f"{FIGS}/pedestal.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {FIGS} --frdir {R}/fr"
+
+
+rule integrals:
+    """Charge each path induces on the wires of each plane, every model."""
+    input:
+        script="scripts/integrals.py",
+    output:
+        f"{R}/integrals/nominal.json",
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {output} --run nominal --device $(scripts/pickgpu.sh)"
+        " > {output}.log 2>&1"
+
+
+rule fig_integrals:
+    input:
+        f"{R}/integrals/nominal.json",
+        script="scripts/fig_integrals.py",
+    output:
+        f"{FIGS}/integrals.tex",
+        f"{FIGS}/tab-integrals.tex",
+        f"{FIGS}/integrals.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {input[0]} {FIGS}"
+
+
+rule garfield_order:
+    """Garfield's W-plane asymmetry: track order, row order, mirrored tracks."""
+    input:
+        script="scripts/garfield_order.py",
+    output:
+        f"{R}/garfield/order.json",
+    threads: 16
+    shell:
+        "{ENV}; {PY} {input.script} {output} --jobs {threads}"
+
+
+rule fig_garfield_order:
+    input:
+        f"{R}/garfield/order.json",
+        f"{R}/fr/gfgeom-aligned-89k.npz",
+        script="scripts/fig_garfield_order.py",
+    output:
+        f"{FIGS}/gforder.tex",
+        f"{FIGS}/tab-gforder.tex",
+        f"{FIGS}/gforder.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {input[0]} {FIGS} --frdir {R}/fr"
+
+
+rule thinwire:
+    """Garfield's cell with and without dipole terms (thin-wire test)."""
+    input:
+        script="scripts/thinwire.py",
+    output:
+        f"{R}/garfield/thinwire.json",
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {output} --device $(scripts/pickgpu.sh)"
+
+
+rule fig_thinwire:
+    input:
+        f"{R}/garfield/thinwire.json",
+        f"{R}/garfield/order.json",
+        script="scripts/fig_thinwire.py",
+    output:
+        f"{FIGS}/thinwire.tex",
+        f"{FIGS}/tab-thinwire.tex",
+        f"{FIGS}/thinwire.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {input[0]} {input[1]} {FIGS}"
+
+
+rule note:
+    input:
+        expand(f"{FIGS}/{{run}}-fr.tex", run=RUNS),
+        rules.fig_methods.output,
+        rules.fig_concepts.output,
+        rules.fig_runs.output,
+        rules.fig_garfield.output,
+        rules.fig_meshgap.output,
+        rules.fig_invariance.output,
+        rules.fig_splat.output,
+        rules.fig_pedestal.output,
+        rules.fig_integrals.output,
+        rules.fig_garfield_order.output,
+        rules.fig_thinwire.output,
+        "note/dfd.tex",
+        glob.glob("note/sections/*.tex"),
+    output:
+        "note/dfd.pdf",
+    shell:
+        "make -C note pdf"

@@ -1,0 +1,303 @@
+#+title: Recovering longitudinal diffusion constant and its systematics.
+#+subtitle: Using responses relevant to SBND from closed-form calculations.
+#+setupfile: ~/sync/talks/setup.org
+#+LATEX_HEADER: \usepackage{booktabs,amsmath,amssymb}
+#+LATEX_HEADER: \newsavebox{\fitwidthbox}
+#+LATEX_HEADER: \newcommand{\fitwidth}[1]{\sbox\fitwidthbox{#1}\ifdim\wd\fitwidthbox>\linewidth\resizebox{\linewidth}{!}{\usebox\fitwidthbox}\else\usebox\fitwidthbox\fi}
+#+LATEX_HEADER: \graphicspath{{figs/}}
+#+LATEX_HEADER: \newcommand{\DL}{D_L}
+#+LATEX_HEADER: \newcommand{\DT}{D_T}
+#+LATEX_HEADER: \newcommand{\us}{\ensuremath{\,\mu\mathrm{s}}}
+#+LATEX_HEADER: \newcommand{\rvec}{\mathbf{r}}
+#+LATEX_HEADER: \newcommand{\cmsq}{\ensuremath{\,\mathrm{cm^2/s}}}
+#+LATEX_HEADER: \input{figs/nominal-fr}
+#+LATEX_HEADER: \input{figs/hv80-fr}
+#+LATEX_HEADER: \input{figs/triple-fr}
+#+LATEX_HEADER: \input{figs/methods}
+#+LATEX_HEADER: \input{figs/runs}
+#+LATEX_HEADER: \input{figs/garfield}
+#+LATEX_HEADER: \input{figs/meshgap}
+#+LATEX_HEADER: \input{figs/invariance}
+#+LATEX_HEADER: \input{figs/splat}
+
+* Topics
+
+- Recommendations for measuring \(D_L\)
+
+- SBND field response models with =firep=
+
+- Recovering longitudinal diffusion constant
+
+  - With raw collection waveform, SP signals or splat.
+
+- Varying drift HV
+
+* Recommendations for measuring \(D_L\)
+
+- Use SP signals, not raw collection ADC waveforms.
+  - If must use raw, use RMS, not Gaussian fit.
+- Non-Gaussian and FR mismatch hits Y-intercept more than slope.    
+- Apply your method to "splat" and require exact \(D_L\) recovery.
+- Use bulk volume drift velocity for space/time conversions.
+  - No need to consider local, near-wire velocity.
+- Prefer newer FRs over GARFIELD.
+
+
+* SBND 2D and 3D detector and source models
+
+#+begin_export latex
+\begin{center}
+\includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{geometry}
+\end{center}
+{\tiny The SBND anode in firep's coordinates. (a) Face-on: vertical collection (W) wires and U, V wires at $\pm60^\circ$, all at 3\,mm pitch, with SBND's lattice registration: U--V crossings are pair-wise, halfway between W wires. The U/V crossing pattern repeats along a W wire every $P = p/\sin60^\circ = 3.46$\,mm. The selected track is isochronous and crosses the W wires. The marks on the central wire are the heights of the phase slices of note Sec.~4. (b) Side view, with the biases, the grounded mesh, the response plane and the cathode (the drift axis is not to scale above the wires). A deposit drifting toward the anode spreads along the drift ($\sigma_L$, seen as $\sigma_t$) and across it ($\sigma_T$).\par}
+#+end_export
+
+
+* Calculating field responses
+
+[[https://github.com/brettviren/firep][firep]] calcualtes FRs with closed-form solutions and a least-squares fit to boundary data.
+
+- Continuous and differentiable function, 2D or 3D, large domains.
+
+#+begin_export latex
+\begin{center}
+\includegraphics[width=\textwidth,height=0.4\textheight,keepaspectratio]{models}
+\end{center}
+{\tiny The geometry models. (a) Aligned 2D: the three planes parallel and stacked, one periodic cell (shaded). (b) A phase slice: a 2D cell perpendicular to the W wires, with the U and V lattices shifted to where their wires cross the central W wire at height $z$. (c) Full 3D: electrons start on a grid over one W pitch and one crossing period $P$ (box). The lines across the box are the slice heights.\par}
+#+end_export
+
+The aligned-2D GARFIELD calculation from 2022 is also included.
+
+
+* Transparency vs mesh plane location - 2D vs 3D
+
+#+begin_export latex
+\begin{center}
+\includegraphics[width=\textwidth,height=0.45\textheight,keepaspectratio]{meshgap}
+\end{center}
+{\tiny Transparency against the distance from the W plane to the mesh, nominal biases. (a) Ratio of the plane-averaged fields below and above each induction plane, against the Bunemann requirement (this does not depend on the geometry model). (b) Fraction of \NTrace\ electrons from the response plane that end on V or U, in full 3D (filled) and aligned 2D (open, dashed). The vertical dashed line marks the 3\,mm gap used in the rest of the note.\par}
+#+end_export
+
+- Aligned-2D: U shadows V so never any V collection.  3D shows otherwise.
+- Assumed mesh gap of 3 mm breaks transparency at 1% level in 3D.  Best to have at least 6 mm.
+
+
+* Mean collection responses
+
+#+begin_export latex
+\begin{center}
+\includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{nominal-line-response}
+\end{center}
+{\tiny Height-averaged collection line responses for the nominal run. (a) Current against the time since the electrons left the response plane. (b) The same with the SBND electronics, before diffusion. The RMS widths in (b) are \SigFRAligned, \SigFRSlices, \SigFRFull\ and \SigFRGarfield$\us$ for aligned 2D, phase slices, full 3D and Garfield.\par}
+#+end_export
+
+
+* Far field
+
+#+begin_export latex
+\begin{center}
+\includegraphics[width=\textwidth,height=0.45\textheight,keepaspectratio]{garfield}
+\end{center}
+{\tiny Collection line responses: \texttt{garfield-sbnd-v1}, firep solving the same Garfield cell with the 89\,K velocity table, and firep's SBND model (mesh at 3\,mm, cathode at 2016\,mm). (a) Near arrival. (b) On a log scale: the slow induction before arrival.\par}
+#+end_export
+
+- For drift, the "cathode" position/potential doesn't matter as long as E-field is correct.
+- But, for weighting, the "cathode" is absolutely grounded, so its position matters.
+  - All early weighting is compressed into a shorter drift (eg 204 mm compared to "SBND model" 2016 mm).
+  - Limited transverse domain size plays a role here as well.
+
+* 3rd dimension effects
+
+#+begin_export latex
+\begin{center}
+\includegraphics[width=\textwidth,height=0.45\textheight,keepaspectratio]{nominal-wire-charge}
+\end{center}
+{\tiny (a) Charge collected by two neighbouring W wires from a track at fixed height $z$, relative to the mean, at the response plane. The crossed geometry steers electrons across the pitch and the steering alternates from wire to wire. (b) The even/odd modulation against drift distance: transverse diffusion along the wire averages over heights and washes it out.\par}
+#+end_export
+
+We likely can not observe 3rd dimension FR variance.
+# CLAUDE: consistent with the note: with SBND's registration the even/odd charge modulation is ~2% at
+# CLAUDE: the response plane and washes out with drift, and the telescope cannot place tracks along
+# CLAUDE: the wire to a fraction of the 3.46 mm period.
+
+* Velocity
+
+#+begin_export latex
+\begin{center}
+\includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{nominal-velocity}
+\end{center}
+{\tiny Electrons from the response plane through the full-3D field. (a) Speed against time since leaving the response plane: mean over the paths still drifting, and the 10--90\% band. (b) Mean speed against height above the W plane. (c) Time variance accrued inside the cell, $\int 2\DL(E)/v(E)^2\,dt$ along each path (mean over paths), compared with the bulk value continued at constant speed.\par}
+#+end_export
+
+Averaged over paths.
+
+* Analysis DAG
+
+#+begin_export latex
+\begin{center}
+\includegraphics[width=\textwidth,height=0.55\textheight,keepaspectratio]{chain}
+\end{center}
+{\tiny The simulation chain (top) and the three analyses. Method 1 measures the width of the raw ADC pulse and method 2 the width after deconvolution with a response $R_{SP}$. Both fit note Eq.~1. Method 3 inverts each width, raw or deconvolved, with a forward function $W_B(\sigma_d)$ computed from a response model $B$. The branch on the left (green) is Wire-Cell's DepoFluxSplat (note Sec.~7). The Morse procedure runs point charges at the six field-response impacts through sim+SP (here the idealised versions of note Sec.~5.1) and fits the extra smearing \texttt{smear\_long}. Splat adds it in quadrature to the post-drift width and integrates over ticks. Its widths are fitted like those of methods 1 and 2, and splat can also serve as a forward function for method 3 (dashed).\par}
+#+end_export
+
+* Raw vs deconvolved
+
+#+begin_export latex
+\begin{center}
+\includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{waveforms}
+\end{center}
+{\tiny Collection pulses from the full-3D line response, normalised and aligned on the peak, at three drift distances. (a) The raw ADC samples. (b) After the idealised deconvolution with the Garfield response and SBND's Gaus\_wide filter. The diffusion broadening is small compared with the detector response in both.\par}
+#+end_export
+
+* How Gaussian is the pulse?
+
+#+begin_export latex
+\begin{center}
+\includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{gaussianity}
+\end{center}
+{\tiny How Gaussian the pulses are, and how the shape depends on the field response, at $L = 200$\,mm. (a) Raw ADC pulses simulated with the Garfield and the full-3D responses. (b) Deconvolved pulses for three combinations of the response used in the simulation and in the signal processing. Solid: the pulse (five sampling phases interleaved to 0.1\,$\mu$s), from the idealised sim and SP of note Sec.~5.1; dashed: a Gaussian fitted to the contiguous samples above 10\% of the peak (between the dotted lines). Times are relative to the fitted mean. Bottom: data minus fit, in percent of the peak.\par}
+#+end_export
+
+* Gauss fits and effect of mismatched FR
+
+#+begin_export latex
+\begin{center}
+\fitwidth{\tiny\input{figs/tab-gaussianity}}
+\end{center}
+{\tiny Truncated-Gaussian fits to the pulses of note Fig.~15, $L = 200$\,mm. Mean: time from the track time. The raw mean includes the transit from the response plane and the electronics delay; the deconvolution refers the charge back to the response plane. $\chi^2$ assumes an uncertainty of 1\% of the peak on each sample (samples every 0.1\,$\mu$s), so it scales as the inverse square of a real noise level. RMS and FWHM (divided by 2.355) are computed on the pulse itself. ``sim'' and ``SP'': the responses used in the simulation and in the deconvolution.\par}
+#+end_export
+
+- Raw ADC deviates from Gaussian at a couple percent.
+- Mismatched FRs (3D sim, 2D Garfield SP) give percent-level systematic error.
+- Only matched FRs give good (perfect) fit.
+  - Note, this $\chi^2$ is not statistical.
+
+* Widths
+
+#+begin_export latex
+\[ \mathrm{Var}[f * g] = \mathrm{Var}[f] + \mathrm{Var}[g], \qquad \mathrm{Var}[f] = \frac{\int (t-\bar t)^2 f\,dt}{\int f\,dt} \]
+#+end_export
+
+- Variances add regardless of distribution.
+  - Note, variances must be over full domain for this to hold.
+- Fit \(\sigma^2\) or FWHM\(^2\) add only when every convolved factor is Gaussian.
+  - Raw pulses are never Gaussian
+- Non-Gaussian, no-noise should use RMS or use method 3.
+
+Becomes important with considering raw collection vs SP signal and when SP's FR mismatches sim/real data.
+
+* Recovering \(D_L\)
+
+#+begin_export latex
+\[ \sigma_t^2(t) = \sigma_0^2 + \frac{2\DL}{v^2}\,t \]
+#+end_export
+
+- Use \(D_L = 4.0\,\mathrm{cm^2/s}\) for the simulations.
+- Muon started at different distance.
+- Bulk drift velocity for \(v\) and to convert distance to \(t\).
+
+* Methods
+
+1. *Raw widths.*  Measure the width \(W\) of the raw ADC collection pulse
+   at each drift time and fit \(W^2 = \sigma_0^2 + (2D_L/v^2)\,t_d\), with
+   \(\sigma_0^2\) and \(D_L\) free.  Needs no field response and no signal
+   processing; exact only for the RMS width.
+2. *Signal-processed widths.*  The same fit after deconvolution with an
+   assumed response \(R_{SP}\) and SBND's Gauss filter (idealised here).
+   When \(R_{SP}\) matches the true response the pulse is Gaussian and any
+   width estimator works.
+3. *Forward function.*  A response model \(B\) (field response, electronics,
+   and the deconvolution for processed widths) predicts the width
+   \(W_B(\sigma_d)\) for a diffusion width \(\sigma_d\), with the same
+   estimator.  Each measured width is inverted to \(\sigma_d\), and
+   \(\sigma_d^2 = (2D_L/v^2)\,t_d + c\) is fitted with \(c\) free or
+   \(c = 0\).
+
+* Results from methods 1 and 2
+
+#+begin_export latex
+\begin{center}
+\includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{sigma2}
+\end{center}
+{\tiny Squared width against drift time to the response plane. (a) Method 1 on raw ADC pulses, full-3D truth, for three width estimators, each relative to its value at the shortest drift. The fitted $\DL$ is in parentheses. The dashed line is the truth. (b) Method 2, after the idealised deconvolution with the Garfield response. (c) Raw Gaussian-fit widths for each truth: the intercepts $\sigma_0^2$ differ by more than the diffusion adds over the whole drift.\par}
+#+end_export
+
+* RMS vs Gaussian, matched vs mismatched FRs
+
+#+begin_export latex
+\begin{center}
+\fitwidth{\tiny\input{figs/tab-m12}}
+\end{center}
+{\tiny $\DL$ [cm$^2$/s] from a linear fit of note Eq.~1, for each truth response (columns), method and width. The simulated value is \DLtrue. The last rows give the fitted intercepts.\par}
+#+end_export
+
+- RMS is most robust for raw but only if full domain used.
+- Mismatch FR: RMS and Gaussian error has different signs.
+- \(\sigma^2_0\) strongly soaks up bias from FR mismatch.
+
+* Method 3 results - raw collection
+
+#+begin_export latex
+\begin{center}
+\fitwidth{\small\input{figs/tab-m3raw}}
+\end{center}
+{\tiny Method 3 on raw Gaussian-fit widths: $\DL$ [cm$^2$/s] when the analysis model (columns) differs from the truth (rows). ``free'' fits $\sigma_d^2 = (2\DL/v^2)t_d + c$, ``origin'' fixes $c = 0$.\par}
+#+end_export
+
+* Method 3 results - ideal deconvolution
+
+#+begin_export latex
+\begin{center}
+\fitwidth{\small\input{figs/tab-m3sp}}
+\end{center}
+{\tiny As note Table~8, for Gaussian-fit widths after deconvolution with the Garfield response.\par}
+#+end_export
+
+
+Allowing $c$ to float soaks up bias from mismatched FRs
+
+* Pulse shape vs FR model
+
+#+begin_export latex
+\begin{center}
+\includegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{shapes}
+\end{center}
+{\tiny Collection pulses of a horizontal track at $L = 200$\,mm for every response model, normalised to the peak and aligned on the centroid, with the differences from Garfield (bottom). (a) Raw ADC (the analogue waveform before sampling). (b) After deconvolution with the Garfield response and Gaus\_wide (five sampling phases interleaved to 0.1\,$\mu$s).\par}
+#+end_export
+GARFIELD more different than firep than different firep models.
+
+
+* Pulse shape vs FR model
+#+begin_export latex
+\begin{center}
+\fitwidth{\small\input{figs/tab-shapes}}
+\end{center}
+{\tiny Pulses at $L = 200$\,mm for each response model: centroid time relative to Garfield, and widths of the raw and the deconvolved pulse (Garfield response in the deconvolution). Averages over eight sampling phases; the crossed models are averaged over height.\par}
+#+end_export
+
+* Splat - test with "true" signal
+
+#+begin_export latex
+\begin{center}
+\includegraphics[width=\textwidth,height=0.4\textheight,keepaspectratio]{splat}
+\end{center}
+{\tiny (a) Gaussian-fit squared widths of splat (open) and idealised sim+SP (filled) signals of horizontal muons, full-3D truth, with the Garfield response or the truth itself in the deconvolution (and in the Morse procedure). (b) Intercepts with matched responses: the sim+SP intercept, the squared extra smearing from the Morse procedure (six equally weighted impacts) and from all start positions weighted uniformly, and the splat intercept.\par}
+#+end_export
+
+- \(D_L\) recovered exactly from splat regardless of how splat constructed.
+- Intercept is splat "extra smearing" plus time bin \(T/\sqrt{12}\) resolution (added in quadrature).
+
+* Different drift HV
+
+#+begin_export latex
+\begin{center}
+\includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{runs}
+\end{center}
+{\tiny Full-3D line responses for the three runs. (a) Current: at $-80$\,kV the electrons take longer to reach the wires. (b) With the electronics, normalised and aligned on the peak: the shapes are nearly the same.\par}
+#+end_export
+The -80 kV run is illustrative, not a real SBND run.
+
+
+
+
+

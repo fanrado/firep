@@ -1,0 +1,153 @@
+\section{What a pulse width measures}
+\label{sec:width}
+
+\subsection{Diffusion in time}
+
+An electron cloud drifting in a uniform field $E$ grows along the drift at
+the rate $d\sigma_L^2/dt = 2\DL(E)$.  What a wire records is time, and a
+spatial spread $\sigma_L$ becomes a time spread $\sigma_L/v(E)$.  When the
+cloud enters a region of different field, its front and back keep their
+separation in time: each electron takes the same path a little later than
+the one in front.  So the time variance is what is conserved, and along a
+path it grows as
+\begin{equation}
+  \frac{d\sigma_t^2}{dt} = \frac{2\DL(E(t))}{v(E(t))^2} .
+  \label{eq:dsig}
+\end{equation}
+In the bulk $E$ is constant and Eq.~\eqref{eq:dsig} integrates to the
+diffusion term of Eq.~\eqref{eq:model}, with $v$ the bulk speed.  Inside
+the wire planes the field is higher and differs from path to path.
+Section~\ref{sec:invariance} explains why that leaves the measured time
+width alone, and Sec.~\ref{sec:velocity} measures how much
+Eq.~\eqref{eq:dsig} still accumulates there.  The slope of
+Eq.~\eqref{eq:model} measures $\DL/v^2$, so $v$ has to be known separately,
+for example from the drift time of tracks that cross the cathode.
+
+\subsection{Why the local speed does not change the time width}
+\label{sec:invariance}
+
+The squared width enters Eq.~\eqref{eq:model} in units of time, measured
+by the ADC clock, and the drift distances of the tracks are turned into
+times with the bulk speed.  Near the wires the speed is higher and varies
+from path to path.  It is tempting to correct the measured width by the
+ratio of the local to the bulk speed.  That would be wrong: the time width
+does not depend on the local speed at all.  It is fixed in the bulk, where
+diffusion builds it up, and it arrives unchanged.
+
+\paragraph{Traffic.}  Cars pass a toll booth one every two seconds.  Beyond
+it the speed limit doubles.  The cars end up twice as far apart, but a
+camera further down the road still sees one car every two seconds.  The
+camera measures time gaps, and those were set when the cars passed the
+booth.  The ADC is the camera.
+
+\paragraph{A sharp speed boundary.}  Two electrons on the same path cross a
+boundary $\delta t$ apart, the speed doubling from $v$ to $2v$
+(Fig.~\ref{fig:invariance}a).  The field does not change with time, so each
+electron meets exactly the same conditions after the boundary and takes the
+same time to reach the wire.  They arrive $\delta t$ apart.  Their
+separation in space is $v\,\delta t$ before the boundary and $2v\,\delta t$
+after it: the spatial width doubles, as Xin Qian pointed out, while the
+time width is unchanged.
+
+\paragraph{Continuous change.}  A smoothly varying speed is a stack of thin
+slabs, each of thickness $ds$ with its own speed, and the argument applies
+at every interface between slabs.  Each interface passes the time gap
+through unchanged and rescales the spatial gap by the ratio of the speeds
+on either side.  The ratios telescope, so after any number of slabs the
+time gap is still $\delta t$ and the spatial gap is $v(s)\,\delta t$, set
+by the local speed alone.  In the limit of thin slabs this is the
+statement that the transit time from a point $s$ on the path to the wire,
+\begin{equation}
+  T(s) = \int_s^{\rm wire} \frac{ds'}{v(s')} ,
+\end{equation}
+depends on $s$ but not on when the electron is there.  An electron at $s$ at
+time $t_s$ arrives at $t_s + T(s)$, so arrival-time differences equal
+passage-time differences at any $s$.  Seen as a flow, the electron flux
+$n\,v$ through each cross-section of a flow tube is the same, so the
+current through every surface along the path has the same shape in time,
+only delayed.  The density $n$ (and with it the spatial width) varies as
+$1/v$.
+
+\paragraph{In three dimensions.}  Let $\tau(\rvec)$ be the time an
+electron at $\rvec$ needs to reach the wire.  It satisfies
+$\mathbf{v}\cdot\nabla\tau = -1$.  An electron at $\rvec$ at time $t_0$
+arrives at $t_0 + \tau(\rvec)$.  On an isochronous track every $t_0$ is the
+same, so the arrival-time spread is the spread of $\tau$ over the electron
+cloud.  Along the drift, in the bulk where the cloud is when diffusion has
+built it up, $|\nabla\tau| = 1/v_{\rm bulk}$, so $\sigma_t = \sigma_L/v_{\rm bulk}$
+exactly, whatever happens downstream.  Across the drift, $\tau$ differs
+between paths (start position across the pitch, height along the wire).
+That difference is the spread of the field response, which belongs to
+$\sigma_0$ and does not depend on the drift distance.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{invariance}
+  \caption{(a) Electrons crossing a sharp boundary where the speed doubles:
+    the time gaps (horizontal) are unchanged, the spatial gaps (vertical)
+    double.  (b) \InvK\ electrons traced through the full-3D SBND field,
+    starting \InvDy\,mm apart in height on one line above the wires, so
+    that they enter the cell \InvDt$\us$ apart.  (c) Their spacing in time
+    as they pass given heights, relative to \InvDt$\us$ (points), and their
+    spacing in space at common times, relative to \InvDy\,mm (lines),
+    against height.  The spatial spacing follows the local speed (dashed;
+    the pairs are 0.37\,mm apart, so they average it), while the time
+    spacing stays at one.}
+  \label{fig:invariance}
+\end{figure}
+
+Figure~\ref{fig:invariance}b,c shows this with electrons traced through the
+solved SBND field.  Their time gaps when they pass heights from 20\,mm down
+to 0.5\,mm equal \InvDt$\us$ to a relative \InvTgapDev, and their
+arrival-time gaps to a relative \InvAgapDev, the precision of the path
+integration.  Over the same distance their spatial gaps grow by up to a
+factor \InvSgapMax\ as the electrons speed up past the U and V planes.
+
+So the measured width needs no correction for the local speed, and using
+the bulk speed to turn drift distances into times is consistent with it.
+The local speed enters only through the diffusion that continues inside
+the fast region, the integral of Eq.~\eqref{eq:dsig} there.
+Section~\ref{sec:velocity} shows that this is negligible.
+
+\subsection{Widths add, for one definition of width}
+
+A measured pulse is the diffusion Gaussian convolved with the detector
+response (field response, electronics) and then sampled.  For the
+\emph{second central moment} there is an exact statement.  The Fourier
+transform of a convolution is a product, and the logarithm of the transform
+generates the cumulants, so cumulants of independent convolution factors
+add.  The second cumulant is the variance:
+\begin{equation}
+  \mathrm{Var}[f * g] = \mathrm{Var}[f] + \mathrm{Var}[g],
+  \qquad
+  \mathrm{Var}[f] = \frac{\int (t-\bar t)^2 f\,dt}{\int f\,dt} .
+  \label{eq:var}
+\end{equation}
+This holds whatever the shapes, provided the integrals are taken over the
+whole pulse and $\int f \ne 0$.  For the RMS width, Eq.~\eqref{eq:model} is
+therefore exact with $\sigma_0^2$ the variance of the detector response.
+Sampling at a phase uniformly distributed over the tick $T$ adds $T^2/12$ to
+the variance on average, a constant that $\sigma_0^2$ absorbs.  Any other
+width, such as a Gaussian fit or the full width at half maximum, is additive
+only for Gaussian factors.  The detector response is not Gaussian, so for
+those widths $\sigma_0$ varies with the diffusion and the fitted slope is
+biased.  Section~\ref{sec:methods} measures how much.  The RMS width has its
+own weakness, its sensitivity to the tails and to noise, which the
+noise-free pass cannot show.
+
+\subsection{Which tracks}
+\label{sec:which}
+
+On an isochronous track the charge arriving at the anode is uniform across
+the collection-wire pitch, \emph{whatever the track's direction in the wire
+plane}.  Each collection wire therefore sees the sum, over all start
+positions across the pitch and over every wire's neighbours, of the
+single-electron response, which we call the \emph{line response}.
+Transverse diffusion across the wires leaves a uniform distribution
+uniform, so in a 2D model it changes nothing.  Requiring the track to be
+perpendicular to the collection wires matters for two other reasons.  It
+fixes the charge per wire (the signal to noise), and in the crossed geometry
+it fixes which heights along the wire the track samples
+(Sec.~\ref{sec:responses}).  Departures from isochronicity broaden the pulse
+directly, by $p\cot\theta_{xz}/v$ per wire, which is why that angle needs
+the tighter cut.

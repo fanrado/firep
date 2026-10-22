@@ -1,0 +1,266 @@
+\section{Forward model and the three methods}
+\label{sec:forward}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{chain}
+  \caption{The simulation chain (top) and the three analyses.  Method 1
+    measures the width of the raw ADC pulse and method 2 the width after
+    deconvolution with a response $R_{SP}$.  Both fit
+    Eq.~\eqref{eq:model}.  Method 3 inverts each width, raw or deconvolved,
+    with a forward function $W_B(\sigma_d)$ computed from a response model
+    $B$.  The branch on the left (green) is Wire-Cell's DepoFluxSplat
+    (Sec.~\ref{sec:splat}).  The Morse procedure runs point charges at the
+    six field-response impacts through sim+SP (here the idealised versions
+    of Sec.~\ref{sec:ideal}) and fits the extra smearing
+    \texttt{smear\_long}.  Splat adds it in quadrature to the post-drift
+    width and integrates over ticks.  Its widths are fitted like those of
+    methods 1 and 2, and splat can also serve as a forward function for
+    method 3 (dashed).}
+  \label{fig:chain}
+\end{figure}
+
+Figure~\ref{fig:chain} shows the chain.  It also shows, on the left, a
+shortcut that Wire-Cell offers for the whole of simulation and signal
+processing: DepoFluxSplat,
+which replaces the field response, electronics and deconvolution by a
+Gaussian smearing measured once with the Morse procedure.
+Section~\ref{sec:splat} tests it against the full chain.
+
+\subsection{Idealised simulation and signal processing}
+\label{sec:ideal}
+
+This note does not run Wire-Cell's simulation or its signal processing.
+Both are replaced by idealised versions written for this study
+(\texttt{scripts/forward.py}).  They keep what sets the pulse width and
+leave out what needs real noise, real channels and real data handling.
+Throughout the note, ``sim'', ``SP'' and ``sim+SP'' mean these idealised
+versions.  Running Wire-Cell itself belongs to the work towards real data
+(Sec.~\ref{sec:data}).
+
+\paragraph{Idealised simulation.}  A track at drift distance $L$
+($L \ge$ \Lmin\,mm) produces electrons that drift to the response plane
+at 100\,mm in the time $t_d = (L - 100\,\mathrm{mm})/v$, with $v$ the bulk
+speed.  On the way they spread by a Gaussian of time variance
+$\sigma_d^2 = 2\DL t_d/v^2$ and, along the collection wire, by a Gaussian
+of variance $\sigma_z^2 = 2\DT t_d$.  This is what Wire-Cell
+simulates~\cite{wct}: constant $\DL$, $\DT$ and $v$ in the bulk and a field
+response from the response plane on.  The field response itself has no
+diffusion.  Section~\ref{sec:velocity} shows that diffusion inside the last
+100\,mm is negligible, and the model has an option to add it along each path
+with Eq.~\eqref{eq:dsig}.  The simulated values are $\DL = \DLtrue\cmsq$ and
+$\DT = \DTtrue\cmsq$.
+
+The current on one collection wire is the line response of
+Sec.~\ref{sec:linesum} for the track's height $z_t$, averaged over heights
+with the Gaussian of width $\sigma_z$, and convolved in time with the
+diffusion Gaussian.  For a sample of tracks at random heights we use the
+height-averaged line response, which does not depend on $\DT$ at all.  The
+electronics are Wire-Cell's cold-electronics function with SBND's settings:
+14\,mV/fC and a shaping parameter of 2.2$\us$ (peak at 2.58$\us$), with
+$(2^{12}-1)/1.8\,\mathrm{V}$ ADC counts per volt.  The waveform is sampled at
+0.5$\us$ with a phase that we average over eight values.  Figure~\ref{fig:waveforms}
+shows pulses at three drift distances.  We scan $L$ from \Lmin\ to
+\Lmax\,mm in \NL\ steps.
+
+Compared with Wire-Cell's SBND simulation, the idealised simulation leaves
+out the noise, the ADC rounding and baselines, the RC (AC-coupling)
+response, the interpolation of the field response between impact positions
+and the statistical fluctuation of the number of electrons.  The waveforms
+are therefore noise-free, analogue values sampled at the ADC times.
+
+\paragraph{Idealised signal processing.}  Wire-Cell's signal processing
+deconvolves in time and across wires~\cite{wcsp}.  For a charge that is
+uniform across the wires only the zero wire frequency is present, and the
+wire filter passes it, so the 2D deconvolution reduces to a 1D one with the
+line response:
+\begin{equation}
+  q(\omega) = \frac{M(\omega)}{R_{SP}(\omega)}\,F(\omega),
+  \qquad F(f) = \exp\!\left[-\tfrac12 (f/0.10\,\mathrm{MHz})^2\right],
+  \label{eq:decon}
+\end{equation}
+with $M$ the ADC waveform, $R_{SP}$ the line response times the electronics,
+integrated over each tick, and $F$ SBND's Gaus\_wide filter, a Gaussian of
+$1.59\us$ in time.  The idealised SP is this one FFT over the whole
+waveform.  It leaves out the parts of Wire-Cell's signal processing that
+act on real data:
+\begin{itemize}
+\item the regions of interest, found with Wiener-filtered waveforms and
+  thresholds that are multiples of each channel's noise RMS.  Wire-Cell's
+  SP needs a noise floor for these, so it cannot be run meaningfully on
+  noise-free input;
+\item the baseline restored within each region of interest;
+\item the 2D wire filter acting on charge that is not uniform across wires;
+\item the zeroing of $F$ at $f = 0$.  On its own, without the baselines
+  restored later, it subtracts a constant over the whole transform window
+  and lowers the fitted $\DL$ by 1--3\% (we checked), so the idealised SP
+  keeps the DC bin.
+\end{itemize}
+For $R_{SP}$ we use the Garfield response, which is what SBND uses, and
+the firep aligned and full-3D responses.  The region boundaries and their
+baselines can change the tails of real processed pulses, and with them the
+RMS and FWHM widths.  That is the main effect that this idealised study
+cannot show.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{waveforms}
+  \caption{Collection pulses from the full-3D line response, normalised and
+    aligned on the peak, at three drift distances.  (a) The raw ADC
+    samples.  (b) After the idealised deconvolution with the Garfield response and
+    SBND's Gaus\_wide filter.  The diffusion broadening is small compared
+    with the detector response in both.}
+  \label{fig:waveforms}
+\end{figure}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{gaussianity}
+  \caption{How Gaussian the pulses are, and how the shape depends on the
+    field response, at $L = 200$\,mm.  (a) Raw ADC pulses simulated with
+    the Garfield and the full-3D responses.  (b) Deconvolved pulses for
+    three combinations of the response used in the simulation and in the
+    signal processing.  Solid: the pulse (five sampling phases interleaved
+    to 0.1\,$\mu$s), from the idealised sim and SP of Sec.~\ref{sec:ideal};
+    dashed: a Gaussian fitted to the contiguous samples
+    above 10\% of the peak (between the dotted lines).  Times are relative
+    to the fitted mean.  Bottom: data minus fit, in percent of the peak.}
+  \label{fig:gaussianity}
+\end{figure}
+
+\begin{table}[htb]
+  \centering
+  \small
+  \input{figs/tab-gaussianity}
+  \caption{Truncated-Gaussian fits to the pulses of
+    Fig.~\ref{fig:gaussianity}, $L = 200$\,mm.  Mean: time from the track
+    time.  The raw mean includes the transit from the response plane and
+    the electronics delay; the deconvolution refers the charge back to the
+    response plane.  $\chi^2$ assumes an uncertainty of 1\% of the peak on
+    each sample (samples every 0.1\,$\mu$s), so it scales as the inverse
+    square of a real noise level.  RMS and FWHM (divided by 2.355) are
+    computed on the pulse itself.  ``sim'' and ``SP'': the responses used in
+    the simulation and in the deconvolution.}
+  \label{tab:gaussianity}
+\end{table}
+
+\subsection{Pulse shapes}
+\label{sec:pulseshapes}
+
+Figure~\ref{fig:gaussianity} and Table~\ref{tab:gaussianity} look at the
+shape at the shortest drift, where the response dominates.
+\begin{itemize}
+\item \emph{Raw pulses are not Gaussian.}  The residuals reach 2.5--3.5\% of
+  the peak, with lobes on both flanks and a late excess from the slow fall
+  of the electronics response.  The fitted $\sigma$ is smaller than the RMS
+  width (1.42 against 1.52$\us$ for Garfield, 1.32 against 1.36$\us$ for
+  full 3D), because the tails carry variance that a Gaussian does not
+  model.  This is why the Gaussian-fit and FWHM widths are not additive in
+  Sec.~\ref{sec:methods}.  Garfield's residual is $+0.3\%$ well before the
+  pulse, which is its slow pedestal (Sec.~\ref{sec:garfield}).
+\item \emph{A matched deconvolution is Gaussian.}  When the idealised
+  simulation and signal processing use the same response, Garfield or full
+  3D, the
+  deconvolved pulse is the Gaussian filter convolved with the diffusion
+  Gaussian.  The residuals are below 0.1\%, $\sigma$, RMS and FWHM agree,
+  and both responses give the same 1.59$\us$.  The response drops out
+  entirely.
+\item \emph{A mismatched deconvolution is not.}  Simulating with full 3D
+  and deconvolving with Garfield is a stand-in for the real case, where
+  Nature's response differs from the one in the signal processing.  The
+  pulse then comes out 0.31$\us$ late and narrower ($\sigma$ = 1.51 against
+  1.59$\us$).  It has residuals of up to 1.3\% with negative lobes, and its
+  widths disagree among themselves (RMS 1.44, FWHM 1.51$\us$).  The change
+  in $\sigma^2$, about 0.26$\us^2$, is two thirds of the whole diffusion
+  signal at 2\,m.  It is a constant, so a free intercept absorbs it, but any analysis
+  that takes $\sigma_0$ from the signal-processing response would carry it
+  as a bias.  With Wire-Cell's real SP, the regions of interest and their
+  baselines will add to these shapes, mostly in the tails.
+\end{itemize}
+
+\subsection{Width estimators and methods}
+\label{sec:estimators}
+
+\paragraph{Width estimators.}  \emph{RMS}: the square root of the second
+central moment of the samples from 8$\us$ before to 12$\us$ after the peak.
+\emph{Gaussian fit}: a least-squares Gaussian fitted to the contiguous
+samples above 10\% of the peak, as a hit finder would do.
+\emph{FWHM}: the full width at half maximum by linear interpolation, divided
+by $2\sqrt{2\ln2}$.
+
+\paragraph{Method 1: raw widths.}  For each drift distance $L_i$ the raw
+ADC pulse of the collection wire gives a width $W_i$, with one of the
+estimators above, at drift time $t_{d,i} = (L_i - 100\,\mathrm{mm})/v$.
+The squared widths are fitted with Eq.~\eqref{eq:model},
+\begin{equation}
+  W_i^2 = \sigma_0^2 + \frac{2\DL}{v^2}\,t_{d,i},
+  \label{eq:m1fit}
+\end{equation}
+with $\sigma_0^2$ and $\DL$ free.  Using $t_{d,i}$ instead of the full drift
+time to the wires changes only $\sigma_0^2$.  Method 1 needs neither a field
+response nor signal processing.  It is exact for the RMS
+(Sec.~\ref{sec:width}), and for the other estimators it is biased by how far
+their widths are from adding in quadrature.
+
+\paragraph{Method 2: deconvolution.}  The widths of the pulses after the
+idealised SP, Eq.~\eqref{eq:decon}, fitted with Eq.~\eqref{eq:m1fit}.
+
+\paragraph{Method 3: forward function.}  Methods 1 and 2 assume that the
+squared width grows linearly with $\sigma_d^2$, which holds only for the RMS
+(Sec.~\ref{sec:width}).  Method 3 instead uses a model of the detector to
+predict the width that a given diffusion produces, for the same estimator.
+An \emph{analysis response model} $B$ is a choice of line response
+$r_B(t)$ (any of the four responses of Sec.~\ref{sec:responses}) together
+with the electronics response $e(t)$.  For a diffusion width $\sigma_d$ it
+predicts the raw pulse
+\begin{equation}
+  P_B(t;\sigma_d) = \left(G_{\sigma_d} * r_B * e\right)(t),
+  \label{eq:pb}
+\end{equation}
+with $G_{\sigma}$ a unit Gaussian of width $\sigma$, sampled at the ADC
+period.  For processed widths the same pulse is passed through the
+idealised SP, Eq.~\eqref{eq:decon}, with the analysis's response $R_{SP}$:
+$P_B \to \mathcal{D}_{R_{SP}}[P_B]$.  The \emph{forward function} is the
+width estimator $\mathcal{E}$ (RMS, Gaussian fit or FWHM) applied to that
+predicted pulse,
+\begin{equation}
+  W_B(\sigma_d) = \mathcal{E}\left[P_B(\,\cdot\,;\sigma_d)\right],
+  \label{eq:wb}
+\end{equation}
+averaged over the sampling phase.  $B$ has no free parameters.  $W_B$ is
+computed once from the model and tabulated for $\sigma_d$ from 0 to
+1.6$\us$.  It is monotonic, so it can be inverted.
+
+The measurement is a set of widths $W_i$, each from tracks at drift time
+$t_{d,i}$ (in practice, from a bin of tracks).  Each is turned into the
+diffusion width that the model needs to reproduce it,
+\begin{equation}
+  \hat\sigma_{d,i}^2 = \left[W_B^{-1}(W_i)\right]^2 ,
+\end{equation}
+and these are fitted with
+\begin{equation}
+  \hat\sigma_{d,i}^2 = \frac{2\DL}{v^2}\,t_{d,i} + c .
+  \label{eq:m3fit}
+\end{equation}
+The fitted parameters are $\DL$ and, optionally, the constant $c$.  An
+alternative is to fit the widths directly, minimising
+$\chi^2(\DL, c) = \sum_i [W_i - W_B(\sqrt{2\DL t_{d,i}/v^2 + c})]^2/\delta W_i^2$.
+Without noise the two give the same answer.  With real uncertainties
+$\delta W_i$ the direct fit weights the points properly, and it is the one
+to use on data.
+
+The constant $c$ says how far the analysis trusts $B$.  If $B$ is exactly
+the detector's response, the inferred $\hat\sigma_d^2$ is the diffusion
+alone and $c = 0$.  Fitting through the origin then gives $\DL$ even from a
+single width, because $B$ supplies the intrinsic width $\sigma_0$.  If
+the real response differs from $B$ by an extra Gaussian smearing of
+variance $c$, a free $c$ absorbs it exactly, for any estimator.  For other
+differences it absorbs most of the change, because the change is nearly
+constant in $\sigma_d$.  For the RMS estimator,
+$W_B^2 = \sigma_{0,B}^2 + \sigma_d^2$ exactly, so method 3 with a free $c$
+is method 1, and with $c = 0$ it is method 1 with the intercept fixed to
+$B$'s.  For a Gaussian fit or the FWHM, $W_B$ is not of that form, and
+method 3 corrects the nonlinearity that biases methods 1 and 2.  We fit
+with $c$ free and with $c = 0$.  The second is what makes method 3
+attractive, and Sec.~\ref{sec:methods} shows that it is also what makes it
+fragile.

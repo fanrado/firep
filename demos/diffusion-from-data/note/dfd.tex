@@ -1,0 +1,95 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\geometry{margin=1in}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\graphicspath{{figs/}}
+
+% Numbers are macros written by the recipes (../Snakefile).
+\IfFileExists{figs/nominal-fr.tex}{\input{figs/nominal-fr}}{}
+\IfFileExists{figs/hv80-fr.tex}{\input{figs/hv80-fr}}{}
+\IfFileExists{figs/triple-fr.tex}{\input{figs/triple-fr}}{}
+\IfFileExists{figs/methods.tex}{\input{figs/methods}}{}
+\IfFileExists{figs/runs.tex}{\input{figs/runs}}{}
+\IfFileExists{figs/garfield.tex}{\input{figs/garfield}}{}
+\IfFileExists{figs/meshgap.tex}{\input{figs/meshgap}}{}
+\IfFileExists{figs/invariance.tex}{\input{figs/invariance}}{}
+\IfFileExists{figs/splat.tex}{\input{figs/splat}}{}
+\IfFileExists{figs/pedestal.tex}{\input{figs/pedestal}}{}
+\IfFileExists{figs/integrals.tex}{\input{figs/integrals}}{}
+\IfFileExists{figs/gforder.tex}{\input{figs/gforder}}{}
+\IfFileExists{figs/thinwire.tex}{\input{figs/thinwire}}{}
+
+\newcommand{\DL}{D_L}
+\newcommand{\DT}{D_T}
+\newcommand{\us}{\ensuremath{\,\mu\mathrm{s}}}
+\newcommand{\rvec}{\mathbf{r}}
+\newcommand{\cmsq}{\ensuremath{\,\mathrm{cm^2/s}}}
+
+\title{Measuring longitudinal diffusion with SBND isochronous muons:\\
+  pulse widths, signal processing and forward functions}
+\author{Brett Viren}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+  The time width of a collection-wire pulse from an isochronous track grows
+  with drift time as $\sigma_t^2 = \sigma_0^2 + (2\DL/v^2)\,t$.  We study
+  how well three analyses recover the longitudinal diffusion constant $\DL$
+  in SBND: widths of raw ADC pulses, widths after signal processing, and a
+  forward function that predicts the width from the diffusion.  The field
+  responses come from analytic solutions of SBND's wire planes in three
+  geometry models (aligned 2D, phase slices, full 3D), plus the Garfield
+  response that SBND's simulation uses.  This first pass uses an idealised,
+  noise-free simulation and deconvolution in place of Wire-Cell's.  In it the
+  second moment of the raw pulse recovers the simulated $\DL$ exactly,
+  because variances add under convolution; a Gaussian fit overstates it by
+  about 8\% and the FWHM by 10--13\%.  After deconvolution with the right
+  response a Gaussian fit is exact.  The detector response contributes
+  $\sigma_0^2 \approx 2\us^2$, and it differs between the response models by
+  0.1--0.5$\us^2$.  The whole diffusion signal over the full 2\,m drift is
+  only \SigDiffMax$\us^2$.  So any analysis that takes $\sigma_0$ from a
+  response model rather than from the data fails.  The single-velocity
+  model holds: electrons keep the bulk speed until they pass the U plane, and
+  the faster last few millimetres change the time variance by only
+  $4\times10^{-4}\us^2$.  We identify the Garfield cell behind
+  Wire-Cell's SBND response and reproduce it with firep to 0.5\% in pulse
+  width.  Its larger RMS width comes from the cell's cathode at 204\,mm and
+  the response format's $\pm10$ wires, not from the solver.  Whether
+  electrons are lost on the induction planes depends on the unpublished
+  distance from the collection plane to the mesh: none are lost for 6\,mm
+  or more, but about 1\% are lost at 3\,mm.  Over SBND's cathode voltages
+  from $-100$ to $-55$\,kV the induction planes become more transparent,
+  the estimator biases shrink a little, and the intercepts of the 2D
+  responses grow.  Below 500\,V/cm the drift speed must come from a
+  parameterisation valid there: Walkowiak's runs up to 14\% high at
+  275\,V/cm.
+\end{abstract}
+
+\tableofcontents
+
+\input{sections/01-intro}
+\input{sections/02-width}
+\input{sections/03-detector}
+\input{sections/04-responses}
+\input{sections/05-forward}
+\IfFileExists{figs/methods.tex}{\input{sections/06-methods}}{}
+\IfFileExists{figs/splat.tex}{\input{sections/065-splat}}{}
+\IfFileExists{figs/runs.tex}{\input{sections/07-runs}}{}
+\input{sections/08-data}
+\input{sections/09-summary}
+\input{sections/99-bib}
+
+\end{document}

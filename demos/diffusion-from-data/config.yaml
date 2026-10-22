@@ -1,0 +1,35 @@
+# Parameters for the diffusion-from-data demo: measuring the longitudinal
+# diffusion constant D_L with SBND isochronous muons.  See README.md and
+# design.md.
+
+rundir: runs
+
+# A torch build that can drive this host's GPUs (driver CUDA 12.5); firep is
+# installed editable into it.  The project .venv falls back to the CPU.
+python: ~/.cache/firep-cu124/bin/python
+
+# Run conditions (scripts/sbnd.py RUNS): cathode voltage, wire biases,
+# lattice registration.  "nominal" is SBND as built (-100 kV; U -200, V 0,
+# W +430 V); hv80, hv65, hv55 are SBND's runs at -80, -65, -55 kV.
+# "triple" puts the U-V crossings on the Y wires (delta = 0), to show what
+# the registration does.
+runs: [nominal, hv80, hv65, hv55, triple]
+# SBND's cathode-HV runs (with Garfield responses and landing studies).
+hv_runs: [nominal, hv80, hv65, hv55]
+
+# Geometry models of the anode (fr.py).
+models: [aligned, slices, full3d]
+
+# Simulated ("true") transport: Wire-Cell's SBND values.
+transport:
+  dl: 4.0        # cm^2/s
+  dt: 8.8        # cm^2/s
+  temperature: 88.4
+
+# Responses the signal processing / forward function may assume.
+# garfield = wire-cell-data garfield-sbnd-v1 (what SBND uses).
+analysis_models: [garfield, aligned, full3d]
+
+# Copy of Yichen Li's Garfield working area (SBND decks and outputs behind
+# wire-cell-data garfield-sbnd-v1).
+garfield_build: /nfs/data/1/bviren/garfield-yichen/yichen/garfield-build

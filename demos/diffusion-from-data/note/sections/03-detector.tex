@@ -1,0 +1,135 @@
+\section{The SBND detector model}
+\label{sec:detector}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{geometry}
+  \caption{The SBND anode in firep's coordinates.  (a) Face-on: vertical
+    collection (W) wires and U, V wires at $\pm60^\circ$, all at 3\,mm
+    pitch, with SBND's lattice registration: U--V crossings are pair-wise,
+    halfway between W wires.  The U/V crossing pattern repeats along a W wire every
+    $P = p/\sin60^\circ = 3.46$\,mm.  The selected track is isochronous and
+    crosses the W wires.  The marks on the central wire are the heights of
+    the phase slices of Sec.~\ref{sec:responses}.  (b) Side view, with
+    the biases, the grounded mesh, the response plane and the cathode (the
+    drift axis is not to scale above the wires).  A deposit drifting toward
+    the anode spreads along the drift ($\sigma_L$, seen as $\sigma_t$) and
+    across it ($\sigma_T$).}
+  \label{fig:geometry}
+\end{figure}
+
+SBND has two drift volumes of 2\,m each, with a central cathode at
+$-100$\,kV and an anode wall on each side~\cite{sbndapa}.  Each anode has
+three planes of 0.150\,mm copper-beryllium wire at 3\,mm pitch and 3\,mm
+spacing: two induction planes, U and V, at $\pm60^\circ$ to the vertical, and
+a collection plane with vertical wires (Fig.~\ref{fig:geometry}).
+
+\paragraph{Plane names and coordinates.}  We name the planes as Wire-Cell does: U and V for the induction planes and W for
+the collection plane.  SBND calls the collection plane Y.  Besides
+following Wire-Cell, W avoids confusion with the $y$ coordinate.  This note
+keeps firep's coordinates: $y$ along the drift, increasing toward the
+cathode and measured from the W plane, $x$ across the W wires and $z$ along
+them.  Wire-Cell and the LArTPC experiments instead put the drift along
+$x$, with $y$ vertical and $z$ along the beam.  In SBND the collection wires
+are vertical and so run along $y$, which is where the name Y comes from.
+In those terms the note's $x$, $y$ and $z$ are SBND's $z$ (beam), the
+distance from the anode along SBND's $x$, and SBND's $y$ (vertical).
+
+The biases are $-200$, 0 and $+430$\,V on U, V and W~\cite{sbndapa}.  A grounded,
+85\%-transparent mesh lies behind the wires, flush with the face of the APA
+frame.  Its distance from the W plane is not published, and we assume
+3\,mm.  The plane positions follow Wire-Cell's SBND wire geometry~\cite{wct}:
+W at 2020.5\,mm from the cathode's mid-plane, whose face is at 4.5\,mm, so
+the cathode is 2016\,mm from W.  The firep solutions run all the way to the
+cathode, so the drift field and the far field of the weighting potentials
+are the detector's, not those of a truncated cell.
+
+\paragraph{Lattice registration.}  The three wire lattices have three
+offsets, but a translation of the origin absorbs two of them.  Because
+$\hat n_U + \hat n_V = \hat n_W$ for planes at $0$ and $\pm60^\circ$, the
+combination $\delta = o_U + o_V - o_W \pmod p$ is invariant.  If
+$\delta = 0$, every U--V crossing sits on a W wire (triple crossings).  The
+U--V crossings sit $\delta$ from a W wire.  Intersecting the U and V wires
+of Wire-Cell's SBND geometry over the whole face of both anodes puts every
+crossing 1.498\,mm (1.492--1.502\,mm) from the nearest W wire, halfway
+between W wires.  The crossings are pair-wise, as in the SBND
+drawings~\cite{sbndapa} and in MicroBooNE.  We use $\delta = 1.498$\,mm and
+keep $\delta = 0$ as a comparison (Sec.~\ref{sec:runs}).  Aligned 2D has no registration: all wires are
+stacked, as in the wire-response note~\cite{wrfp}.
+
+\paragraph{Fields and transparency.}  Averaged over the pitch, the solved
+fields with a 3\,mm mesh gap are \Edrift\,V/cm in the drift volume,
+\Euv\,V/cm between U and V, \Evw\,V/cm between V and W, and \Ewm\,V/cm
+(reversed) between W and the mesh.  The Bunemann--Cranshaw--Harvey
+criterion~\cite{bch} asks for a field ratio of at least
+$(1+\rho)/(1-\rho) = \RatioNeed$ across each induction plane, with
+$\rho = 2\pi r/p$.  With a 3\,mm gap the nominal biases give \RatioU\ at U
+and \RatioV\ at V, and neither passes.  The criterion is a sufficient
+condition (no field line ends on a wire), not a measure of loss.  Tracing
+electrons from the response plane through the solved field, the crossed
+models lose \LandVSlices\% (phase slices) and \LandVFull\% (full 3D) on V.
+Aligned 2D loses nothing on V, because each V wire sits in the shadow of
+the U wire directly above it.  It loses about 0.1--0.2\% on U, from electrons
+that start within a few microns of the line above the stacked wires.  The
+100-point start grid of the field responses (Sec.~\ref{sec:linesum})
+misses that band, so the aligned responses collect everything on W.
+
+The mesh gap decides this (Fig.~\ref{fig:meshgap}, Table~\ref{tab:meshgap}).
+The mesh, at 0\,V right behind W at $+430$\,V, takes part of the charge that
+the W wires would otherwise hold, and that lowers the V--W field.  The
+criterion is met from a gap of \MeshGapPass\,mm, and the traced losses
+vanish from about 6\,mm.  At 1\,mm about 9\% of the electrons are lost in
+full 3D.  In aligned 2D the losses stay on U and are much smaller: 1.2\% at
+1\,mm and none from 5\,mm.  The geometry model therefore matters for the
+transparency as much as the gap does.
+Garfield's cell has a ground plane 20\,mm below W (Sec.~\ref{sec:garfield})
+and loses nothing: its fields are \GfEuv\ and \GfEvw\,V/cm, with ratios
+\GfRatioU\ and \GfRatioV.  We keep 3\,mm as the working value until the
+real gap is known.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{meshgap}
+  \caption{Transparency against the distance from the W plane to the
+    mesh, nominal biases.  (a) Ratio of the plane-averaged fields below and
+    above each induction plane, against the Bunemann requirement (this
+    does not depend on the geometry model).  (b) Fraction of \NTrace\
+    electrons from the response plane that end on V or U, in full 3D
+    (filled) and aligned 2D (open, dashed).  The vertical dashed line marks
+    the 3\,mm gap used in the rest of the note.}
+  \label{fig:meshgap}
+\end{figure}
+
+\begin{table}[htb]
+  \centering
+  \small
+  \input{figs/tab-meshgap}
+  \caption{Fields [V/cm], Bunemann ratios (requirement \RatioNeed) and
+    traced losses against the mesh gap, in full 3D and aligned 2D.  The
+    last row is Garfield's cell (ground plane at 20\,mm, cathode at 204\,mm
+    and $-10$\,kV), traced in full 3D with SBND's lattice registration and
+    in aligned 2D.}
+  \label{tab:meshgap}
+\end{table}
+
+\paragraph{Drift speed and diffusion.}  firep times its paths with the
+drift-velocity table of the global fit that Garfield's gas deck uses
+(89\,K, Sec.~\ref{sec:garfield}): \Vbulk\,mm/$\mu$s at \Edrift\,V/cm.  The
+same table serves the bulk speed of the forward model.  It agrees with Li et
+al.~\cite{li2016} to about 1\% over 275--500\,V/cm.  An earlier version used
+Walkowiak's parameterisation~\cite{walkowiak}, which is fitted above
+0.5\,kV/cm.  It agrees at 500\,V/cm but runs 4, 9 and 14\% high at 400, 325
+and 275\,V/cm (Sec.~\ref{sec:runs}).  Wire-Cell's SBND simulation uses
+1.563\,mm/$\mu$s.  The simulated transport is
+Wire-Cell's: $\DL = 4.0$ and $\DT = 8.8\cmsq$.  For diffusion inside the
+wire planes we scale the field dependence of Li et al.~\cite{li2016} to the
+bulk value.
+
+\paragraph{Charge before the response plane.}  The induced charge of an
+electron on its collection wire changes by \PreCharge\% of $e$ while the
+electron drifts from the cathode to the response plane, because the U and V
+planes shield the collection plane only partly from the uniform part of the
+weighting field.  Wire-Cell's responses start at the response plane and
+leave this out.  Spread over the 1.2\,ms drift it is a negligible
+pedestal, but it is real, and an RMS width taken over a long window would
+see it.

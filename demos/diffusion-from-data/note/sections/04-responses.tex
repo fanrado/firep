@@ -1,0 +1,543 @@
+\section{Field responses in three geometry models}
+\label{sec:responses}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{models}
+  \caption{The geometry models.  (a) Aligned 2D: the three planes parallel
+    and stacked, one periodic cell (shaded).  (b) A phase slice: a 2D cell
+    perpendicular to the W wires, with the U and V lattices shifted to where
+    their wires cross the central W wire at height $z$.  (c) Full 3D:
+    electrons start on a grid over one W pitch and one crossing period $P$
+    (box).  The lines across the box are the slice heights.}
+  \label{fig:models}
+\end{figure}
+
+The three models of the wire-response note~\cite{wrfp} differ in how they
+treat the stereo angle (Fig.~\ref{fig:models}).  \emph{Aligned 2D} ignores
+it.  \emph{Phase slices} are 2D cells cut perpendicular to the W wires, one
+per height $z$ along a W wire, with U and V shifted to where their real
+wires sit at that height.  We use 32 heights over one crossing period
+$P = 3.46$\,mm.  \emph{Full 3D} solves the crossed planes.  All three use
+firep's analytic basis (the network adds nothing for wire
+planes~\cite{wrfp}), with the drift solve between the mesh and the real
+cathode and a 16-wire Bloch supercell for the collection weighting
+potential.  The surface errors are about 60\,mV on the W wires in the drift
+solve and 20\,$\mu$V in the weighting solve.
+
+\subsection{Per-electron responses and the line sum}
+\label{sec:linesum}
+
+We keep the responses per electron.  Electrons start at the response plane on a grid
+of 100 positions across one W pitch and, for the crossed models, 32 heights
+over $P$.  For each we record the Shockley--Ramo charge on W wires at offsets
+$-8\ldots7$ from the nearest wire, which is one whole supercell, so the sum
+is the charge on the whole plane.  We also record the field along the path.
+A track crossing the W wires deposits charge uniformly across the pitch, and
+every W wire collects from all its neighbours' cells.  In the crossed
+geometry those cells differ: the lattice is invariant under
+$(x, z) \to (x + p, z + P/2)$, so the cell $m$ wires away looks like the
+central cell at height $z - mP/2$.  The line response of wire 0 to a track
+at height $z$ is therefore
+\begin{equation}
+  r_{\rm line}(t; z) = \sum_m \big\langle i_{-m}(u, z - mP/2; t)\big\rangle_u ,
+\end{equation}
+with $i_k(u, z; t)$ the current on wire offset $k$ from an electron starting
+at fraction $u$ of a pitch and height $z$, and $\langle\cdot\rangle_u$ the
+average over the pitch.  Its time integral is the charge one wire collects
+per electron per pitch of track.  We checked the sum against direct tracing
+across eight wires.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{nominal-line-response}
+  \caption{Height-averaged collection line responses for the nominal run.
+    (a) Current against the time since the electrons left the response
+    plane.  (b) The same with the SBND electronics, before diffusion.  The
+    RMS widths in (b) are \SigFRAligned, \SigFRSlices, \SigFRFull\ and
+    \SigFRGarfield$\us$ for aligned 2D, phase slices, full 3D and Garfield.}
+  \label{fig:line}
+\end{figure}
+
+Figure~\ref{fig:line} compares the height-averaged line responses with the
+Garfield response.  The firep models agree with each other in shape, with a
+little more early induction in the crossed models.  Garfield has a broader
+double-humped shape and arrives about 0.3$\us$ earlier.  With the
+electronics the differences shrink to a few percent in width, but
+Sec.~\ref{sec:methods} shows that a few percent of $\sigma_0^2 \approx 2\us^2$
+is as large as the whole diffusion signal.  Section~\ref{sec:garfield}
+shows where the difference comes from.
+
+\subsection{The Garfield response}
+\label{sec:garfield}
+
+Wire-Cell's \texttt{garfield-sbnd-v1} was made by Yichen Li with Garfield.
+A copy of her working area holds two SBND cells.  The 2016 cell has W at
+$+500$\,V and seven readout wires per plane.  The 2022 cell
+(\texttt{cell\_sbnd\_run.gar}, run on 2022-04-15) has the operating biases
+($-200$, 0, $+430$\,V) and 21 readout wires.  The response file was committed
+to \texttt{wire-cell-data} on 2022-04-27.  Its 126 paths per plane (21 wires
+times six impact positions from 0 to half a pitch) are the 2022 run's
+outputs.  Every path of all three planes agrees to \GfWorst\ of its peak,
+with one scale factor of \GfScale.  That factor is the conversion from
+$\mu$A to Wire-Cell's units, divided by Garfield's \GfNorm\,$e$ per
+electron.  The 2016 cell matches none of them.  In Garfield's output the
+``direct signal'' is non-zero only on the wire that collects the electron,
+and the currents on all other wires are under ``cross-talk''.  The response
+is the sum of the two.
+
+The 2022 cell is an aligned 2D model: U, V and W at 6, 3 and 0\,mm, 150\,$\mu$m
+wire at 3\,mm pitch, 101 wires per plane over $\pm15$\,cm, a ground plane
+20\,mm below W, and a cathode plane 204\,mm above W at $-10$\,kV.  Electrons
+start 100\,mm above W.  The gas deck reads a drift-velocity table from a
+global fit.  The deck now points at the 89\,K table, but it was edited in
+2023.  The file records a speed of \GfSpeed\,mm/$\mu$s, which the 89\,K table
+gives at this field.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{garfield}
+  \caption{Collection line responses: \texttt{garfield-sbnd-v1}, firep
+    solving the same Garfield cell with the 89\,K velocity table, and
+    firep's SBND model (mesh at 3\,mm, cathode at 2016\,mm).  (a) Near
+    arrival.  (b) On a log scale: the slow induction before arrival.}
+  \label{fig:garfield}
+\end{figure}
+
+\begin{table}[htb]
+  \centering
+  \small
+  \input{figs/tab-garfield}
+  \caption{Collection line responses compared.  Charge: time integral
+    [e per electron per pitch].  Peak: time of the current maximum after
+    the response plane.  Early: charge arriving more than 5\,$\mu$s before
+    the peak.  RMS, Gauss and FWHM: widths [$\mu$s] with the SBND
+    electronics and no diffusion (FWHM divided by 2.355).  The firep rows
+    solve Garfield's cell with each of Garfield's velocity tables and with
+    Walkowiak's parameterisation, with 100 impact positions and with
+    Garfield's six.}
+  \label{tab:garfield}
+\end{table}
+
+To separate the solver from the geometry we solved Garfield's own cell with
+firep and timed the paths with each of Garfield's velocity tables
+(Fig.~\ref{fig:garfield}, Table~\ref{tab:garfield}).  With the 89\,K table
+the collection peak comes \GfPeakDiff$\us$ after Garfield's.  The
+87.7\,K and 89.6\,K tables are off by \GfPeakDiffLow\ and
+$+$\GfPeakDiffHigh$\us$, which confirms the 89\,K table.  The Gaussian and
+FWHM widths agree to 0.5\%: \GfGaus\ against \GfGausFirep\ and \GfFwhm\
+against \GfFwhmFirep$\us$.  The two solvers agree on the shape near arrival.
+
+The RMS widths differ: \GfRms$\us$ for Garfield against \GfRmsFirep\ for
+firep, and \GfRmsFirepSix\ when firep is sampled at Garfield's six
+impacts.  The rest comes from the slow induction before arrival
+(Fig.~\ref{fig:garfield}b).  The charge arriving more than 5$\us$ before the
+peak is \GfEarly\% for Garfield and \GfEarlyFirep\% for firep in the same
+cell, against \GfEarlyNominal\% in firep's model of the real detector.
+Section~\ref{sec:pedestal} explains where this slow pedestal comes from.
+Widths that ignore the tails (Gaussian fit, FWHM) are insensitive to it,
+and the RMS width is not.
+
+\subsection{Where the slow pedestal comes from}
+\label{sec:pedestal}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{pedestal}
+  \caption{The weighting potential of one W wire summed over all wires,
+    which is what a horizontal track sees, against the electron's height.
+    (a) firep's model of SBND (cathode at 2016\,mm, mesh 3\,mm below W) and
+    firep solving Garfield's cell (cathode at 204\,mm, ground plane 20\,mm
+    below W).  Dashed: straight lines fitted between 20 and 90\,mm, which
+    reach zero at \PedHNominal\ and \PedHGarfCell\,mm.  (b) Garfield's cell:
+    the sum over the whole plane (firep) and over the $\pm10$ wires stored
+    in \texttt{garfield-sbnd-v1}, reconstructed from its line current.}
+  \label{fig:pedestal}
+\end{figure}
+
+A horizontal track deposits charge uniformly across the wires, so its line
+response is the induced current from the weighting potential of one wire
+summed over every wire, $\Phi(y)$, at the electron's height $y$.  Two
+things set $\Phi$ above the wire planes (Fig.~\ref{fig:pedestal}).
+
+\paragraph{The grounded cathode.}  For the drift potential the cathode can
+be moved closer to the anode, as long as it is given the potential that
+keeps the bulk field right: the field near the wires depends only on the
+bulk field and the wire biases.  Garfield's cell does this correctly
+(495.9 against 496.6\,V/cm here).  In a weighting problem, every
+conductor except the sensing wire is at 0\,V, the cathode included, so its
+position matters.  Above the U and V planes, which screen most of the
+sensing wire's potential, what is left of $\Phi$ is the uniform
+(zero-wavenumber) part.  It behaves like a parallel-plate capacitor: a
+fraction $\phi_s$ leaks through the grounded U and V planes and falls
+linearly to zero at the grounded cathode, at height $H$,
+\begin{equation}
+  \Phi(y) \simeq \phi_s\left(1 - \frac{y}{H}\right) .
+  \label{eq:uniform}
+\end{equation}
+An electron drifting at speed $v$ therefore induces a constant current
+$e\,v\,\phi_s/H$ while it drifts.  Fitting Eq.~\eqref{eq:uniform} to the
+firep solutions gives $\phi_s = \PedLeakNominal$ and $H = \PedHNominal$\,mm
+for SBND, and $\phi_s = \PedLeakGarfCell$ and $H = \PedHGarfCell$\,mm for
+Garfield's cell.  The fits recover the cathode positions exactly.  Garfield's
+cell has a \PedRatio\ times steeper slope, and so \PedRatio\ times the
+current.  The leakage differs a little as well, because a grounded plane
+3\,mm behind W takes more of the sensing wire's field than one 20\,mm
+behind it.  In the real detector the same leaked fraction is induced
+over the whole 1.3\,ms drift, a trickle that is invisible against the
+baseline.  In the short cell much of it is squeezed into the 60\,$\mu$s
+after the response plane.
+
+\paragraph{The $\pm10$-wire truncation.}  A Wire-Cell response file
+stores, for one wire, the currents from electrons starting within
+$\pm10.5$ pitches ($\pm31.5$\,mm).  For a horizontal track the response
+should sum over the whole plane, so summing the stored regions truncates
+it.  Near the wires the sensing wire's weighting potential is concentrated
+within a few pitches and the truncation costs nothing.  At the response
+plane, 100\,mm up, the potential is spread sideways over several times
+31.5\,mm, and much of it lies outside the stored window.  The truncated sum
+there is \PedPhiTrunc, against \PedPhiGarfCell\ for the whole plane
+(Fig.~\ref{fig:pedestal}b).  As the electron descends, its footprint
+narrows and more of it falls inside the window, so the truncated sum starts
+low and climbs faster.  The result is more early charge (\GfEarly\% against
+\GfEarlyFirep\%) and a current that grows as the electron approaches.  The
+error grows with the ratio of the starting height to the width of the
+stored window.  Garfield's cell itself is wide (101 wires, $\pm15$\,cm); the
+truncation happens only when the result is stored.  Near the wires the
+reconstructed truncated sum ends about 0.006 above firep's, an offset
+within the uncertainty of Garfield's charge normalisation (about 2.04\,$e$
+per electron, Sec.~\ref{sec:garfield}).  It is not part of the truncation.
+
+\paragraph{Consequences.}  Wire-Cell simulates with this same table, so in
+Wire-Cell simulation the pedestal is part of the ``truth'': \GfEarly\% of the
+charge of a horizontal track arrives more than 5$\us$ early.  In the real
+detector it is about \GfEarlyNominal\%, some twenty times less.  This
+matters for RMS widths taken over long windows and for any comparison of
+the tails of raw pulses between simulation and data.  It does not matter
+for Gaussian-fit or FWHM widths.
+
+\paragraph{Advice for future field-response calculations.}
+\begin{itemize}
+\item Put the weighting problem's grounded boundary at the real cathode
+  distance, or replace it with an equivalent far boundary.  The drift
+  problem may use a nearer cathode at the potential that gives the right
+  bulk field, but the weighting problem may not.  firep's solutions run to
+  the real cathode (2016\,mm for SBND) at no extra cost.
+\item Model the conductors behind the collection plane as they are.  The
+  distance to the mesh or ground plane changes the leakage $\phi_s$ as well
+  as the transparency (Sec.~\ref{sec:detector}).
+\item Store enough wire regions that their sum covers the whole plane at
+  the response-plane height, i.e.\ a window several times wider than that
+  height, or carry the uniform part separately: it is one function of
+  height, Eq.~\eqref{eq:uniform}, common to every wire.
+\item Check a response file with a line-source test: the summed current of
+  a uniform line of charge should be flat at $e\,v\,\phi_s/H$ above the
+  wire planes, and its time integral should equal $1 - \Phi(y_0)$ from the
+  starting height $y_0$.
+\end{itemize}
+
+\subsection{Charge induced by each path}
+\label{sec:integrals}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{integrals}
+  \caption{Time integral of the field-response current on wire 0 of each
+    plane, against the region in which the electron starts (the wire $m$
+    it starts nearest to; $m = 0$ is wire 0's own region).  Top: mean over
+    start positions in the region.  Bottom: the value of largest magnitude,
+    with its sign.  Symmetric-log axis, linear within $\pm10^{-3}$.  firep
+    models from \IntN\ electrons at random start positions; Garfield from
+    the six stored paths per region.}
+  \label{fig:integrals}
+\end{figure}
+
+\begin{table}[htb]
+  \centering
+  \small
+  \input{figs/tab-integrals}
+  \caption{Charge [$e$, collected electron $= +1$] induced on wire 0 of each
+    plane by electrons starting 100\,mm above W: mean and largest-magnitude
+    value over the central region (wire 0's own) and over the side regions
+    of wires $\pm1$ to $\pm10$.  $\Phi_P(y_0)$ is the weighting potential of
+    the plane summed over all wires at the start height (firep).}
+  \label{tab:integrals}
+\end{table}
+
+The time integral of a path's current on wire $k$ is the charge it induces
+there, $\int I_k\,dt = \phi_k(\rvec_1) - \phi_k(\rvec_0)$.  It depends only
+on where the electron starts and ends.  For an electron collected on wire
+$k$ it is $1 - \phi_k(\rvec_0)$.  For one that passes or lands elsewhere it
+is $-\phi_k(\rvec_0)$, because every conductor except the sensing wire is at
+zero in the weighting problem.  Figure~\ref{fig:integrals} and
+Table~\ref{tab:integrals} give it for each plane and model, as Wire-Cell
+tabulates responses: on wire 0, for electrons starting 100\,mm above W in
+wire 0's own region (``central'') or in the regions of wires $\pm1$ to
+$\pm10$ (``side'').  The firep numbers use \IntN\ electrons at random start
+positions and \texttt{scripts/integrals.py}.
+
+\paragraph{The start term needs a single wire.}  The end value is exact:
+electrons end on a wire surface, where the weighting potential is 1 or 0.
+The start value at 100\,mm is the far field of Sec.~\ref{sec:pedestal}, and
+a periodic weighting solve gets it wrong for a single wire.  With $N$ wires
+per Bloch supercell every wire carries $\Phi_P(y_0)/N$ there, $\Phi_P$
+being the plane-summed potential.  The side integrals then scale as $1/N$
+and never converge: for U they are \IntUAlignedSideRaw\ with 21 wires and
+halve with each doubling of $N$.  Supercells of 81 wires or more also make
+the weighting fit fail.  We use instead the far field of one wire: the
+plane-summed potential at the start, which the supercell gives exactly,
+carried by a single wire's strip of width $p$ at the bottom of a
+half-space,
+\begin{equation}
+  \phi_k(d, h) = \frac{\Phi_P(y_0)}{\pi}\left[\arctan\frac{d + p/2}{h}
+     - \arctan\frac{d - p/2}{h}\right] \approx \Phi_P(y_0)\,\frac{p}{\pi h},
+  \label{eq:strip}
+\end{equation}
+with $d$ the electron's distance from wire $k$ across the pitch and $h$ its
+height above the plane.  This holds for $p \ll h \ll H$ (3, 100 and
+2016\,mm).  The plane-summed potentials at 100\,mm are \IntUAlignedPhi,
+\IntVAlignedPhi\ and \IntWAlignedPhi\ for U, V and W: U, the outermost
+plane, is barely screened.  With Eq.~\eqref{eq:strip}, firep's side
+integrals are \IntUAlignedSideMean\ (U) and \IntVAlignedSideMean\ (V)
+against Garfield's \IntUGarfieldSideMean\ and \IntVGarfieldSideMean, from
+its own finite cell.  That agreement validates the far-field picture.
+
+\paragraph{What the integrals show.}
+\begin{itemize}
+\item \emph{Side regions} carry only the start term, about $-\Phi_P p/(\pi
+  h)$ on every wire within $\pm10$: $-0.0075$ on U, $-0.0014$ on V and
+  $-0.0003$ on W.  It is the charge already induced before the response
+  plane, so it is missing from a response that starts there.
+\item \emph{Induction planes, central region.}  In aligned 2D the electrons
+  pass U and V and the integral is only the start term, apart from the
+  0.1--0.2\% that land on U.  In the crossed models about 1\% of the
+  electrons starting in a V wire's region end on it, so the mean is
+  \IntVFullCenMean\ (full 3D) instead of the start term, and the largest
+  value is a full collected electron.
+\item \emph{Collection plane, central region.}  The mean is the fraction of
+  wire 0's electrons that wire 0 collects: \IntWAlignedCenMean\ for aligned
+  2D, \IntWFullCenMean\ for full 3D and \IntWSlicesCenMean\ for the phase
+  slices.  In full 3D about 1\% go to V and about 1\% to the neighbouring W
+  wires.  In the phase slices about 1\% go to V and the U/V pattern steers
+  about 12\% to a neighbour.  The slices exaggerate the steering, as they exaggerate the
+  wire-to-wire charge modulation (Sec.~\ref{sec:responses}).  Charge is
+  conserved: the neighbours' electrons that wire 0 collects make up the side
+  means of \IntWSlicesSideMean\ (slices) and \IntWFullSideMean\ (full 3D).
+\item \emph{Garfield's precision.}  Garfield's W paths at the region
+  boundaries integrate to $-0.009$, where $-\phi_k(\rvec_0) \approx -0.0003$,
+  and its central maximum is 1.0067.  A path that ends on a wire must give
+  exactly $\phi(\rvec_1) - \phi(\rvec_0)$, so Garfield's per-path charge is
+  good to about 1\% of $e$.  That matches the path-to-path precision found
+  when Garfield's deck order is changed.
+\end{itemize}
+
+\subsubsection{Garfield's asymmetry on the collection plane}
+\label{sec:gforder}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{gforder}
+  \caption{Charge Garfield induces on each W wire at position $X$ by an
+    electron collected on wire 0, for the six tracks of the SBND cell
+    ($-10$\,kV), with the collecting wire left out.  (a) The original runs.
+    (b) Tracks mirrored to $x = 0 \ldots -1.5$\,mm (the $x = 0$ track is
+    nudged to $+1\,\mu$m in both).  (c) Every row of the cell deck listed
+    right to left.  Dashed: the physical bound $-\phi_X(\rm start)$ from the
+    single-wire far field of Garfield's cell (Eq.~\eqref{eq:strip},
+    $\Phi_W = \GoPhiCell$).  Symmetric-log axis, linear within
+    $\pm10^{-3}$.}
+  \label{fig:gforder}
+\end{figure}
+
+\begin{table}[htb]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \input{figs/tab-gforder}
+  \caption{Garfield's W-plane charges [$e$] over the six tracks for each
+    variant of the run: on the collecting wire ($Q_0$), summed over the 10
+    wires to its left and to its right, and summed over all 21.  ``Identical
+    to A'': equal to the baseline to machine precision.}
+  \label{tab:gforder}
+\end{table}
+
+Figure~\ref{fig:integrals} shows Garfield's W-plane integrals as
+asymmetric about wire 0.  Part of that is the storage format.  A response
+file keeps, for each wire region, only the half that lies on one side,
+from tracks at $x = 0 \ldots 1.5$\,mm, and mirror symmetry is assumed to
+supply the other half.  The stored ``region $-1$'' paths are therefore
+electrons on the far side of the left neighbour, and ``region $+1$'' those
+on the near side of the right neighbour.  The rest is a genuine property of
+the paths.  The same six drift lines all end on wire 0.  They leave the
+wires to their right with about the bound $-\phi_X(\rm start)$, a few
+$10^{-4}\,e$.  The wires to their left get increasingly negative charge
+approaching wire 0, down to \GoWorst\,$e$ on the wire at $-3$\,mm.
+
+Weighting potentials lie between 0 and 1 everywhere.  An electron collected
+on wire 0 therefore leaves on any other wire $X$ exactly
+$Q_X = 0 - \phi_X(\rm start) \geq -\phi_X(\rm start)$, which is
+\GoBound\,$e$ at that wire.  Garfield's value breaks this bound by a factor
+of about 50.  It also books up to \GoQzHi\,$e$ on the collecting wire (at
+most $1 - \phi_0(\rm start)$ is possible), and up to $+0.002\,e$ on some
+wires to the right (none is possible).  The totals over the 21 wires,
+\GoTotLo--\GoTotHi, agree with 1 minus the truncated far-field sum
+(Sec.~\ref{sec:pedestal}).  So Garfield gets the total right and
+distributes it wrongly among the wires next to the collecting one.  Farther
+than about 10\,mm the wires sit on the bound (Fig.~\ref{fig:gforder}).
+
+To find out whether the asymmetry follows the order in which Garfield
+evaluates things, as path-to-path state would, we reran the cell in
+several variants (\texttt{scripts/garfield\_order.py}, Table~\ref{tab:gforder}):
+\begin{itemize}
+\item \emph{Track order.}  All six tracks in one Garfield process, forward
+  (B) and reversed (C), give results identical to the baseline, one
+  process per track (A), to machine precision.  Nothing is carried from one
+  path to the next.
+\item \emph{Row order.}  Listing every row of the cell deck right to left
+  (D) leaves the wire positions unchanged and changes the charges by up to
+  \GoRowDiff\,$e$.  That is the numerical sensitivity to deck order seen in
+  the PDHD work.  The asymmetry does not flip: the left wires still take
+  the negative charge.
+\item \emph{Geometry.}  Mirroring the tracks to $x = 0 \ldots -1.5$\,mm (E)
+  flips the asymmetry: the excess now sits on the right.  The values equal
+  those of D exactly, mirrored, because mirroring the tracks with the rows
+  listed left to right is the mirror image of D.
+\end{itemize}
+The asymmetry therefore follows the geometry, not the evaluation order.
+The excess always sits on the side of wire 0 away from the track, which is
+where the drift lines wrap around to land.  Breaking the bound needs the
+weighting potentials at the landing point to differ from their exact
+conductor values (1 on wire 0, 0 on the others) by about 1\%.
+
+\paragraph{A thin-wire test.}  If each wire is represented by a line charge
+alone, with no dipole term, the potentials of the other wires near a wire's
+surface are not exactly zero.  A wire in the field of its neighbours
+develops a dipole, which a line charge cannot represent, so the potential
+on its surface varies as $\cos\theta$, and the error depends on which side
+the electron lands.  To test this we solved Garfield's cell (aligned, ground
+plane 20\,mm below W, cathode at 204\,mm and $-10$\,kV) with firep twice
+(\texttt{scripts/thinwire.py}).  Once with the full basis: a monopole and
+two dipoles per wire row and per Bloch mode.  Once with the dipole columns
+dropped, so that each wire is a line charge fitted to the wire potentials,
+a thin-wire cell.  Both drift and weighting solves use the variant.  We
+drifted Garfield's six tracks and their mirror images, and took the charge
+on each W wire at the electron's actual end point, without imposing the
+exact conductor values (Fig.~\ref{fig:thinwire}, Table~\ref{tab:thinwire}).
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{thinwire}
+  \caption{Charge on each W wire against its position from the wire that
+    collects the electron (left out), for Garfield's six tracks in
+    Garfield's cell.  (a) firep with its full basis.  (b) firep with
+    monopoles only (a thin-wire cell).  (c) Garfield.  Symmetric-log axis,
+    linear within $\pm10^{-3}$.}
+  \label{fig:thinwire}
+\end{figure}
+
+\begin{table}[htb]
+  \centering
+  \resizebox{\textwidth}{!}{\input{figs/tab-thinwire}}
+  \caption{Charge [$e$] on the W wires next to the collecting wire over
+    Garfield's six tracks: on the wire 3\,mm away on the side away from the
+    track (far wire) and on the track's side (near wire), summed over each
+    side, and on the collecting wire.  Positive-$x$ tracks, and the mirrored
+    tracks for the thin-wire cell.}
+  \label{tab:thinwire}
+\end{table}
+
+\begin{itemize}
+\item \emph{With dipoles} every non-collecting wire stays at the physical
+  bound to about $10^{-4}\,e$, the effect of the tracer stopping 1\,$\mu$m
+  short of the surface.  The far wire gets \TwFarDip\,$e$.
+\item \emph{With monopoles only} the pattern appears: the far wire goes
+  negative (\TwFarMono\,$e$), the near wire positive, and the pattern
+  flips with the track.  This is Garfield's pattern
+  (far wire \TwFarGf\,$e$), with the same signs and the same fall-off with
+  distance, and within a factor of about two in size.  The remaining
+  difference is plausible.  We fit the line charges by least squares over
+  each wire's whole surface, Garfield's thin-wire cell presumably matches
+  the potential at fewer points, and its cell is finite.
+\item The missing dipoles also cost the drift solve accuracy.  The
+  wire-surface error is \TwDriftMono--\TwDriftMonoV\,V RMS, against
+  \TwDriftDip\,V with dipoles: a line charge cannot cancel the external
+  field across the wire, which is about the field times the radius.  In the
+  weighting solve the W-wire surface error is \TwWeightMono$\times10^{-3}$
+  against \TwWeightDip\,$\times10^{-6}$.
+\end{itemize}
+The test supports the hypothesis: a thin-wire representation, without the
+dipole that each wire develops in its neighbours' field, reproduces
+Garfield's misplaced charge.  For field responses the consequence is small,
+about 1\% of $e$ misplaced among the nearest few wires of a collected
+electron.  It is still a systematic difference between Garfield and the
+real detector, which has no such error.
+
+\subsection{Charge on neighbouring wires}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{nominal-wire-charge}
+  \caption{(a) Charge collected by two neighbouring W wires from a track at
+    fixed height $z$, relative to the mean, at the response plane.  The
+    crossed geometry steers electrons across the pitch and the steering
+    alternates from wire to wire.  (b) The even/odd modulation against
+    drift distance: transverse diffusion along the wire averages over
+    heights and washes it out.}
+  \label{fig:wirecharge}
+\end{figure}
+
+A track at a fixed height can deliver different charges to neighbouring W
+wires in the crossed models (Fig.~\ref{fig:wirecharge}).  The U/V pattern
+steers electrons across the pitch by an amount that depends on the height,
+and neighbouring cells sit $P/2$ apart in the crossing pattern, so the
+effect alternates from wire to wire.  Its size depends strongly on the
+lattice registration.  With SBND's $\delta = 1.498$\,mm the modulation,
+(max$-$min)/(max$+$min) over heights, is \WireModFull\% in full 3D, which
+is at the resolution of the 100-point start grid.  A direct trace across
+eight wires gives about 2\% (neighbours collect 0.97 and 1.01 of the
+mean).  With $\delta = 0$, where every U--V crossing
+sits on a W wire, it is \TripleWireModFull\% (direct trace: wires alternate
+between 0.82 and 1.15 of the mean).  The phase slices do not reproduce
+either case: \WireModSlices\% for SBND's registration and
+\TripleWireModSlices\% for $\delta = 0$.  A slice keeps the U and V offsets
+of one height across the whole cell and so misses the steering along the
+wire (in full 3D electrons also move 0.2--0.3\,mm along the wire).  This
+is one observable where phase slices are not a substitute for 3D.
+Transverse diffusion along the wire washes the modulation out with drift
+distance (Fig.~\ref{fig:wirecharge}b).  For diffusion the consequence is
+that a track at a fixed height has a height-dependent response, and so a
+height-dependent $\sigma_0$ (Sec.~\ref{sec:height}).  For SBND as built the
+3D effect is small.
+
+\subsection{Velocity along the paths}
+\label{sec:velocity}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{nominal-velocity}
+  \caption{Electrons from the response plane through the full-3D field.
+    (a) Speed against time since leaving the response plane: mean over the
+    paths still drifting, and the 10--90\% band.  (b) Mean speed against
+    height above the W plane.  (c) Time variance accrued inside the cell,
+    $\int 2\DL(E)/v(E)^2\,dt$ along each path (mean over paths), compared
+    with the bulk value continued at constant speed.}
+  \label{fig:velocity}
+\end{figure}
+
+Figure~\ref{fig:velocity} answers the question of Sec.~\ref{sec:width}.
+Averaged over paths, the speed stays at the bulk value \Vbulk\,mm/$\mu$s
+until the electrons reach the U plane.  It passes 10\% above bulk only at
+\FastHeight\,mm, \FastTime$\us$ after the response plane, and it rises to
+3\,mm/$\mu$s and more in the last few microseconds.  The transit from the
+response plane takes \Transit$\us$ (median), and its spread over start
+positions is \TransitSpread$\us$ (5--95\%).  The time variance accrued
+inside the cell is \InCellVar$\us^2$, against \InCellVarNaive$\us^2$ if the
+bulk had continued, and it varies by only \InCellVarSpread$\us^2$ between
+paths.  The fast region is crossed so quickly that it adds almost no
+variance.  The single-velocity model of Eq.~\eqref{eq:model} therefore
+holds, with $v$ the \emph{bulk} speed.  The faster last millimetres change
+only $\sigma_0^2$, by $4\times10^{-4}\us^2$, which is negligible.  The
+speed that matters is the one at the drift distance of the track, which is
+why MicroBooNE used the local speed~\cite{ubdiff}.  A speed obtained by
+dividing the full drift length by the full drift time is biased only by the
+few-microsecond transit difference in the last 6\,mm, about $10^{-3}$.

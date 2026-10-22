@@ -1,0 +1,54 @@
+# SBND wire planes, drift solve (aligned 2D cell, one pitch).
+#
+# Three wire planes -- two induction (U, V) and collection (Y; firep and
+# Wire-Cell call it W) -- between the cathode (C) and the grounded mesh (M)
+# behind the APA frame.  Planes, pitch, wire and biases from the SBND APA
+# paper (JINST 15 (2020) P06033, arXiv:2002.08424, table 3) and Wire-Cell's
+# sbnd-wires-geometry-v0206 (planes at |x| = 2014.5/2017.5/2020.5 mm, cathode
+# face at |x| = 4.5 mm):
+#
+#   plane    y [mm]     V [V]
+#   C      2016.0   -100000     (CPA at -100 kV, nominal 500 V/cm)
+#   U         6.0      -200
+#   V         3.0         0
+#   W (Y)     0.0      +430
+#   M        -3.0         0     ASSUMED: the mesh sits flush with the frame
+#                               face nearest the wires; its gap to Y is not
+#                               published.  See design.md (open questions).
+#
+# Pitch 3 mm on every plane, 0.150 mm CuBe wire.  The domain runs to the
+# real cathode, so the drift field and the weighting potentials' far field
+# are those of the detector, not of a truncated cell.
+version: 1
+name: sbnd-2d-drift
+
+domain:
+  dimension: 2
+  bounds:
+    x: [-1.5, 1.5]
+    y: [-3.0, 2016.0]
+  boundaries:
+    x: {type: periodic}
+    ylo: {type: dirichlet, role: mesh,    potential: 0.0}
+    yhi: {type: dirichlet, role: cathode, potential: -100000.0}
+
+electrodes:
+  - {name: u, kind: wire, role: induction,  plane: 6.0, bias: -200.0,
+     shape: {radius: 0.075}, lattice: {pitch: 3.0, count: 1}}
+  - {name: v, kind: wire, role: induction,  plane: 3.0, bias: 0.0,
+     shape: {radius: 0.075}, lattice: {pitch: 3.0, count: 1}}
+  - {name: w, kind: wire, role: collection, plane: 0.0, bias: 430.0,
+     shape: {radius: 0.075}, lattice: {pitch: 3.0, count: 1}}
+
+bias:
+  mode: explicit
+  drift_field: 500.0
+
+problem:
+  kind: drift
+
+response:
+  impacts: 11
+  max_time: 120.0
+
+grid: {nx: 61, ny: 801}

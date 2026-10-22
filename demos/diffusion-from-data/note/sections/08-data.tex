@@ -1,0 +1,46 @@
+\section{Towards real data}
+\label{sec:data}
+
+What a collaborator would run, given the results so far:
+\begin{enumerate}
+\item Horizontal muons tagged by SBND's external scintillator telescope,
+  which gives $t_0$ and the direction.  They must be straight and
+  isochronous to within a $\theta_{xz}$ window still to be set by
+  simulation.  The angle to the collection wires matters less
+  (Sec.~\ref{sec:which}).  It sets the charge per wire and how the track
+  samples heights along the wire.  The telescope's spatial resolution and
+  multiple scattering do not locate a track along the wire to a fraction of
+  the 3.46\,mm crossing period.  So the analysis has to use the
+  height-averaged response, which is what this note does.
+\item Collection-wire pulses away from the track ends, in bins of drift
+  time.  The tracks in a bin must be spread over heights (or cross the
+  wires at an angle), so that the crossed-geometry modulation averages out.
+\item In each bin, the FWHM (as in SBND's first look), the RMS and the
+  Gaussian-fit widths of the raw pulses, and the widths of the processed
+  pulses, together with the drift speed measured on the same data.  The raw
+  FWHM is 10--13\% high when fitted with Eq.~\eqref{eq:model}
+  (Table~\ref{tab:m12}).  Method 3 with a free intercept removes that bias.
+\item A linear fit with a free intercept, for each width.
+\end{enumerate}
+The widths themselves, not only the fitted $\DL$, are the useful output.
+They can be compared with the forward functions of this note, which carry
+the estimator biases, and their intercepts constrain $\sigma_0$ and hence
+the response.
+
+Next steps:
+\begin{itemize}
+\item \emph{Noise.}  Add SBND's noise spectrum (\texttt{sbnd-noise-spectra-v1})
+  and realistic thresholds.  The RMS width is exact without noise but the
+  most sensitive to it.  Estimate the precision per drift bin for a
+  realistic number of tracks.
+\item \emph{Real signal processing.}  Run Wire-Cell's SBND simulation and
+  signal processing with the firep responses, to include the regions of
+  interest, their baselines, the 2D wire filter and track angles.
+\item \emph{Selection.}  Width against $\theta_{xz}$ and against the angle
+  to the wires, to set the windows.
+\item \emph{Deliverables.}  Forward functions $W(\sigma_d)$ as tables for
+  each estimator, response model and run.
+\item \emph{Runs.}  The real list of SBND run conditions.  The mesh
+  distance behind the collection plane is assumed (3\,mm) and should be
+  checked against the APA drawings.
+\end{itemize}

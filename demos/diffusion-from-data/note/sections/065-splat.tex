@@ -1,0 +1,133 @@
+\section{DepoFluxSplat}
+\label{sec:splat}
+
+Wire-Cell's \texttt{DepoFluxSplat} is a quick approximation of simulation
+followed by signal processing.  It takes each drifted depo, a Gaussian whose
+widths come from diffusion, adds an ``extra smearing'' in quadrature in time
+(\texttt{smear\_long}, in ticks) and across the wires
+(\texttt{smear\_tran}, in pitches), and integrates the result over each wire
+region and each tick to make ``splat'' waveforms.  The extra smearing comes
+from the \emph{Morse procedure} (\texttt{wirecell-gen depo-morse},
+\texttt{morse-summary}, \texttt{morse-splat}).  Short lines of point
+charges, running along the wires, are placed at the response plane at the
+six impact positions of the field response (0, 0.1, \ldots, 0.5 pitch).
+They are spread 25 pitches apart so that their signals do not overlap, and
+they are run through simulation and signal processing.  For each plane the
+channels are summed and the six tracks' signals added.  A Gaussian fitted to
+that total in tick units gives \texttt{smear\_long}.  The point charges
+start at the response plane, so the fit excludes diffusion.  It contains
+the broadening from the signal-processing filter and from the variation of
+the field response over the six impacts.
+
+\paragraph{Expectation.}  For a horizontal muon the splat waveform is a
+Gaussian of variance $\sigma_d^2 + (\texttt{smear\_long}\cdot T)^2$,
+integrated over ticks, with $\sigma_d^2 = 2\DL t_d/v^2$.  A linear fit of
+Eq.~\eqref{eq:model} to splat widths should then return the true $\DL$, with
+the intercept set by the extra smearing.
+
+\paragraph{The test.}  We ran the Morse procedure through the idealised
+simulation and signal processing of Sec.~\ref{sec:ideal}, not through
+Wire-Cell's, for each truth
+response, both with the Garfield response in the deconvolution and with the
+truth itself.  The Morse lines are averaged over height in the crossed
+models, and the six signals are fitted as \texttt{wave\_peaks} does: a
+Gaussian on the tick index over the peak $\pm$ one FWHM beyond its
+half-maximum points.  The resulting \texttt{smear\_long} varies by at most
+\SplatSmearPhase\ ticks with the sampling phase, and we average over eight
+phases.  We then made splat waveforms of horizontal muons at the drift
+distances of Sec.~\ref{sec:methods} and fitted their widths with the same
+Gaussian, the RMS and the FWHM.  We also fitted the sim+SP widths of the
+same tracks with the same Gaussian.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{splat}
+  \caption{(a) Gaussian-fit squared widths of splat (open) and idealised
+    sim+SP (filled) signals of horizontal muons, full-3D truth, with the Garfield
+    response or the truth itself in the deconvolution (and in the Morse
+    procedure).  (b) Intercepts with matched responses: the sim+SP
+    intercept, the squared extra smearing from the Morse procedure (six
+    equally weighted impacts) and from all start positions weighted
+    uniformly, and the splat intercept.}
+  \label{fig:splat}
+\end{figure}
+
+\begin{table}[htb]
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \input{figs/tab-splat}
+  \caption{The Morse procedure and splat.  \texttt{smear\_long} from six
+    equally weighted impacts (Morse), from six with trapezoid weights
+    (trap.)\ and from all 100 start positions across the pitch (unif.).
+    Intercepts in $\mu$s$^2$ and $\DL$ in cm$^2$/s from Gaussian fits.
+    ``M3, splat fwd'': method 3 applied to the sim+SP widths with splat as
+    the forward function, with a free intercept or through the origin.
+    ``uniform origin'': the same through the origin, with the uniformly
+    weighted smearing and without integrating over ticks.  The truth
+    $\DL$ is \DLtrue.}
+  \label{tab:splat}
+\end{table}
+
+\paragraph{$\DL$ is recovered exactly.}  Splat widths give
+$\DL = \SplatDL$ with the Gaussian fit and the RMS, and \SplatDLfwhm\ with
+the FWHM, for every truth and deconvolution response
+(Fig.~\ref{fig:splat}a, Table~\ref{tab:splat}).
+
+\paragraph{The intercept is not exactly the extra smearing.}  In every case
+the splat intercept is $(\texttt{smear\_long}\cdot T)^2 + \SplatBinSq\us^2$,
+and \SplatBinSq$\us^2 = T^2/12$ to four digits.  This is the variance of a
+uniform distribution over one tick, which \texttt{DepoFluxSplat} adds by
+integrating the Gaussian over each tick (\texttt{GausDesc::binint}).  So
+$\sigma_0 = T\sqrt{\texttt{smear\_long}^2 + 1/12}$, about 0.4\% larger than
+$\texttt{smear\_long}\cdot T$ in width.  Against the diffusion signal of
+\SigDiffMax$\us^2$ at the longest drift, that is 5\%.
+
+\paragraph{Splat against sim+SP.}  With matched responses the splat
+intercept exceeds the sim+SP intercept by \SplatExcess$\us^2$
+(Fig.~\ref{fig:splat}b).  There are two causes.
+\begin{itemize}
+\item \emph{Tick integration.}  The output of the idealised SP behaves like
+  samples of a smooth waveform.  Its Gaussian fit carries no $T^2/12$ term,
+  so the term that splat adds is not in sim+SP.
+\item \emph{Equal weights on six impacts.}  An isochronous track deposits
+  charge uniformly across the pitch.  The Morse procedure weights its six
+  impacts equally, so the two ends, on the wire ($u = 0$) and halfway
+  between wires ($u = 0.5$), count twice as much as they would for uniform
+  charge.  Electrons that start halfway between wires arrive later than the
+  rest, so this changes $(\texttt{smear\_long}\cdot T)^2$ by
+  \SplatWeightSq$\us^2$: $+0.11$ for aligned 2D, $+0.07$ for full 3D and
+  Garfield, and slightly negative for the phase slices.  With all start positions
+  weighted uniformly, $(\texttt{smear\_long}\cdot T)^2$ equals the sim+SP
+  intercept to \SplatUnifMatch$\us^2$.
+\end{itemize}
+
+\paragraph{Splat as a forward function.}  Splat is Gaussian by
+construction, so it cannot carry the non-Gaussian residual that a
+mismatched deconvolution response leaves behind, the source of the
+$-2\%$ slope bias of method 2 (Sec.~\ref{sec:methods}).  Used as the
+forward function of method 3 on sim+SP widths, splat gives
+$\DL = \SplatMthreeFree$ with a free intercept.  That reproduces sim+SP's own
+slope, which is all a free intercept allows.  Through the origin it gives
+\SplatMthreeOrigin, because the splat intercept is too large by a sizeable
+fraction of the diffusion signal.  With the uniformly weighted smearing and
+without the tick integration, the fit through the origin closes:
+\SplatCloseMatched\ with matched responses, and \SplatCloseGarf\ with the
+Garfield response on the firep truths, which is again the slope bias of the
+mismatched deconvolution.
+
+\paragraph{Consequences.}  For diffusion studies with splat:
+\begin{itemize}
+\item A fit to splat recovers the $\DL$ put into the drift, with
+  $\sigma_0^2 = (\texttt{smear\_long}\cdot T)^2 + T^2/12$.
+\item For splat to reproduce the sim+SP intercept, the Morse procedure
+  should weight its impacts as uniform charge does (trapezoid weights
+  already remove most of the difference), and either splat should sample
+  the Gaussian at tick centres or $T^2/12$ should be subtracted in
+  quadrature from the fitted Morse width.
+\item Slopes from splat do not show the bias of a mismatched deconvolution
+  response.  These comparisons should be repeated with Wire-Cell's own
+  sim+SP, whose regions of interest and baselines may change the
+  intercept.  Splat is an idealised reference for sim+SP, not a substitute
+  for it in a $\DL$ analysis that relies on the intercept.
+\end{itemize}

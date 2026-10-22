@@ -1,0 +1,262 @@
+\section{How well the methods recover $\DL$}
+\label{sec:methods}
+
+All results in this section are noise-free, use the nominal run, and use
+the idealised simulation and signal processing of Sec.~\ref{sec:ideal}.  Each
+\emph{truth} is a response used to simulate the pulses.  Each analysis
+response (the signal-processing response $R_{SP}$, or the model $B$ of
+method 3) is a response the analysis assumes.  The simulated
+$\DL = \DLtrue\cmsq$.  The whole diffusion contribution at the longest drift
+($t_d = \TdMax\us$) is $2\DL t_d/v^2 = \SigDiffMax\us^2$.
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{sigma2}
+  \caption{Squared width against drift time to the response plane.  (a)
+    Method 1 on raw ADC pulses, full-3D truth, for three width estimators,
+    each relative to its value at the shortest drift.  The fitted $\DL$ is
+    in parentheses.  The dashed line is the truth.  (b) Method 2, after
+    the idealised deconvolution with the Garfield response.  (c) Raw Gaussian-fit widths
+    for each truth: the intercepts $\sigma_0^2$ differ by more than the
+    diffusion adds over the whole drift.}
+  \label{fig:sigma2}
+\end{figure}
+
+\begin{table}[htb]
+  \centering
+  \small
+  \input{figs/tab-m12}
+  \caption{$\DL$ [cm$^2$/s] from a linear fit of Eq.~\eqref{eq:model}, for
+    each truth response (columns), method and width.  The simulated value
+    is \DLtrue.  The last rows give the fitted intercepts.}
+  \label{tab:m12}
+\end{table}
+
+\paragraph{Method 1.}  Figure~\ref{fig:sigma2}a and Table~\ref{tab:m12}
+show the raw widths.  The RMS width recovers $\DL$ exactly for every firep
+truth, as Eq.~\eqref{eq:var} requires: \RawRmsAligned, \RawRmsSlices\ and
+\RawRmsFull.  It misses slightly (\RawRmsGarfield) for the Garfield truth,
+whose longer tail is cut by the 20-$\mu$s window, so additivity fails.  A
+Gaussian fit overstates $\DL$ by about 8\% (\RawGausFull\ for full 3D) and
+the FWHM by 10--13\%.  The bias barely depends on the geometry model,
+because it comes from the shape of the electronics response, which
+dominates the pulse.  The fit residuals are below $10^{-3}\us^2$, so the
+data would show no sign of the bias: a straight line fits the biased widths
+perfectly well.
+
+\paragraph{Method 2.}  After the idealised deconvolution with the right response
+(the truth itself) a Gaussian fit and the RMS are both exact, because the
+processed pulse is the Gaussian filter convolved with the diffusion
+Gaussian.  With the Garfield response used on the firep truths, which is
+the realistic case of a response that is a little wrong, the Gaussian fit
+gives \SpGarfieldGausAligned--\SpGarfieldGausSlices, about 2\% low.  The
+residual deconvolution kernel $R_{\rm true}/R_{SP}$ is not Gaussian, so
+the width it adds is not exactly additive either.  The firep responses used
+on the Garfield truth err the other way by 1\%.
+
+\paragraph{The intercept.}  The last rows of Table~\ref{tab:m12}, and
+Fig.~\ref{fig:sigma2}c, show the size of the problem.  The detector response
+alone gives $\sigma_0^2 \approx 1.7$--$2.3\us^2$.  The four responses
+disagree by up to 0.3$\us^2$ (Gaussian fit) and 0.5$\us^2$ (RMS), as much as
+or more than the full diffusion
+contribution of \SigDiffMax$\us^2$.  Any method that fixes $\sigma_0$ from
+a response model inherits that difference as a bias of order 100\%.
+
+\begin{table}[htb]
+  \centering
+  \small
+  \input{figs/tab-m3raw}
+  \caption{Method 3 on raw Gaussian-fit widths: $\DL$ [cm$^2$/s] when the
+    analysis model (columns) differs from the truth (rows).  ``free'' fits
+    $\sigma_d^2 = (2\DL/v^2)t_d + c$, ``origin'' fixes $c = 0$.}
+  \label{tab:m3raw}
+\end{table}
+
+\begin{table}[htb]
+  \centering
+  \small
+  \input{figs/tab-m3sp}
+  \caption{As Table~\ref{tab:m3raw}, for Gaussian-fit widths after
+    deconvolution with the Garfield response.}
+  \label{tab:m3sp}
+\end{table}
+
+\paragraph{Method 3.}  Tables~\ref{tab:m3raw} and~\ref{tab:m3sp} show the
+forward function used with every combination of truth and analysis model.
+When the model is right, method 3 is exact by construction, for any width
+estimator: it removes the Gaussian-fit bias of methods 1 and 2.  When the
+model is wrong but the intercept is free, it still gives
+\MthreeFreeMin--\MthreeFreeMax\cmsq, because the model only has to get the
+\emph{change} of width with diffusion right, and the models agree on that.
+Through the origin, which is what would let a single width give $\DL$, it
+gives anything from \MthreeOriginMin\ to \MthreeOriginMax\cmsq.  The
+reason is the intercept again.  The forward function is useful as a
+correction for the estimator's nonlinearity, with the intercept left free,
+and not as a way of avoiding the fit.
+
+\subsection{Tracks at one height}
+\label{sec:height}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{track-height}
+  \caption{(a, b) Raw Gaussian-fit squared width of a single track against
+    its height $z$ along the W wire, for every response model, at
+    $L = 200$ and 2000\,mm.  The 2D models (aligned, Garfield) have no
+    height dependence.  (c) $\DL$ from a method-1 RMS fit that uses only
+    tracks at one height: points for the crossed models, dashed lines for
+    the 2D models, dotted for the truth.}
+  \label{fig:height}
+\end{figure}
+
+In the crossed models the response depends on the height of the track
+relative to the U/V crossing pattern (Fig.~\ref{fig:height}).  At 200\,mm
+the width varies over heights by \HeightSpreadShortFull$\us^2$ in full 3D
+and \HeightSpreadShortSlices$\us^2$ in the phase slices.  At 2000\,mm
+transverse diffusion has averaged over heights and the variation is below
+0.002$\us^2$.  So $\sigma_0$ changes with drift distance for tracks at a
+fixed height, and a fit restricted to one height gives $\DL$ between
+\HeightDLMinFull\ and \HeightDLMaxFull\cmsq\ in full 3D and between
+\HeightDLMinSlices\ and \HeightDLMaxSlices\cmsq\ in the phase slices.  A
+real sample has tracks at all heights, and tracks at an angle to the wires
+sample many heights, which removes the effect.  Selecting only tracks
+perpendicular to the wires does not reintroduce it, as long as their
+heights are random.
+
+The figure also puts the height effect next to the differences between
+models.  The height-averaged widths at 200\,mm are \HeightMeanShortAligned\
+(aligned 2D), \HeightMeanShortSlices\ (slices), \HeightMeanShortFull\ (full
+3D) and \HeightMeanShortGarfield$\us^2$ (Garfield).  The spread between
+models, 0.32$\us^2$, is 4 times the height variation within the phase
+slices and 10 times that within full 3D, and it barely changes with drift distance: the models differ in
+$\sigma_0$, not in the slope.  The 2D models give the right $\DL$ at any
+single height, since they have no height dependence: exactly 4.00 for
+aligned 2D, and \HeightDLMinGarfield\ for Garfield, whose RMS is cut by
+the window (Sec.~\ref{sec:garfield}).
+
+\subsection{How the pulse shapes differ between models}
+\label{sec:shapes}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{shapes}
+  \caption{Collection pulses of a horizontal track at $L = 200$\,mm for
+    every response model, normalised to the peak and aligned on the
+    centroid, with the differences from Garfield (bottom).  (a) Raw ADC
+    (the analogue waveform before sampling).  (b) After deconvolution with
+    the Garfield response and Gaus\_wide (five sampling phases
+    interleaved to 0.1\,$\mu$s).}
+  \label{fig:shapes}
+\end{figure}
+
+\begin{table}[htb]
+  \centering
+  \small
+  \input{figs/tab-shapes}
+  \caption{Pulses at $L = 200$\,mm for each response model: centroid time
+    relative to Garfield, and widths of the raw and the deconvolved pulse
+    (Garfield response in the deconvolution).  Averages over eight
+    sampling phases; the crossed models are averaged over height.}
+  \label{tab:shapes}
+\end{table}
+
+The difference between response models is a hint of the difference
+between any model and the real detector.  Figure~\ref{fig:shapes} and
+Table~\ref{tab:shapes} show it at the shortest drift, 200\,mm, where
+diffusion adds least.
+\begin{itemize}
+\item \emph{All firep models are narrower than Garfield.}  After
+  normalising to the peak and aligning on the centroid, the firep pulses
+  fall below Garfield's on both flanks, by up to \ShapeRawDiff\% of the peak
+  in the raw pulse and \ShapeSpDiff\% after deconvolution.  The raw
+  Gaussian-fit widths are \ShapeRawGausAligned, \ShapeRawGausSlices\ and
+  \ShapeRawGausFull$\us$ for aligned 2D, phase slices and full 3D, against
+  \ShapeRawGausGarfield$\us$ for Garfield.  Section~\ref{sec:garfield}
+  traced most of this to Garfield's cell (a ground plane at 20\,mm and a
+  cathode at 204\,mm) rather than to the solver.  The rest is the
+  geometry assumed here: a mesh 3\,mm behind W and the real cathode.
+\item \emph{The firep models differ among themselves by less.}  Aligned 2D
+  is wider than the crossed models by about 0.04--0.05$\us$.  Phase
+  slices and full 3D agree with each other to 0.013$\us$ in width when
+  averaged over height.  The residual shapes of the three firep models
+  have the same form, with a lobe on each flank, and differ mostly in
+  amplitude.
+\item \emph{Timing.}  The firep pulses arrive about 0.3$\us$ later than
+  Garfield's, both raw and deconvolved.  This is the drift-speed and
+  geometry difference, and it does not affect widths.
+\item \emph{Before the pulse.}  The raw difference sits at about $-0.3\%$
+  of the peak well before the pulse.  That is Garfield's slow pedestal
+  (Sec.~\ref{sec:garfield}), absent from the firep models of the real
+  geometry.  It matters for RMS widths over long windows, not for Gaussian
+  fits or FWHM.
+\item \emph{Deconvolution keeps the differences.}  Deconvolving with the
+  Garfield response does not remove them.  Each model's deviation from
+  Garfield passes through as a residual kernel of nearly the same form,
+  which is why method 2 with a mismatched response keeps an offset in
+  $\sigma_0$ (Table~\ref{tab:m12}).
+\end{itemize}
+In terms of what these mean for real data: the width differences between
+plausible response models, 0.05--0.1$\us$ at $\sigma_0 \approx 1.4\us$,
+correspond to 0.15--0.3$\us^2$ in $\sigma_0^2$, comparable to the whole
+diffusion signal.  The slope barely depends on the model, and a free
+intercept absorbs these differences.  That is why the intercept must come
+from the data, and why the measured intercept is itself a test of the
+response model.
+
+\subsection{Lessons}
+\label{sec:lessons}
+
+Together, the results of this section (idealised, noise-free sim and SP)
+say the following.
+\begin{enumerate}
+\item \emph{Only the RMS adds in quadrature in general.}  Variances add
+  under convolution whatever the shapes (Eq.~\eqref{eq:var}), so the RMS
+  width obeys Eq.~\eqref{eq:model} exactly.  This requires the RMS to cover
+  the whole pulse.  With our 20-$\mu$s window, Garfield's slow pedestal
+  falls partly outside and its raw RMS gives \RawRmsGarfield\ instead of
+  \DLtrue.
+\item \emph{Gaussian-fit widths add in quadrature only when every factor is
+  Gaussian.}  Then the fitted $\sigma$ is the RMS.  Diffusion is always
+  Gaussian, so the condition is on the response.  After a matched
+  deconvolution the pulse is the Gaussian filter convolved with the
+  diffusion Gaussian, and method 2 recovers $\DL$ exactly with any
+  estimator.
+\item \emph{Non-Gaussian shapes bias the Gaussian fit and the FWHM, mostly
+  in method 1.}  Raw pulses are never Gaussian, even with the right
+  response (Sec.~\ref{sec:pulseshapes}), so method 1 overstates $\DL$ by
+  about 8\% with a Gaussian fit and 10--13\% with the FWHM.  A matched
+  deconvolution removes this, and a mismatched one partly brings it back:
+  the Gaussian-fit $\DL$ moves by \LessonGarfDLGaus\% when the Garfield
+  response is paired with a firep one.
+\item \emph{The RMS is the best estimator for raw pulses but not clearly
+  better after a mismatched deconvolution.}  In method 1 it is exact for
+  every firep truth.  In method 2 with a mismatched response its $\DL$ is
+  off by \LessonGarfDLRms\%, comparable to the Gaussian fit and of the
+  opposite sign, because the window cuts off the tails and small negative
+  lobes of the mismatched pulse.  Its sensitivity to noise, the largest of
+  the three, is not yet tested.
+\item \emph{Garfield differs from the firep responses more than they differ
+  among themselves.}  The raw Gaussian intercepts are
+  \RawSzGausSlices--\RawSzGausAligned$\us^2$ for the firep models and
+  \RawSzGausGarfield$\us^2$ for Garfield.  Deconvolving one firep truth
+  with another firep response shifts the intercept by \LessonFirepSzGaus\%
+  of the full diffusion signal but moves $\DL$ by only
+  \LessonFirepDLGaus\%: the firep models differ by what is nearly an extra
+  Gaussian smearing.  Garfield paired with a firep response moves $\DL$ by
+  \LessonGarfDLGaus\%.  Section~\ref{sec:garfield} traces most of that
+  difference to Garfield's cell rather than to the solver.
+\item \emph{A response mismatch goes mainly into $\sigma_0$, not into
+  $\DL$.}  Measured against the full-drift diffusion signal of
+  \SigDiffMax$\us^2$, a Garfield--firep mismatch in method 2 shifts the
+  intercept by \LessonGarfSzGaus\% (Gaussian fit) or
+  \LessonGarfSzRms\% (RMS), while $\DL$ moves by at most a few percent.
+  A mismatch acts like an extra, fixed convolution kernel
+  $R_{\rm true}/R_{SP}$, which adds a nearly constant variance.  Only its
+  non-Gaussian part couples to $\sigma_d$ and bends the slope.  This holds
+  only with $\sigma_0$ left free.  Fixing $\sigma_0$ to a model's value
+  turns these intercept shifts into large errors in $\DL$, as method 3
+  through the origin shows.
+\end{enumerate}
+In practice: fit the intercept from the data, prefer the RMS for raw
+widths (pending a study with noise), and treat the measured intercept as a
+test of the response model rather than as a nuisance.
