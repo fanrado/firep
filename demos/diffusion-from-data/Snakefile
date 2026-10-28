@@ -379,6 +379,128 @@ rule fig_thinwire:
         "{ENV}; {PY} {input.script} {input[0]} {input[1]} {FIGS}"
 
 
+# Shape and transparency studies for the cathode-HV runs (note Sec. 8).
+
+def gf_cathode(path):
+    """Cathode voltage of Garfield's cell in a garfield_sbnd.py output."""
+    return f"$({PY} -c \"import bz2,json; print(json.load(bz2.open('{path}'))['meta']['cathode_volts'])\")"
+
+
+rule fr_variant:
+    """A run's responses with the ground plane 20 mm behind W (g20), or a
+    thin-wire basis without dipole columns (thin)."""
+    input:
+        script="scripts/fr.py",
+    output:
+        f"{R}/fr/{{run}}-{{variant}}-{{model}}.npz",
+    log:
+        f"{R}/fr/{{run}}-{{variant}}-{{model}}.log",
+    wildcard_constraints:
+        variant="g20|thin",
+    params:
+        spec=lambda w: f"{w.run}:mesh=20" if w.variant == "g20" else w.run,
+        basis=lambda w: "thin" if w.variant == "thin" else "full",
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {wildcards.model} {output} --run {params.spec}"
+        " --basis {params.basis} --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule fr_gfcell:
+    """firep solving Garfield's cell at a run's drift field (the cathode
+    voltage garfield_sbnd.py used), with the full or the thin-wire basis."""
+    input:
+        gf=lambda w: [] if w.run == "nominal" else [f"{R}/garfield/{w.run}.json.bz2"],
+        script="scripts/fr.py",
+    output:
+        f"{R}/fr/gfcell-{{run}}-aligned-{{basis}}.npz",
+    log:
+        f"{R}/fr/gfcell-{{run}}-aligned-{{basis}}.log",
+    wildcard_constraints:
+        basis="full|thin",
+    params:
+        volts=lambda w, input: "-10000" if w.run == "nominal" else gf_cathode(input.gf[0]),
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} aligned {output} --run gfgeom:cathode={params.volts}"
+        " --basis {wildcards.basis} --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+def shape_responses():
+    """VARIANT/RUN=SPEC for every response of the shape study."""
+    out = []
+    for r in HV_RUNS:
+        for m in MODELS:
+            out.append((f"{m}/{r}", f"{R}/fr/{r}-{m}.npz"))
+            out.append((f"{m}-g20/{r}", f"{R}/fr/{r}-g20-{m}.npz"))
+        out.append((f"aligned-thin/{r}", f"{R}/fr/{r}-thin-aligned.npz"))
+        for b in ("full", "thin"):
+            out.append((f"gfcell-{b}/{r}", f"{R}/fr/gfcell-{r}-aligned-{b}.npz"))
+        out.append((f"garfield/{r}", garfield_spec(r)))
+    return out
+
+
+rule shape:
+    """Method-1 intercepts of the response variants (shape against field)."""
+    input:
+        [s for _, s in shape_responses() if s != "garfield"],
+        script="scripts/shape.py",
+    output:
+        f"{R}/shape/shape.json",
+    log:
+        f"{R}/shape/shape.log",
+    params:
+        resp=" ".join(f"{k}={s}" for k, s in shape_responses()),
+    shell:
+        "{ENV}; {PY} {input.script} {output} --resp {params.resp}"
+        " --dl {TP[dl]} --dt {TP[dt]} --temperature {TP[temperature]} > {log} 2>&1"
+
+
+rule fig_shape:
+    input:
+        f"{R}/shape/shape.json",
+        expand(f"{R}/fr/{{run}}-aligned.npz", run=HV_RUNS),
+        script="scripts/fig_shape.py",
+    output:
+        f"{FIGS}/shape.tex",
+        f"{FIGS}/tab-shape.tex",
+        f"{FIGS}/shape.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {input[0]} {FIGS} --rundir {R}"
+
+
+rule biasscan:
+    """Transparency along a line in (U, V) bias space at -100 kV."""
+    input:
+        script="scripts/biasscan.py",
+    output:
+        f"{R}/bias/{{line}}.json",
+    log:
+        f"{R}/bias/{{line}}.log",
+    wildcard_constraints:
+        line="v|uv",
+    resources:
+        gpu=1,
+    shell:
+        "{ENV}; {PY} {input.script} {output} --line {wildcards.line} --n 20000"
+        " --device $(scripts/pickgpu.sh) > {log} 2>&1"
+
+
+rule fig_bias:
+    input:
+        f"{R}/bias/v.json",
+        f"{R}/bias/uv.json",
+        script="scripts/fig_bias.py",
+    output:
+        f"{FIGS}/bias.tex",
+        f"{FIGS}/tab-bias.tex",
+        f"{FIGS}/bias.pdf",
+    shell:
+        "{ENV}; {PY} {input.script} {input[0]} {input[1]} {FIGS}"
+
+
 rule note:
     input:
         expand(f"{FIGS}/{{run}}-fr.tex", run=RUNS),
@@ -393,6 +515,8 @@ rule note:
         rules.fig_integrals.output,
         rules.fig_garfield_order.output,
         rules.fig_thinwire.output,
+        rules.fig_shape.output,
+        rules.fig_bias.output,
         "note/dfd.tex",
         glob.glob("note/sections/*.tex"),
     output:

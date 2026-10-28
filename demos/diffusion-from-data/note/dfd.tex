@@ -29,6 +29,8 @@
 \IfFileExists{figs/integrals.tex}{\input{figs/integrals}}{}
 \IfFileExists{figs/gforder.tex}{\input{figs/gforder}}{}
 \IfFileExists{figs/thinwire.tex}{\input{figs/thinwire}}{}
+\IfFileExists{figs/shape.tex}{\input{figs/shape}}{}
+\IfFileExists{figs/bias.tex}{\input{figs/bias}}{}
 
 \newcommand{\DL}{D_L}
 \newcommand{\DT}{D_T}
@@ -73,7 +75,10 @@
   or more, but about 1\% are lost at 3\,mm.  Over SBND's cathode voltages
   from $-100$ to $-55$\,kV the induction planes become more transparent,
   the estimator biases shrink a little, and the intercepts of the 2D
-  responses grow.  Below 500\,V/cm the drift speed must come from a
+  responses grow.  That growth comes from the aligned geometry, not from
+  Garfield's thin wires.  With a 3\,mm gap, transparency to better than
+  0.1\% needs U and V shifted together by about $-35$\,V; V alone only
+  moves the losses to U.  Below 500\,V/cm the drift speed must come from a
   parameterisation valid there: Walkowiak's runs up to 14\% high at
   275\,V/cm.
 \end{abstract}

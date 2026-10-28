@@ -18,7 +18,9 @@ models and the simulated transport.
 | script | what |
 |---|---|
 | `scripts/sbnd.py` | SBND geometry, runs, LAr transport (Walkowiak, Li et al.), Wire-Cell electronics |
-| `scripts/fr.py` | per-electron collection responses for one geometry model and run |
+| `scripts/fr.py` | per-electron collection responses for one geometry model and run (`--basis thin`: no dipoles) |
 | `scripts/forward.py` | isochronous-track forward model, width estimators, 1D deconvolution |
 | `scripts/scan.py` | widths against drift distance; D_L from methods 1-3 |
+| `scripts/shape.py` | method-1 intercepts of response variants (geometry, ground plane, thin wire) across the cathode-HV runs |
+| `scripts/biasscan.py` | fields and electron losses along a line in (U, V) bias space |
 | `scripts/fig_*.py` | figures, tables and LaTeX macros for the note |

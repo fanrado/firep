@@ -3,6 +3,7 @@
 geometry models, kept unaveraged so diffusion can be folded in later.
 
     fr.py MODEL OUT.npz [--run SPEC] [--nu 100] [--nz 32] [--device cuda]
+                        [--basis full|thin]
 
 MODEL is one of
 
@@ -27,6 +28,9 @@ magnitude, are saved on a 0.1 us grid.  Lattice symmetry: an electron at
 (x + p, z + P/2) is equivalent to one at (x, z) with every wire offset
 shifted by one (P the crossing period), which forward.py uses to build the
 response to a track crossing many wires.
+
+``--basis thin`` drops the dipole columns from both solves, so that each wire
+is a line charge (thinwire.py): a thin-wire cell like Garfield's.
 """
 import argparse
 import json
@@ -67,17 +71,20 @@ def retime(dm, land, speed):
         land.time[k] = pth[-1, 3]
 
 
-def solve(planes, faces, starts, reg_drift, reg_weight, device, temperature, log, speed=None):
-    """Drift and Y weighting solves; per-electron Q (n, 16, nt), y(t), E(t)."""
+def solve(planes, faces, starts, reg_drift, reg_weight, device, temperature, log, speed=None,
+          cls=None):
+    """Drift and Y weighting solves; per-electron Q (n, 16, nt), y(t), E(t).
+    ``cls`` replaces firep.wires3d.Wires3D (e.g. thinwire's monopole basis)."""
     from firep import wires3d as W
+    cls = cls or W.Wires3D
     nt = int(round(TMAX / TICK))
     grid = np.arange(nt + 1) * TICK
-    dm = W.Wires3D.for_problem(planes, faces, W.Problem("drift"), KCUT, ORDER, device=device)
+    dm = cls.for_problem(planes, faces, W.Problem("drift"), KCUT, ORDER, device=device)
     derr = dm.fit(n_per=max(3000, dm.ncols), region=reg_drift)
     land = W.drift(dm, starts, store_every=1, temperature=temperature)
     if speed is not None:
         retime(dm, land, speed)
-    wm = W.Wires3D.for_problem(planes, faces, W.Problem("weighting", "w", IMAGES),
+    wm = cls.for_problem(planes, faces, W.Problem("weighting", "w", IMAGES),
                                KCUT, ORDER, device=device)
     werr = wm.fit(n_per=max(16000, int(2 * wm.ncols)), region=reg_weight)
     log(f"  drift {dm.describe()}: " + ", ".join(f"{k} {1e3 * v['rms']:.2f}" for k, v in derr.items())
@@ -120,7 +127,7 @@ def run_full3d(a, run):
     starts = np.column_stack((U.ravel() * p, np.full(U.size, sbnd.RESPONSE_PLANE), Z.ravel()))
     regd = dict(angle=0.0, u=(-30, 30), v=(-30, 30))
     regw = dict(angle=0.0, u=(-IMAGES * p, IMAGES * p), v=(-75, 75))
-    out = solve(planes, faces, starts, regd, regw, a.device, run.temperature, print, a.speedfn)
+    out = solve(planes, faces, starts, regd, regw, a.device, run.temperature, print, a.speedfn, a.cls)
     out.update(u=u, z=z, shape=np.array([a.nu, a.nz]))
     return out
 
@@ -140,7 +147,8 @@ def run_slices(a, run, aligned=False):
         regw = dict(angle=0.0, u=(-IMAGES * p / 2, IMAGES * p / 2), v=(-1, 1))
         print(f"slice z = {zz:.3f} mm, offsets "
               + ", ".join(f"{k} {float(v):+.3f}" for k, v in off.items()), flush=True)
-        parts.append(solve(sl, faces, starts, regd, regw, a.device, run.temperature, print, a.speedfn))
+        parts.append(solve(sl, faces, starts, regd, regw, a.device, run.temperature, print,
+                           a.speedfn, a.cls))
     out = {k: np.concatenate([q[k] for q in parts]) for k in ("Q", "y", "emag", "impact",
                                                               "label", "tland")}
     # (nu, nz) ordering to match full3d: parts are z-major
@@ -163,10 +171,16 @@ def main():
     ap.add_argument("--speed", default=None,
                     help="walkowiak (at the run temperature) or table:NAME (Garfield e/p table); "
                          "default: the run's speed law")
+    ap.add_argument("--basis", choices=["full", "thin"], default="full",
+                    help="thin: monopoles only (no dipole columns), a thin-wire cell")
     a = ap.parse_args()
     torch_setup(a.device)
     run = sbnd.run_from_spec(a.run)
     a.speed = a.speed or run.speed
+    a.cls = None
+    if a.basis == "thin":
+        import thinwire
+        a.cls = thinwire.monopole_class()
     a.speedfn = None if a.speed == "walkowiak" else sbnd.speed_function(a.speed, run.temperature)
     t0 = time.time()
     res = run_full3d(a, run) if a.model == "full3d" else run_slices(a, run, a.model == "aligned")
@@ -175,7 +189,7 @@ def main():
     q = res["Q"]
     ramo = (q[:, :, -1] - q[:, :, 0]).sum(axis=1)
     meta = dict(model=a.model, run=run.name, cathode=run.cathode, bias=run.bias, delta=run.delta,
-                mesh_gap=run.mesh_gap, length=run.length, speed=a.speed,
+                mesh_gap=run.mesh_gap, length=run.length, speed=a.speed, basis=a.basis,
                 temperature=run.temperature, tick=TICK,
                 koff=KOFF.tolist(), landing=landing, seconds=time.time() - t0,
                 ramo_w_mean=float(ramo[res["label"] == "w"].mean()))

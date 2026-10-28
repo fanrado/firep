@@ -48,14 +48,20 @@ Sec.~\ref{sec:ideal}:
   in full 3D fall from about 1.2\% to 0.1\%, and nothing reaches the mesh.
   The estimator biases shrink a little, because diffusion is larger relative
   to the response at low speed.  The intercepts of the 2D responses grow
-  (Garfield by 0.4$\us^2$) while the crossed models' barely change.  One
+  (Garfield by 0.4$\us^2$) while the crossed models' barely change.  The
+  growth comes from the aligned geometry, roughly doubled by Garfield's
+  distant ground plane.  Neither the thin-wire basis nor the cathode at
+  204\,mm contributes.  One
   fixed (nominal) response in the deconvolution costs at most about 1\% in
   $\DL$.  Garfield run at each field reproduces firep's timing once both use
   the same drift-velocity table; Walkowiak's parameterisation, fitted above
   0.5\,kV/cm, is 4--14\% fast at 400--275\,V/cm.
 \item \emph{Transparency.}  It depends on the unpublished distance from W
   to the mesh.  With 3\,mm, about 1\% of electrons end on V and the
-  Bunemann criterion fails.  With 6\,mm or more nothing is lost.
+  Bunemann criterion fails.  With 6\,mm or more nothing is lost.  With
+  3\,mm, changing V alone cannot bring the loss below \BiasTarget\%, because
+  the losses move to U.  Shifting U and V together to \BiasOkU\ and
+  \BiasOkV\,V does, and to \BiasZeroU\ and \BiasZeroV\,V nothing is lost.
 \end{itemize}
 The next steps (Sec.~\ref{sec:data}) are noise, real Wire-Cell signal
 processing, the selection windows, the real run list and the mesh distance.

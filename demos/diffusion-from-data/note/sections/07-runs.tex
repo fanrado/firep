@@ -135,7 +135,8 @@ stretches in time (Fig.~\ref{fig:runs}).
   therefore grows: it is \RunsSzSpread$\us^2$ from $-100$ to $-55$\,kV
   (Fig.~\ref{fig:runsdl}a).  Part of Garfield's growth is its slow pedestal
   (Sec.~\ref{sec:pedestal}), which lasts longer at lower speed.  Why the 2D
-  models change more than the crossed ones is not yet understood.
+  models change more than the crossed ones is the subject of
+  Sec.~\ref{sec:shape}.
 \item \emph{Method 2.}  With the nominal Garfield response, as SBND would
   use it for every run, the firep truths give \RunsMTwoNom\cmsq.  The
   Garfield truth, the closest analogue of Wire-Cell simulation of a
@@ -178,3 +179,147 @@ $\delta = 0$ (triple crossings) changes the crossed models' intercepts by
 a few hundredths of a $\mu$s$^2$ and how strongly a horizontal track's charge
 alternates between wires (Sec.~\ref{sec:responses}).  It does not change
 the methods' biases.
+
+\subsection{Why the shapes change}
+\label{sec:shape}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{shape}
+  \caption{Change of the method-1 intercept (raw Gaussian fit) from its
+    value at $-100$\,kV, against the drift field.  (a) The three firep
+    models of SBND with the mesh 3\,mm behind W (solid) and with a ground
+    plane 20\,mm behind W instead (dashed).  (b) Garfield's cell: Garfield
+    itself, firep solving the same cell with the full and the thin-wire
+    basis, and SBND's aligned 2D model with the 20\,mm ground plane.}
+  \label{fig:shape}
+\end{figure}
+
+\begin{table}[htb]
+  \centering
+  \scriptsize
+  \input{figs/tab-shape}
+  \caption{Method-1 intercept (raw Gaussian fit) of each response at the
+    four drift fields [V/cm], and its change from $-100$ to $-55$\,kV.
+    ``Thin wire'': the dipole columns dropped from both solves
+    (Sec.~\ref{sec:gforder}).  ``Garfield's cell'': ground plane 20\,mm and
+    cathode 204\,mm behind and above W, at the cathode voltage that gives
+    each run's drift field.  Last column: the charge induced on the whole W
+    plane, in \% of $e$, by an electron collected on W while it is still
+    above the U plane, at $-100$\,kV.}
+  \label{tab:shape}
+\end{table}
+
+The two kinds of model behave oppositely across the runs.  Garfield's cell
+loses no electrons at any voltage, but its intercept grows by
+\ShapeDGarfield$\us^2$ from $-100$ to $-55$\,kV.  The crossed firep models
+lose up to 1.2\% on V, yet their intercepts barely move
+(\ShapeDFull$\us^2$ full 3D, \ShapeDSlices$\us^2$ phase slices).  The
+transparency part is the mesh gap alone (Sec.~\ref{sec:detector}): firep
+tracing Garfield's cell loses nothing either (Table~\ref{tab:landing}).
+For the shape, Garfield and the crossed firep models differ in three ways:
+the geometry (aligned against crossed), what lies behind W (a ground plane
+at 20\,mm against the mesh at 3\,mm, and the cathode at 204\,mm against
+2016\,mm), and the wire basis (thin wires against wires with dipoles).  We
+changed one at a time (Fig.~\ref{fig:shape}, Table~\ref{tab:shape}).
+\begin{itemize}
+\item \emph{The wire basis does not matter.}  Dropping the dipole columns
+  moves the intercept by at most \ShapeThinMax$\us^2$ in SBND's aligned
+  model and \ShapeThinGfMax$\us^2$ in Garfield's cell.  The charge that a
+  thin-wire cell misplaces (Sec.~\ref{sec:gforder}) moves between
+  neighbouring wires, and a horizontal track's response is their sum.
+\item \emph{Nor does the cathode at 204\,mm.}  With the ground plane moved
+  to 20\,mm, SBND's aligned model and firep's solution of Garfield's cell
+  differ by only \ShapeGndCell$\us^2$ at $-55$\,kV.  This holds although
+  Garfield's cell induces \ShapeQUGfcell\% of $e$ above the U plane
+  against \ShapeQUGnd\% for SBND: that slow pedestal
+  (Sec.~\ref{sec:pedestal}) is too low and too long to move a Gaussian
+  fitted to the peak.
+\item \emph{The geometry does.}  Aligned 2D grows by \ShapeDAligned$\us^2$
+  with the mesh and by \ShapeDAlignedGnd$\us^2$ with the 20\,mm ground
+  plane.  The crossed models stay at \ShapeDFull\ and
+  \ShapeDFullGnd$\us^2$ (full 3D) and \ShapeDSlices\ and
+  \ShapeDSlicesGnd$\us^2$ (phase slices).  The 2D phase slices are the
+  least sensitive of all, so it is not the third dimension that matters
+  but averaging over the offsets of U and V from W.
+\item \emph{It is not screening of the drift field.}  The charge induced
+  while the electron is above U is the same in all three SBND models to
+  within \ShapeQUSpread\% of $e$ (\ShapeQU\% with the mesh): it is the
+  uniform part of $\Phi$, common to every wire.  The difference arises
+  inside the wire planes.
+\end{itemize}
+Garfield's growth is therefore mostly that of an aligned 2D cell with a
+distant ground plane: firep on the same cell gives \ShapeDGfcell$\us^2$.
+The remaining \ShapeGfResid$\us^2$ between Garfield and firep on an
+identical cell, with the same velocity table, is not explained.  In the
+aligned geometry every electron collected on W passes the same gap in U
+and V and then turns under the V wire onto W.  As the drift field falls,
+the field ratio across U grows (from 1.35 to 2.3), the drift lines are
+squeezed into a different part of the gap, and the path onto W changes.
+In the crossed planes each electron sees a different offset, and the
+average changes much less.  This is a hypothesis we have not tested
+path by path.
+
+The crossed models predict that a run's intercept hardly depends on the
+cathode voltage, and that the growth seen with Garfield comes from its
+geometry.  Methods 2 and 3 with a free intercept absorb either.
+
+\subsection{Biases for transparency}
+\label{sec:bias}
+
+\begin{figure}[htb]
+  \centering
+  \includegraphics[width=\textwidth]{bias}
+  \caption{Transparency at $-100$\,kV with the 3\,mm mesh gap against the
+    induction-plane biases, W fixed at $+430$\,V.  Top: V alone, U at
+    $-200$\,V.  Bottom: U and V shifted together from $(-200, 0)$\,V.
+    (a, c) Ratio of the plane-averaged fields below and above each
+    induction plane, against the Bunemann requirement.  (b, d) Fraction of
+    the electrons from the response plane that end on V and on U, for full
+    3D (solid), phase slices (dashed) and aligned 2D (dotted); the
+    horizontal line is \BiasTarget\%.}
+  \label{fig:bias}
+\end{figure}
+
+\begin{table}[htb]
+  \centering
+  \scriptsize
+  \input{figs/tab-bias}
+  \caption{Biases, plane-averaged fields [V/cm], Bunemann ratios and the
+    electrons lost [\%] on V and U at $-100$\,kV with the 3\,mm mesh gap,
+    \BiasN\ electrons per model.  Top block: V alone.  Bottom block: U and V
+    shifted together.  No electron reaches the mesh, and aligned 2D never
+    loses one on V.}
+  \label{tab:bias}
+\end{table}
+
+Lowering the cathode voltage only improves the transparency, so the
+nominal $-100$\,kV is the worst case.  There, with the assumed 3\,mm gap,
+the nominal biases lose up to \BiasNomLost\% of the electrons, mostly on
+V.  We scanned the induction-plane biases at $-100$\,kV to find a setting
+that loses less than \BiasTarget\% (Fig.~\ref{fig:bias},
+Table~\ref{tab:bias}).  The plane-averaged fields are linear in the
+biases: each volt more negative on V changes $E_{UV}$ by \BiasCvUV\ and
+$E_{VW}$ by \BiasCvVW\,V/cm, and each volt more negative on U changes them
+by \BiasCuUV\ and \BiasCuVW\,V/cm.
+\begin{itemize}
+\item \emph{V alone cannot do it.}  The U ratio is already below the
+  requirement with the nominal biases.  Lowering V raises the V ratio,
+  which passes from about \BiasVPassV\,V, but it takes field from the U--V
+  gap and lowers the U ratio further, so the losses move from V to U.  The
+  best point on this line, V at \BiasVBest\,V, still loses
+  \BiasVBestLost\%.
+\item \emph{U and V together.}  Shifting both by the same voltage keeps
+  the U--V field nearly fixed while raising the V--W field.  The U ratio
+  passes the requirement from a shift of about \BiasUVPassU\,V and the V
+  ratio from about \BiasUVPassV\,V.  The traced loss falls below
+  \BiasTarget\% in every model already at U \BiasOkU\,V and V \BiasOkV\,V
+  (at most \BiasOkLost\%, ratios \BiasOkRu\ and \BiasOkRv), because the
+  criterion is sufficient but not necessary.  Nothing is lost from U
+  \BiasZeroU\,V and V \BiasZeroV\,V (ratios \BiasZeroRu\ and \BiasZeroRv).
+\end{itemize}
+Raising W instead would also raise the V--W field, but we have not scanned
+it.  All of this assumes the 3\,mm gap.  With a gap of 6\,mm or more, the
+nominal biases already lose almost nothing (Table~\ref{tab:meshgap}), and
+any change should wait for the measured gap.
+
