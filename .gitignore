@@ -23,3 +23,7 @@ docs/*.pdf
 data
 reference
 others
+ltximg
+latexmk-out
+results
+demos
