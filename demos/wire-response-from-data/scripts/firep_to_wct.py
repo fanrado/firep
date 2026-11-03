@@ -33,111 +33,15 @@ import json
 
 import numpy as np
 
-FIREP_TO_WCT = -1.0e-3
-
-
-def current_at(current, offsets, impact, r):
-    """Current (plane, t) on the central wire from an electron at relative
-    position r [mm], from a table over impacts 0..p/2 and wire offsets."""
-    pitch = 2.0 * impact[-1]
-    s = abs(r)
-    o = int(round(s / pitch))
-    x = s - o * pitch                     # in [-p/2, p/2]
-    if x >= 0:
-        wire, xi = -o, x                  # electron at x from wire 0, wire at -o
-    else:
-        wire, xi = o, -x                  # mirror image
-    i = int(round(xi / (impact[1] - impact[0])))
-    if abs(impact[i] - xi) > 1e-6 or wire not in offsets:
-        return None
-    iw = int(np.flatnonzero(offsets == wire)[0])
-    if i == 0 and -wire in offsets and wire != 0:
-        # the x = 0 path is launched nudged off the symmetry line (firep
-        # response.impact_nudge); average the mirror wires to restore symmetry
-        return 0.5 * (current[:, iw, 0] + current[:, int(np.flatnonzero(offsets == -wire)[0]), 0])
-    return current[:, iw, i]
-
-
-def bin_average(current, offsets, impact, nout=6):
-    """Resample a fine table to nout impacts, each the bin average."""
-    pitch = 2.0 * impact[-1]
-    h = impact[1] - impact[0]
-    half = pitch / (2 * (nout - 1)) / 2    # half bin width, p/20 for nout = 6
-    m = int(round(half / h))
-    if abs(m * h - half) > 1e-6 or m < 1:
-        raise ValueError(f"fine step {h} mm does not divide the half bin {half} mm")
-    w = np.ones(2 * m + 1)
-    w[0] = w[-1] = 0.5
-    w /= w.sum()
-    coarse = np.linspace(0.0, pitch / 2, nout)
-    out = np.zeros(current.shape[:1] + (len(offsets), nout) + current.shape[-1:])
-    for iw, o in enumerate(offsets):
-        for k, xk in enumerate(coarse):
-            acc, wsum = 0.0, 0.0
-            for j, wj in zip(range(-m, m + 1), w):
-                # electron at xk + j h from wire 0, seen by wire o
-                c = current_at(current, offsets, impact, xk + j * h - o * pitch)
-                if c is not None:
-                    acc = acc + wj * c
-                    wsum += wj
-            out[:, iw, k] = acc / wsum
-    return coarse, out
+# The layout and the symmetry handling live in firep; re-exported here for the
+# scripts that import them from this file.
+from firep.export import wct
+from firep.export.wct import FIREP_TO_WCT, bin_average, current_at  # noqa: F401
 
 
 def build(arrays, meta, nticks=None, speed=None, bin_avg=False):
-    planes = [str(p) for p in meta["planes"]]
-    impact = np.asarray(arrays["impact"], float)          # mm, 0 .. p/2
-    offsets = np.asarray(arrays["offsets"], int)
-    current = np.asarray(arrays["current"], float)        # (plane, wire, impact, t)
-    time = np.asarray(arrays["time"], float)              # us, bin centres
-    tick = float(time[1] - time[0])
-    pitch = 2.0 * impact[-1]
-    if not np.allclose(impact, np.linspace(0.0, pitch / 2, len(impact))):
-        raise ValueError("impacts must be a regular grid from 0 to half a pitch")
-    if bin_avg:
-        impact, current = bin_average(current, offsets, impact)
-    elif len(impact) != 6:
-        raise ValueError(f"{len(impact)} impacts: use --bin-average or 6 impacts")
-    nimp = len(impact)
-    nt = current.shape[-1]
-    nticks = nticks or nt
-    if nticks < nt:
-        raise ValueError(f"nticks {nticks} would truncate the {nt}-sample response")
-
-    locations = meta["locations"]
-    if set(planes) - set(locations):
-        raise ValueError(f"config lacks planes {set(planes) - set(locations)}")
-    out_planes = []
-    for ip, name in enumerate(planes):
-        paths = []
-        for n in range(offsets.min(), offsets.max() + 1):
-            iw = int(np.flatnonzero(offsets == n)[0])
-            for k in range(nimp):
-                i = nimp - 1 - k                          # impact x = p/2 - k p/10
-                cur = np.zeros(nticks)
-                c = current[ip, iw, i]
-                if i == 0 and n != 0 and -n in offsets:   # nudged x = 0: symmetrise
-                    c = 0.5 * (c + current[ip, int(np.flatnonzero(offsets == -n)[0]), 0])
-                cur[:nt] = c * FIREP_TO_WCT
-                paths.append({"PathResponse": {
-                    "current": {"array": {"shape": [nticks],
-                                          "elements": cur.tolist()}},
-                    "pitchpos": round(n * pitch - impact[i], 6),
-                    "wirepos": 0.0}})
-        out_planes.append({"PlaneResponse": {
-            "paths": paths,
-            "planeid": "uvw".index(name),
-            "location": float(locations[name]),
-            "pitch": pitch}})
-    out_planes.sort(key=lambda p: p["PlaneResponse"]["planeid"])
-    return {"FieldResponse": {
-        "planes": out_planes,
-        "axis": [1.0, 0.0, 0.0],
-        "origin": float(meta["y_start"]),
-        "tstart": 0.0,
-        "period": tick * 1000.0,                          # ns
-        "speed": float(speed) / 1000.0,                   # mm/ns
-    }}
+    return wct.build(arrays, [str(p) for p in meta["planes"]], meta["locations"],
+                     meta["y_start"], speed, nticks, bin_avg)
 
 
 def main():

@@ -286,9 +286,13 @@ def drift_cmd(checkpoint, count, output, ylim, device):
 @click.option("--mobility", type=float, default=None,
               help="Electron mobility [cm^2/(V s)] for --velocity constant.")
 @click.option("--wires", type=int, default=None, help="Wire offsets to report (odd count).")
+@click.option("--tred-npp", type=int, default=None, metavar="N",
+              help="Launch at the in-cell bin centres tred needs for N paths per "
+                   "pitch (see `firep export tred`), instead of --impacts.")
 @click.option("--device", default=None)
 def response_cmd(config_path, sets, drift_path, weight_paths, output, plot_path,
-                 impacts, tick, y_start, velocity, temperature, mobility, wires, device):
+                 impacts, tick, y_start, velocity, temperature, mobility, wires, tred_npp,
+                 device):
     """Combine a drift solution and weighting solutions into a field response.
 
     Drifts electrons through the real field and applies the Shockley-Ramo
@@ -331,6 +335,7 @@ def response_cmd(config_path, sets, drift_path, weight_paths, output, plot_path,
                 half_pitch=rc.half_pitch,
                 substeps=rc.substeps,
                 impact_nudge=rc.impact_nudge,
+                x0=None if tred_npp is None else tred_impacts(cm, tred_npp),
             )
             d["impacts"] = len(result.impact)
             d["wires"] = len(result.offsets)
@@ -344,6 +349,13 @@ def response_cmd(config_path, sets, drift_path, weight_paths, output, plot_path,
     if plot_path:
         plot_mod.plot_response(*resp_mod.load_npz(output), plot_path)
         click.echo(f"wrote {plot_path}")
+
+
+def tred_impacts(cm, npp):
+    from .export import tred as tred_mod
+
+    planes = [e.name for e in cm.cfg.electrodes_by_y if e.name in cm.weighting]
+    return tred_mod.impacts(cm.cfg.electrode(planes[0]).lattice.pitch, npp)
 
 
 @main.command("learn-response")
@@ -740,6 +752,235 @@ def run_cmd(ctx, config_path, sets, prefix, steps, device, quiet):
                equal=False, dpi=150, figsize=(6.0, 8.0), title=None)
     ctx.invoke(losses_cmd, checkpoint=f"{prefix}.pt",
                output=f"{prefix}.losses.png", dpi=150)
+
+
+# --------------------------------------------------------------------------
+# export: result output forms
+# --------------------------------------------------------------------------
+
+
+@main.group("export")
+def export_grp():
+    """Write results in forms other programs read.
+
+    \b
+    Sampled field responses (paths from fixed impact positions):
+      wct        Wire-Cell Toolkit FieldResponse (.json.bz2)
+      tred       tred's 2D response tensors, from a wire response
+      tred-pixel tred's 3D response tensors, from pixel solves
+    Functional forms (the continuous solution as code):
+      function   potentials and the field response as Python, C++,
+                 JavaScript, or a JSON spec for any of their runtimes
+      runtime    one language's runtime alone, to load JSON specs
+    """
+
+
+def _response_npz(path):
+    from . import response as resp_mod
+
+    arrays, meta = resp_mod.load_npz(path)
+    return arrays, meta
+
+
+def _launch_speed(arrays):
+    """The drift speed at launch, mm/us, from the first trajectory."""
+    t, y = arrays["traj_t"], arrays["traj_y"][:, 0]
+    n = max(2, min(len(t) - 1, int(np.searchsorted(t, 0.1 * t[-1]))))
+    return float((y[0] - y[n]) / (t[n] - t[0]))
+
+
+@export_grp.command("wct")
+@click.argument("response_file", type=click.Path(exists=True, dir_okay=False))
+@click.option("-o", "--output", type=click.Path(dir_okay=False), default="fr.json.bz2",
+              show_default=True)
+@click.option("--origin", type=float, default=None,
+              help="Response plane [mm]; default the response's launch height.")
+@click.option("--nticks", type=int, default=None, help="Pad every path to this many ticks.")
+@click.option("--speed", type=float, default=None,
+              help="Nominal drift speed [mm/us]; default measured at launch.")
+@click.option("--bin-average", is_flag=True,
+              help="Average a fine impact grid over each path's bin.")
+def export_wct_cmd(response_file, output, origin, nticks, speed, bin_average):
+    """Wire-Cell Toolkit field response from a `firep response` table.
+
+    The table needs the 6 impacts 0..p/2 (`--impacts 6`), or with
+    --bin-average a finer regular grid such as 51.
+    """
+    from .export import wct
+
+    arrays, meta = _response_npz(response_file)
+    locations = meta.get("locations_mm")
+    if locations is None:
+        raise click.ClickException("the response predates plane locations in its metadata; "
+                                   "rerun `firep response`")
+    origin = origin if origin is not None else meta["y_start_mm"]
+    speed = speed if speed is not None else _launch_speed(arrays)
+    try:
+        fr = wct.build(arrays, list(meta["planes"]), locations, origin, speed,
+                       nticks, bin_average)
+    except ValueError as err:
+        raise click.ClickException(str(err)) from err
+    wct.write(output, fr)
+    click.echo(f"origin {origin} mm, speed {speed:.4f} mm/us, "
+               f"{len(fr['FieldResponse']['planes'][0]['PlaneResponse']['paths'])} paths per plane")
+    click.echo(f"wrote {output}")
+
+
+@export_grp.command("tred")
+@click.argument("response_file", type=click.Path(exists=True, dir_okay=False))
+@click.option("-o", "--output", type=click.Path(dir_okay=False), default="tred-wires.npz",
+              show_default=True)
+@click.option("--npp", type=int, required=True,
+              help="Paths per pitch; the response must be made with `--tred-npp` the same.")
+@click.option("--nticks", type=int, default=None, help="Pad every path to this many ticks.")
+def export_tred_cmd(response_file, output, npp, nticks):
+    """tred 2D response tensors, one per wire plane, from a `firep response` table."""
+    from .export import tred
+
+    arrays, meta = _response_npz(response_file)
+    arrays = dict(arrays, pitch=meta["pitch_mm"])
+    try:
+        tensors = tred.wire_tensors(arrays, list(meta["planes"]), npp, nticks)
+    except ValueError as err:
+        raise click.ClickException(str(err)) from err
+    tick = float(arrays["time"][1] - arrays["time"][0])
+    tred.save_npz(output, tensors, [meta["pitch_mm"] / npp, tick * 1000.0],
+                  meta.get("y_start_mm", float("nan")),
+                  dict(npp=npp, pitch_mm=meta["pitch_mm"], planes=list(meta["planes"]),
+                       locations_mm=meta.get("locations_mm"), source=response_file))
+    shape = next(iter(tensors.values())).shape
+    click.echo(f"{len(tensors)} planes, tensors {shape}")
+    click.echo(f"wrote {output}")
+
+
+def _sheet(path, device):
+    import torch
+
+    from . import pixel as pixel_mod
+
+    st = torch.load(path, map_location="cpu", weights_only=False)
+    st = st.get("field", st)
+    return pixel_mod.SheetPotential.from_state(st, device=device or "cpu")
+
+
+@export_grp.command("tred-pixel")
+@click.option("-d", "--drift", "drift_path", required=True,
+              type=click.Path(exists=True, dir_okay=False),
+              help="Pixel drift-cell solve (a saved SheetPotential state).")
+@click.option("-w", "--weight", "weight_path", required=True,
+              type=click.Path(exists=True, dir_okay=False),
+              help="Pixel N x N weighting solve (a saved SheetPotential state).")
+@click.option("-o", "--output", type=click.Path(dir_okay=False), default="tred-pixel.npz",
+              show_default=True)
+@click.option("--npy", type=click.Path(dir_okay=False), default=None,
+              help="Also write the NDLar quadrant .npy that tred's ndlarsim loads.")
+@click.option("--npp", type=int, default=10, show_default=True, help="Paths per pitch (even).")
+@click.option("--tick", type=float, default=0.05, show_default=True, help="[us]")
+@click.option("--y-start", type=float, default=None, help="Response plane [mm]; default the top face.")
+@click.option("--temperature", type=float, default=87.0, show_default=True)
+@click.option("--device", default=None)
+def export_tred_pixel_cmd(drift_path, weight_path, output, npy, npp, tick, y_start,
+                          temperature, device):
+    """tred 3D response tensor from a pixel drift solve and weighting solve."""
+    from .export import tred
+
+    drift, weight = _sheet(drift_path, device), _sheet(weight_path, device)
+    try:
+        raw, info = tred.pixel_quadrant(drift, weight, npp, tick, y_start,
+                                        temperature=temperature)
+    except ValueError as err:
+        raise click.ClickException(str(err)) from err
+    h = drift.arr.pitch / npp
+    tred.save_npz(output, {"pixel": tred.ndlar_to_tred(raw, npp)}, [h, h, tick * 1000.0],
+                  info["y_start"], dict(info, source=[drift_path, weight_path]))
+    click.echo(f"quadrant {raw.shape}, collected on the pixel of interest from its "
+               f"centre bin: {raw[0, 0].sum() * tick:.4f} e")
+    click.echo(f"wrote {output}")
+    if npy:
+        np.save(npy, raw.astype(np.float32))
+        click.echo(f"wrote {npy}")
+
+
+@export_grp.command("function")
+@click.option("-d", "--drift", "drift_path", type=click.Path(exists=True, dir_okay=False),
+              default=None, help="Drift checkpoint (2D wires).")
+@click.option("-w", "--weight", "weight_paths", multiple=True, metavar="[PLANE=]PATH",
+              help="Weighting checkpoint per plane (2D wires).")
+@click.option("--pixel-drift", type=click.Path(exists=True, dir_okay=False), default=None,
+              help="Pixel drift-cell solve (3D), instead of -d/-w.")
+@click.option("--pixel-weight", type=click.Path(exists=True, dir_okay=False), default=None,
+              help="Pixel weighting solve (3D).")
+@click.option("-o", "--output", "outputs", multiple=True, required=True,
+              type=click.Path(dir_okay=False),
+              help="Repeatable; the language follows the suffix: .py, .hpp/.h, .mjs/.js, .json.")
+@click.option("--name", default="model", show_default=True,
+              help="Identifier for the model (C++ namespace, Python/JS alias).")
+@click.option("--tol", type=float, default=0.0, show_default=True,
+              help="Drop a network whose contribution is bounded below this (V), or "
+                   "pixel modes below this fraction of the largest.")
+@click.option("--y-start", type=float, default=None, help="Default launch height [mm].")
+@click.option("--tick", type=float, default=None, help="Default tick [us].")
+@click.option("--velocity", type=click.Choice(["walkowiak", "constant"]), default="walkowiak",
+              show_default=True, help="2D only; pixels use the BNL mobility.")
+@click.option("--temperature", type=float, default=None,
+              help="[K]; default 87.3 (2D) or 87.0 (pixels).")
+@click.option("--mobility", type=float, default=320.0, show_default=True)
+def export_function_cmd(drift_path, weight_paths, pixel_drift, pixel_weight, outputs, name,
+                        tol, y_start, tick, velocity, temperature, mobility):
+    """Potentials and the field response as code.
+
+    \b
+      firep export function -d runs/drift.pt -w runs/weight-u.pt \\
+          -w runs/weight-v.pt -w runs/weight-w.pt -o fr.py -o fr.hpp -o fr.mjs
+
+    Each file holds a runtime and the fitted parameters and needs nothing
+    from firep.  The response part is split into fields (the data), a flow
+    (any stepper; a reference one is included) and Ramo in charge form,
+    which takes any path; see the README.
+    """
+    from .export import emit, spec as spec_mod
+
+    if pixel_drift or pixel_weight:
+        if not (pixel_drift and pixel_weight) or drift_path or weight_paths:
+            raise click.ClickException("give --pixel-drift and --pixel-weight, without -d/-w")
+        sp = spec_mod.pixel_spec(_sheet(pixel_drift, None), _sheet(pixel_weight, None),
+                                 temperature=temperature or 87.0, y_start=y_start,
+                                 tick=tick or 0.05, tol=tol)
+    else:
+        from . import response as resp_mod
+
+        if not drift_path or not weight_paths:
+            raise click.ClickException("give -d and at least one -w (or the pixel options)")
+        paths = (dict(w.split("=", 1) for w in weight_paths)
+                 if all("=" in w for w in weight_paths) else list(weight_paths))
+        try:
+            cm = resp_mod.load_combined(drift_path, paths, device="cpu", velocity=velocity,
+                                        temperature=temperature or 87.3, mobility=mobility)
+        except ValueError as err:
+            raise click.ClickException(str(err)) from err
+        sp = spec_mod.combined_spec(cm, y_start if y_start is not None else "auto",
+                                    tick=tick or 0.1, tol=tol)
+        sp["provenance"]["checkpoints"] = dict(drift=drift_path, weighting=list(weight_paths))
+    for out in outputs:
+        try:
+            lang = emit.write(sp, out, name=name)
+        except ValueError as err:
+            raise click.ClickException(str(err)) from err
+        click.echo(f"wrote {out} ({lang}, {os.path.getsize(out) / 1e6:.2f} MB)")
+
+
+@export_grp.command("runtime")
+@click.argument("language", type=click.Choice(["python", "cpp", "javascript"]))
+@click.option("-o", "--output", type=click.Path(dir_okay=False), default=None,
+              help="Default firep_function.{py,hpp,mjs}.")
+def export_runtime_cmd(language, output):
+    """Write one language's runtime alone; it loads JSON specs."""
+    from .export import emit
+
+    output = output or emit.RUNTIME[language]
+    with open(output, "w") as fp:
+        fp.write(emit.runtime_source(language))
+    click.echo(f"wrote {output}")
 
 
 if __name__ == "__main__":  # pragma: no cover

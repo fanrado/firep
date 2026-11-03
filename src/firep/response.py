@@ -352,11 +352,12 @@ class Response:
 def response(cm: CombinedModel, impacts: int = 11, y_start: float | str = "auto",
              tick: float = 0.1, max_time: float = 200.0, n_wires: int | None = None,
              half_pitch: bool = True, substeps: int = 4,
-             impact_nudge: float = 0.0) -> Response:
+             impact_nudge: float = 0.0, x0: np.ndarray | None = None) -> Response:
     """Compute the field response of every plane to a drifting electron.
 
     ``impacts`` starting positions are spread over half a pitch (the geometry is
     symmetric about the wire) or a whole pitch when ``half_pitch`` is False.
+    ``x0`` gives the starting positions explicitly instead (mm).
     ``impact_nudge`` (mm) moves an impact at exactly x = 0 to x = impact_nudge;
     the returned ``impact`` still reports the nominal grid.
     """
@@ -374,9 +375,12 @@ def response(cm: CombinedModel, impacts: int = 11, y_start: float | str = "auto"
         y_start = cm.geom.yhi - 0.01 * (cm.geom.yhi - top)
     y_start = float(y_start)
 
-    span = 0.5 * pitch if half_pitch else pitch
-    x0 = np.linspace(0.0, span, impacts) if half_pitch else (
-        np.linspace(-0.5 * pitch, 0.5 * pitch, impacts))
+    if x0 is not None:
+        x0 = np.asarray(x0, dtype=float)
+    elif half_pitch:
+        x0 = np.linspace(0.0, 0.5 * pitch, impacts)
+    else:
+        x0 = np.linspace(-0.5 * pitch, 0.5 * pitch, impacts)
 
     x_launch = np.where(x0 == 0.0, impact_nudge, x0) if impact_nudge else x0
     traj = trajectories(cm, x_launch, y_start, tick=tick, max_time=max_time,
@@ -578,6 +582,8 @@ def save_npz(path: str, resp: Response, cm: CombinedModel) -> None:
         "e_max_V_per_mm": resp.e_max,
         "agreement": resp.agreement,
         "pitch_mm": cm.cfg.electrode(resp.planes[0]).lattice.pitch,
+        "y_start_mm": float(resp.trajectory["y"][0, 0]),
+        "locations_mm": {p: cm.cfg.electrode(p).plane for p in resp.planes},
         "units": {
             "time": "us", "impact": "mm", "current": "e/us",
             "integrated": "e", "trajectory": "mm",

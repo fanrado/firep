@@ -1109,6 +1109,136 @@ is 2.1×10⁻²).
 
 ---
 
+## Exporting results
+
+`firep export` writes results in forms other programs read: sampled tables for
+Wire-Cell and tred, and functional forms that keep the solution continuous.
+
+```bash
+W="-w runs/pdsp/weight-u.pt -w runs/pdsp/weight-v.pt -w runs/pdsp/weight-w.pt"
+# Wire-Cell Toolkit FieldResponse: 21 wires x 6 paths per plane
+firep response -c examples/drift-2d-pdsp.yaml -d runs/pdsp/drift.pt $W --impacts 6 -o r6.npz
+firep export wct r6.npz -o pdsp.json.bz2
+# tred, 2D: launch at the bin centres tred needs, here 10 paths per pitch
+firep response -c examples/drift-2d-pdsp.yaml -d runs/pdsp/drift.pt $W --tred-npp 10 -o r10.npz
+firep export tred r10.npz --npp 10 -o pdsp-tred.npz
+# tred, 3D, from the pixel solves (scripts/pixel_pochoir.py); a GPU helps
+firep export tred-pixel -d runs/pixel/drift1.pt -w runs/pixel/weighting9.pt \
+    --npp 10 --tick 0.05 -o pixel-tred.npz --npy pixel-ndlar.npy
+# the solution as code
+firep export function -d runs/pdsp/drift.pt $W -o fr.py -o fr.hpp -o fr.mjs -o fr.json
+firep export function --pixel-drift runs/pixel/drift1.pt \
+    --pixel-weight runs/pixel/weighting9.pt -o pixel.hpp
+```
+
+### Sampled responses
+
+**WCT** (`firep.export.wct`) takes the half-pitch table of 6 impacts (or a
+finer one with `--bin-average`). It writes the layout of WCT's Garfield files:
+per wire region, six paths at `pitchpos = n p - x`, in e/ns with the sign of
+the electron charge (`wct = firep / -1000`). The origin is the launch height and
+the speed is measured at launch. This was `demos/wire-response-from-data/
+scripts/firep_to_wct.py`, which now calls it and reproduces its earlier output
+files exactly.
+
+**tred** (`firep.export.tred`) convolves a response tensor with N-1 transverse
+dimensions at `npp` paths per pitch and one causal time dimension (tred's
+`docs/response.org`). Transverse index `k*npp + j` is the current on electrode
+offset `k - (Np-1)/2` from an electron at in-cell bin centre
+`(j - (npp-1)/2) p/npp`. This is the tensor `tred.response.ndlarsim` makes from
+an NDLar quadrant. For pixels firep writes both that tensor (`.npz`, with
+`spacing` in mm and ns, `start` and `axis`) and the NDLar quadrant itself
+(`.npy`, 45 x 45 x nt for 9 x 9 pixels at 10 paths per pitch), which tred loads
+unchanged. tred has no wire loader, so the 2D `.npz` (one tensor per plane) uses
+the same convention in one transverse dimension. Currents are e/us, positive for
+a collected electron, as in the NDLar files.
+
+### Functional responses
+
+A potential is easy to ship as a function: emit the fitted parameters and the
+code that maps a point to a value. A field response is not a function of
+position. It is a functional of a path, and the path needs a stepper. It
+still splits cleanly into three parts, and only the first is data:
+
+1. **Fields.** These are pure functions of position: the drift potential `V`
+   (whose gradient, through the mobility, gives the velocity `u(r)`), one
+   weighting potential `phi_k` per sensing electrode, and the absorbing
+   conductors that end a path.
+2. **Flow.** Any integrator of `dr/dt = u(r)` that returns a path of
+   `(t_i, r_i)` samples will do. Steps need not be equal. A reference stepper
+   is included and can be replaced.
+3. **Ramo in charge form.** Sample `Q_k = -q phi_k(r_i)` along the path,
+   interpolate at the tick edges and difference. This needs no weighting field,
+   no `v . E_w` product and no equal steps, and the integral of the current is
+   exactly `Q_k(end) - Q_k(start)` whatever the stepper did.
+
+So the functional response is the fields plus two short routines, `drift(p0)`
+and `ramo(path, electrode, offsets)`. A user who has a stepper (a simulation's
+own, with diffusion, or one tuned for speed) calls `ramo` on its paths. The
+alternatives are worse. A network for `Q(r, t)` (`learn-response`) needs no
+stepper but still misses the collection spike by a factor of two. An
+interpolant of a sampled table is just the WCT or tred file read differently.
+
+`firep.export.spec` writes all of this as a JSON spec built from six term
+types: `linear_y`, `wire_rows` (the analytic basis with its coefficients folded
+in), `siren` (the network, weights included; dropped when its read-out is zero),
+`slab_cosine` (a pixel `SheetPotential`), `wire_rows_3d` (crossed wire planes,
+`firep.wires3d`: per plane the row basis and its Bloch modes; a weighting solve
+keeps one column per wire of its Bloch supercell) and `sheets` (strips and
+holes, `firep.strips`: per copper layer the Fourier coefficients of its charge
+density, up to a chosen `|k|`). Weighting potentials are divided by their
+sensing potential. The absorbers that end a path are round wires (`wires`,
+`rows`, 2D or crossed), pads, or copper `layers` with perforated insulating
+boards. A spec may hold several response blocks (`responses`), e.g. the phase
+slices of a model, each with a weight for averaging. Each language has a runtime in
+`src/firep/export/runtime/` that implements the same formulas: Python (NumPy,
+vectorised over points), C++17 (header only, with a small JSON reader) and
+JavaScript (an ES module). `firep export function` bundles a runtime with the
+spec into one self-contained file. `.json` writes the spec alone, and
+`firep export runtime LANG` writes a runtime alone to load it. Gradients are
+analytic: for the wire basis through `f'' = E/(1-E)^2`, for the SIREN by forward
+propagation. The pixel `y` derivative is a central difference, as in
+`firep.pixel`.
+
+```python
+import fr                                        # the emitted fr.py
+m = fr.model
+m.potential("drift").value([0.3, 50.0])          # V
+path = m.drift([0.942, m.y_start()])             # or any stepper's path
+i = m.ramo(path, "w")                            # (21 offsets, nticks) e/us
+```
+```cpp
+#include "fr.hpp"
+auto& m = model::model();
+auto i = m.ramo(m.drift({0.942, m.y_start(), 0}), "w");
+```
+
+**Checked against firep** on the PDSP solves (`runs/export/`):
+
+* The potentials and gradients agree to round-off with the networks in.
+* The emitted Python response matches `firep response` to 5e-5 of the peak
+  (rms) on every plane and impact. It is not exact only because `firep
+  response` shares one step size across all paths.
+* For a single path the two agree to 1e-9.
+* Python, C++ and JavaScript agree to 1e-14 on a PDSP path and its 21
+  currents. For the 9 x 9 pixel model they agree with `firep.pixel` to 1e-11 V,
+  and to 6e-8 V/mm in the finite-difference `dV/dy`.
+* The pixel spec is 10 MB of JSON, and its C++ header compiles in 1.6 s.
+* `tests/test_export.py` compiles and runs the C++ when a compiler is found,
+  and the JavaScript when `node` is (or `FIREP_NODE` names it).
+
+Where a path lands on a conductor, `ramo` ends its charge exactly on the
+conductor's value in the weighting problem: 1 on the sensor it lands on (or a
+sensor sharing its potential), 0 on any other wire, strip, pad or face. So the
+total charge is exactly `1 - phi(start)` or `-phi(start)`, independent of the
+fit's surface error. A path stopped on an insulator (a strip board) keeps
+`phi` where it stopped, which is what such a charge induces. `firep.pixel` and
+`tred-pixel` do the same; `firep response` (2D wires) still evaluates `phi` at
+the landing point, which differs in the last tick by the fit's surface error.
+
+`results/` holds field responses of ProtoDUNE-HD, ProtoDUNE-VD and SBND in
+three geometry models each, in every form above; see `results/README.md`.
+
 ## Output files
 
 `firep sample` writes an `.npz` holding
