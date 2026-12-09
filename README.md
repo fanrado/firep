@@ -15,8 +15,8 @@ periodic across one wire pitch. The configuration schema has deliberate room for
 ## Install
 
 ```bash
-uv venv
-uv pip install -e ".[test]"
+uv sync
+uv tool install -e ".[test,opt]"
 ```
 
 ### CPU or GPU

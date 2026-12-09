@@ -983,5 +983,112 @@ def export_runtime_cmd(language, output):
     click.echo(f"wrote {output}")
 
 
+# --------------------------------------------------------------------------
+# morse: extra smearing for DepoFluxSplat
+# --------------------------------------------------------------------------
+
+
+@main.group("morse")
+def morse_grp():
+    """Wire-Cell's "Morse" extra smearing (smear_long, smear_tran), computed
+    from firep response tables with any path sampling and SP response.
+
+    \b
+      firep morse schemes                       # path sampling presets
+      firep morse run --detector sbnd --variant full-3D --pdf sbnd.pdf
+      firep morse scan scan.yaml -o out/        # many cases, summary figures
+    """
+
+
+@morse_grp.command("schemes")
+def morse_schemes_cmd():
+    """List the path-sampling presets (any key=value,... form also works)."""
+    from .morse.tables import SCHEME_PRESETS
+
+    for k, v in SCHEME_PRESETS.items():
+        click.echo(f"{k:14s} {v.name:28s} {v.to_dict()}")
+
+
+def _floats(text):
+    return [float(v) for v in text.split(",")] if text else None
+
+
+@morse_grp.command("run")
+@click.option("--detector", default="pdhd", show_default=True, help="pdhd | sbnd | pdvd (electronics, filters, table).")
+@click.option("--variant", default="aligned-2D", show_default=True, help="aligned-2D | phase-shift | full-3D")
+@click.option("--plane", "planes", multiple=True, default=["u", "v", "w"], show_default=True)
+@click.option("--truth", default=None, help="Truth table (.npz results table or WCT .json.bz2); default runs/results/<det>/<variant>.npz")
+@click.option("--sim-scheme", default="wct", show_default=True, help="Preset or density=N,make=point|average,apply=nearest|linear|half,symmetrize=0|1,along=average|resolved")
+@click.option("--sp-table", default=None, help="Table the SP response is made from (default: truth).")
+@click.option("--sp-scheme", default="wct", show_default=True)
+@click.option("--time-mode", type=click.Choice(["wct", "fine"]), default="wct", show_default=True)
+@click.option("--pattern", type=click.Choice(["morse", "uniform"]), default="morse", show_default=True)
+@click.option("--impacts", default=None, help="Comma list of impact pitch fractions (overrides the pattern's).")
+@click.option("--along", default=None, help="Comma list of track centres along the electrode [mm].")
+@click.option("--phases", default=None, help="Comma list of time phases within a tick [us].")
+@click.option("--quantize", is_flag=True, help="Round to ADC counts.")
+@click.option("--time-flag", is_flag=True, help="Gaus_wide zeroes the DC bin (Wire-Cell flag).")
+@click.option("-o", "--output", type=click.Path(dir_okay=False), default=None, help="Full results JSON.")
+@click.option("--splat", type=click.Path(dir_okay=False), default=None, help="DepoFluxSplat smear_long/smear_tran JSON.")
+@click.option("--pdf", type=click.Path(dir_okay=False), default=None, help="Figures of every stage.")
+@click.option("--closure", type=click.Path(dir_okay=False), default=None, help="Run the closure test; figures to this PDF.")
+def morse_run_cmd(detector, variant, planes, truth, sim_scheme, sp_table, sp_scheme, time_mode, pattern,
+                  impacts, along, phases, quantize, time_flag, output, splat, pdf, closure):
+    """One case: Morse pattern -> sim -> SP -> fit, per plane."""
+    from .morse import run as R
+
+    pat = {"name": pattern}
+    for key, val in (("impacts", _floats(impacts)), ("along", _floats(along)), ("phases", _floats(phases))):
+        if val is not None:
+            pat[key] = val
+    if impacts and pattern == "morse":
+        pat["weights"] = None
+    case = R.Case(detector=detector, variant=variant, planes=list(planes), truth=truth, sim_scheme=sim_scheme,
+                  sp_table=sp_table, sp_scheme=sp_scheme, time_mode=time_mode, pattern=pat,
+                  quantize=quantize, time_flag=time_flag)
+    try:
+        res = R.run_case(case, keep=bool(pdf))
+    except (ValueError, FileNotFoundError) as err:
+        raise click.ClickException(str(err)) from err
+    click.echo(res.table())
+    if output:
+        R.save_json(output, res.to_dict())
+    if splat:
+        R.save_json(splat, res.depofluxsplat())
+    if pdf:
+        from .morse import plots as P
+        P.case_pdf(res, pdf)
+        click.echo(f"wrote {pdf}")
+    if closure:
+        from .morse import closure as C
+        from .morse.plots import _mpl
+        from matplotlib.backends.backend_pdf import PdfPages
+
+        cl = C.run_closure(case, res)
+        plt, _, _ = _mpl()
+        with PdfPages(closure) as out:
+            for f in C.closure_figures(cl):
+                out.savefig(f)
+                plt.close(f)
+        if output:
+            R.save_json(output.replace(".json", "") + "-closure.json", cl.to_dict())
+        click.echo(f"wrote {closure}")
+
+
+@morse_grp.command("scan")
+@click.argument("scan_yaml", type=click.Path(exists=True, dir_okay=False))
+@click.option("-o", "--outdir", type=click.Path(file_okay=False), required=True)
+@click.option("--pdfs/--no-pdfs", default=False, help="Per-case figures of every stage.")
+@click.option("--closure/--no-closure", default=False, help="Closure test per case.")
+def morse_scan_cmd(scan_yaml, outdir, pdfs, closure):
+    """Run every case of a scan ({base: {...}, grid: {key: [..]}} or {cases: [...]})."""
+    import yaml
+    from .morse import scan as SC
+
+    with open(scan_yaml) as fp:
+        spec = yaml.safe_load(fp)
+    SC.run_scan(spec, outdir, pdfs=pdfs, closure=closure, echo=click.echo)
+
+
 if __name__ == "__main__":  # pragma: no cover
     sys.exit(main())
