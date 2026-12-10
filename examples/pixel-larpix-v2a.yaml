@@ -1,0 +1,29 @@
+# Pixel readout: LArPix-v2a, as in pochoir's scripts/run-pixel-field.sh.
+#   firep pixel describe -c examples/pixel-larpix-v2a.yaml
+#   firep pixel solve    -c examples/pixel-larpix-v2a.yaml -o runs/pixel/larpix-v2a
+# Lengths in mm, field in V/cm, temperature in K.  Omitted keys take these
+# defaults; see firep.pixel_config.
+version: 1
+name: larpix-v2a
+drift:
+  distance: 150.7       # pixel plane to cathode
+  field: 500.0          # cathode at -field * distance = -7535 V; pixel plane grounded
+  temperature: 87.0     # electron mobility (BNL parameterisation) when tracing paths
+pixel_plane:
+  position: 9.9         # y of the pixel plane (board surface); cathode at 9.9 + 150.7 = 160.6
+  thickness: 0.1        # pixels span y = 9.9 to 10.0 mm
+chip:
+  pitch: 4.4
+  pixel_size: 3.5       # side of the square pixel
+  chamfer_radius: 0.7   # corner radius of the pixel outline
+paths:
+  launches_per_side: 10     # per pixel cell: 10 x 10 on a 0.44 mm grid
+  start_below_cathode: 0.1  # launches at y = 160.5 mm
+  tick: 0.05                # us
+  n_ticks: 4000             # 200 us
+  substeps: 4               # RK4 steps per tick
+numerics:
+  weighting_pads: 5     # weighting domain: 5 x 5 pixels
+  drift:     {grid: auto, modes: auto, nodes: auto}
+  weighting: {grid: auto, modes: auto, nodes: auto}
+  seed: 1
