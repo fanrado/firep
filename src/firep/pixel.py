@@ -379,7 +379,8 @@ class SpectralSingleLayer:
 
     def __init__(self, arr: PadArray, kind: str, modes: int, grid: int,
                  local_basis: list[tuple], edge_floor: float | None = None,
-                 device="cpu", dtype=torch.float64, nodes=None, sheets=None):
+                 device="cpu", dtype=torch.float64, nodes=None, sheets=None,
+                 design_device=None):
         """``nodes``: optional ``(i, j)`` fine-grid indices at which to tabulate
         every column on every sheet plane *exactly*, by an inverse FFT over the
         whole fine grid.  On a sheet the truncated series converges only by
@@ -389,10 +390,20 @@ class SpectralSingleLayer:
         ``sheets``: the source sheets, a list of :class:`Sheet`.  By default a
         flat pad is one sheet per face in ``arr.y_pad`` with the pad outline
         and the ``1/sqrt(d)`` edge profile, and a hemisphere is a stack of
-        smooth sheets inside the dome (:func:`dome_sheets`)."""
+        smooth sheets inside the dome (:func:`dome_sheets`).
+
+        ``design_device``: where ``plane_design`` is kept (default ``device``);
+        ``"cpu"`` keeps a large design off the GPU (the fit is on the CPU anyway).
+
+        No per-column coefficient matrix is kept: the fitted field is assembled
+        from the weighted sum of the densities (:meth:`cosine_coefficients`),
+        which is the same linear map applied once.  ``coef`` builds the matrix
+        on demand, for diagnostics only."""
         self.arr, self.kind, self.modes = arr, kind, int(modes)
         self.device, self.dtype = torch.device(device), dtype
         self._nodes = nodes
+        self._design_device = torch.device(design_device) if design_device is not None else self.device
+        self._coef = None
         L = arr.width
         self.k = 2.0 * math.pi / L
         n = int(grid) | 1  # odd, so that the D4 pivot is the grid origin
@@ -443,7 +454,7 @@ class SpectralSingleLayer:
                 base = base * ((np.abs(XI) < 0.5 * arr.pitch) & (np.abs(ZE) < 0.5 * arr.pitch))
             self._geoms.append((half_w, XI, ZE, base, np.maximum(-d, 0.0), a))
         self._centres = centres
-        self.labels, cols, plane_of, plane_cols = [], [], [], []
+        self.labels, plane_of, plane_cols = [], [], []
         self._cols = []  # (sheet, class, term) for every column, in order
         centres_c = centres / arr.pitch
         for ip, sh in enumerate(self.sheets):
@@ -460,15 +471,15 @@ class SpectralSingleLayer:
                     if np.abs(dens).max() < 1e-9 * raw:
                         continue  # a term the symmetry removes (odd, on the centre pad);
                         # keeping its round-off would let the fit give it a huge weight
-                    cols.append(self._cosine_coefficients(dens))
                     self.labels.append((tuple(cls), *term, sh.y))
                     plane_of.append(ip)
                     self._cols.append((ip, cls, term))
                     pv = self._plane_values(dens, ip)
                     if pv is not None:
-                        plane_cols.append(pv)  # (n_eval_planes, nodes) from sheet ip
+                        plane_cols.append(pv.to(self._design_device))  # (n_eval_planes, nodes) from sheet ip
+                    del dens, pv
         self.plane_design = (torch.stack(plane_cols, -1) if plane_cols else None)
-        self.coef = torch.as_tensor(np.stack(cols), device=self.device, dtype=dtype)
+        del plane_cols
         self.plane_of = torch.as_tensor(plane_of, device=self.device)
         m = torch.arange(self.modes + 1, device=self.device, dtype=dtype)
         self.m = m
@@ -482,23 +493,59 @@ class SpectralSingleLayer:
         rotation.)  ``(p, q)`` is a pad-wide polynomial; ``(p, q, s)`` confines
         it to a band of width ~s inside the edge, where a neighbour at a
         different potential piles the charge up."""
+        dens = np.zeros((self.n, self.n))
+        self._add_raw(dens, ip, cls, term, 1.0)
+        raw = np.abs(dens).max()
+        dens = d4_symmetrise(dens)
+        return (dens, raw) if with_raw else dens
+
+    def _add_raw(self, dens, ip, cls, term, c):
+        """Add ``c`` times the unsymmetrised local term on the representative
+        pad of ``cls`` (sheet ``ip``) into the full grid ``dens``."""
         half_w, XI, ZE, base, dist_in, a = self._geoms[ip]
         n, h = self.n, self.h
         prof = base if len(term) == 2 or term[2] is None else base * np.exp(-dist_in / term[2])
-        dens = np.zeros((n, n))
         i = cls[0]
         ci = n // 2 + int(round(self._centres[i, 0] / h))
         cj = n // 2 + int(round(self._centres[i, 1] / h))
         val = prof * (XI / a) ** term[0] * (ZE / a) ** term[1]
+        if c != 1.0:
+            val = c * val
         if ci - half_w >= 0 and ci + half_w < n and cj - half_w >= 0 and cj + half_w < n:
             dens[ci - half_w:ci + half_w + 1, cj - half_w:cj + half_w + 1] += val
         else:  # a tile reaching the cell side: the domain is periodic (drift) or mirrored (cosine) anyway
             ix = (ci + np.arange(-half_w, half_w + 1)) % n
             jx = (cj + np.arange(-half_w, half_w + 1)) % n
             np.add.at(dens, (ix[:, None], jx[None, :]), val)
-        raw = np.abs(dens).max()
-        dens = d4_symmetrise(dens)
-        return (dens, raw) if with_raw else dens
+
+    def combined_density(self, coef, ip: int) -> np.ndarray:
+        """The weighted sum ``sum_i coef_i dens_i`` of the columns on sheet
+        ``ip``, on the fine grid.  The symmetrisation is linear, so the raw
+        terms are summed first and symmetrised once."""
+        c = np.asarray(torch.as_tensor(coef).detach().cpu(), float)
+        dens = np.zeros((self.n, self.n))
+        for ci, (jp, cls, term) in zip(c, self._cols):
+            if jp == ip and ci != 0.0:
+                self._add_raw(dens, jp, cls, term, ci)
+        return d4_symmetrise(dens)
+
+    def cosine_coefficients(self, coef) -> torch.Tensor:
+        """The fitted field's cosine coefficients, ``(n_sheets, M+1, M+1)``:
+        exactly ``sum_i coef_i * self.coef[i]`` per sheet, by one transform of
+        the combined density instead of one per column."""
+        return torch.stack([torch.as_tensor(self._cosine_coefficients(self.combined_density(coef, ip)),
+                                            device=self.device, dtype=self.dtype)
+                            for ip in range(len(self.sheets))])
+
+    @property
+    def coef(self) -> torch.Tensor:
+        """Per-column cosine coefficients ``(ncol, M+1, M+1)``, built on first
+        use (diagnostics only: at large grids this is tens of GB)."""
+        if self._coef is None:
+            self._coef = torch.as_tensor(np.stack([self._cosine_coefficients(self._density(ip, cls, term))
+                                                   for ip, cls, term in self._cols]),
+                                         device=self.device, dtype=self.dtype)
+        return self._coef
 
     def _combined_spectra(self, coef):
         """Per sheet, the unshifted FFT of the weighted sum of its densities,
@@ -508,10 +555,7 @@ class SpectralSingleLayer:
         cache = getattr(self, "_spectra", None)
         if cache is not None and cache[0] == key:
             return cache[1]
-        dens = [np.zeros((n, n)) for _ in self.sheets]
-        for c, (ip, cls, term) in zip(np.asarray(torch.as_tensor(coef).cpu(), float), self._cols):
-            if c != 0.0:
-                dens[ip] += c * self._density(ip, cls, term)
+        dens = [self.combined_density(coef, ip) for ip in range(len(self.sheets))]
         spectra = []
         for ip, sh in enumerate(self.sheets):
             S = torch.fft.fft2(torch.fft.ifftshift(torch.as_tensor(dens[ip], device=self.device,
@@ -746,18 +790,24 @@ def fit_on_nodes(ssl: SpectralSingleLayer, target: np.ndarray, offset: float = 0
     node must equal ``target`` (per node).  Returns ``(coef, rms, max)`` over
     the nodes not in ``train`` (all nodes when ``train`` is None)."""
     A = ssl.plane_design  # (n_planes, nodes, ncol)
+    dev = A.device
     npl = A.shape[0]
-    b = torch.as_tensor(np.asarray(target, float) - offset, device=ssl.device, dtype=ssl.dtype)
-    sel = torch.ones(A.shape[1], dtype=torch.bool, device=ssl.device) if train is None else \
-        torch.as_tensor(train, device=ssl.device)
-    Af = A[:, sel].reshape(-1, A.shape[-1])
+    b = torch.as_tensor(np.asarray(target, float) - offset, device=dev, dtype=A.dtype)
+    sel = torch.ones(A.shape[1], dtype=torch.bool, device=dev) if train is None else \
+        torch.as_tensor(train, device=dev)
+    Af = A[:, sel].reshape(-1, A.shape[-1])  # a copy (boolean index), scaled in place below
     bf = b[sel].repeat(npl)
-    scale = Af.abs().max(0).values.clamp_min(1e-30)
-    sol = torch.linalg.lstsq((Af / scale).cpu(), bf.cpu()[:, None], driver="gelsd").solution[:, 0]
-    coef = sol.to(ssl.device) / scale
+    step = 1 << 16
+    scale = torch.stack([Af[s:s + step].abs().amax(0) for s in range(0, Af.shape[0], step)]).amax(0)
+    scale = scale.clamp_min(1e-30)
+    Af = Af.cpu()
+    Af /= scale.cpu()
+    sol = torch.linalg.lstsq(Af, bf.cpu()[:, None], driver="gelsd").solution[:, 0]
+    del Af
+    coef = sol.to(dev) / scale
     test = ~sel if train is not None else sel
     r = A[:, test].reshape(-1, A.shape[-1]) @ coef - b[test].repeat(npl)
-    return coef, float(r.pow(2).mean().sqrt()), float(r.abs().max())
+    return coef.to(ssl.device), float(r.pow(2).mean().sqrt()), float(r.abs().max())
 
 
 # --------------------------------------------------------------------------
@@ -942,8 +992,7 @@ class SheetPotential:
 
     @classmethod
     def from_fit(cls, ssl: SpectralSingleLayer, coef: torch.Tensor, offset=0.0):
-        A = torch.stack([(coef[ssl.plane_of == i][:, None, None] * ssl.coef[ssl.plane_of == i]).sum(0)
-                         for i in range(len(ssl.planes))])
+        A = ssl.cosine_coefficients(coef)
         return cls(ssl.arr, ssl.kind, ssl.k, ssl.planes, A, offset, ssl.device, ssl.dtype)
 
     def state(self) -> dict:
