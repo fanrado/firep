@@ -32,7 +32,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 from firep import pixel as X  # noqa: E402
 from pixel_pochoir import SC, poly  # noqa: E402
 
-STORE = os.environ.get("RADO_STORE", "/nfs/data/1/bviren/rado/results/store_larpix_v2a_5x5_15cm_pathsongrid")
+# STORE = os.environ.get("RADO_STORE", "/nfs/data/1/bviren/rado/results/store_larpix_v2a_5x5_15cm_pathsongrid")
+STORE = os.environ.get("RADO_STORE", "/nfs/data/1/rrazakami/output_firep/store_larpix_v2a_5x5_15cm_pathsongrid")
 DEV = os.environ.get("FIREP_DEVICE", "cuda" if torch.cuda.is_available() else "cpu")
 DT = torch.float64
 PITCH, Y0 = 4.4, 10.0
