@@ -1,0 +1,28 @@
+# Pixel readout: LArPix-v2b.
+#   firep pixel describe -c examples/pixel-larpix-v2b.yaml
+#   scripts/run-pixel.sh examples/pixel-larpix-v2b.yaml      # into runs/pixel/larpix-v2b
+# Lengths in mm, field in V/cm, temperature in K; see firep.pixel_config.
+version: 1
+name: larpix-v2b
+drift:
+  distance: 302.7       # 30.27 cm, pixel plane to cathode
+  field: 500.0          # cathode at -field * distance = -15135 V; pixel plane at 0 V
+  temperature: 87.3
+pixel_plane:
+  position: 45.7        # 4.57 cm; cathode at 45.7 + 302.7 = 348.4 mm (total length)
+  thickness: 0.1        # not specified for v2b: the 0.1 mm of the LArPix-v2a model
+chip:
+  pitch: 3.87
+  pixel_size: 2.0
+  chamfer_radius: 0.4
+paths:
+  launches_per_side: 10     # 10 x 10 per cell on a 0.387 mm grid
+  start_below_cathode: 0.0  # launch on the cathode plane (y = 348.4 mm): W = 0 there, no gap
+  tick: 0.05                # us
+  n_ticks: 5000             # 250 us: the drift takes ~190 us
+  substeps: 4
+numerics:
+  weighting_pads: 5         # 5 x 5 weighting domain
+  drift:     {grid: auto, modes: auto, nodes: auto}
+  weighting: {grid: auto, modes: auto, nodes: auto}
+  seed: 1
