@@ -983,5 +983,218 @@ def export_runtime_cmd(language, output):
     click.echo(f"wrote {output}")
 
 
+# --------------------------------------------------------------------------
+# pixel readout, configured from YAML
+
+
+@main.group("pixel")
+def pixel_grp():
+    """Pixel-readout field solves configured from a YAML file.
+
+    \b
+      firep pixel config -o my-chip.yaml          # write the defaults (LArPix-v2a)
+      firep pixel describe -c my-chip.yaml        # derived geometry and resolution
+      firep pixel solve -c my-chip.yaml -o out/   # drift and weighting solves
+      firep pixel paths -c my-chip.yaml -o out/   # electron paths over one cell
+      firep pixel currents -c my-chip.yaml -o out/  # induced currents, centre pixel
+      firep pixel table -c my-chip.yaml -o out/     # the currents in pochoir's array layout
+
+    scripts/run-pixel.sh runs the three in turn.
+
+    See firep.pixel_config for the keys and conventions.
+    """
+
+
+def _pixel_load(config_path, sets):
+    from . import pixel_config as pc
+
+    try:
+        return pc.load(config_path, sets)
+    except config_mod.ConfigError as err:
+        raise click.ClickException(str(err)) from err
+
+
+@pixel_grp.command("config")
+@config_options
+@click.option("-o", "--output", type=click.Path(dir_okay=False), default=None,
+              help="Write to this file instead of stdout.")
+def pixel_config_cmd(config_path, sets, output):
+    """Print the fully expanded pixel configuration."""
+    from . import pixel_config as pc
+
+    text = pc.to_yaml(_pixel_load(config_path, sets))
+    if output:
+        with open(output, "w") as fp:
+            fp.write(text)
+        click.echo(f"wrote {output}")
+    else:
+        click.echo(text, nl=False)
+
+
+@pixel_grp.command("describe")
+@config_options
+def pixel_describe_cmd(config_path, sets):
+    """Show the derived geometry (cathode position and voltage) and resolution."""
+    click.echo(_pixel_load(config_path, sets).describe())
+
+
+def _pixel_device(device):
+    import torch
+
+    return device or os.environ.get("FIREP_DEVICE") or ("cuda" if torch.cuda.is_available() else "cpu")
+
+
+def _pixel_saved(path, key, what, force):
+    """The saved info at ``path`` if it was made with this ``key``, else None."""
+    import torch
+
+    if force or not os.path.exists(path):
+        return None
+    st = torch.load(path, map_location="cpu", weights_only=False)
+    info = st.get("info", st)
+    if info.get("key") == key:
+        click.echo(f"{what}: reusing {path}")
+        return st
+    click.echo(f"{what}: {path} was made from another configuration; redoing it")
+    return None
+
+
+@pixel_grp.command("solve")
+@config_options
+@click.option("-o", "--outdir", type=click.Path(file_okay=False), required=True,
+              help="Directory for drift.pt, weighting<N>.pt and the expanded config.")
+@click.option("--only", type=click.Choice(["drift", "weighting"]), default=None,
+              help="Run one of the two solves.")
+@click.option("--device", default=None,
+              help="Torch device; default $FIREP_DEVICE, else cuda when available.")
+@click.option("--force", is_flag=True, help="Re-solve even if a matching solution is saved.")
+def pixel_solve_cmd(config_path, sets, outdir, only, device, force):
+    """Drift-cell and weighting-domain solves for the configured chip.
+
+    A saved solution is reused only when the geometry, field and resolution it
+    was made with are unchanged; otherwise it is solved again and overwritten.
+    """
+    import torch
+
+    from . import pixel_config as pc
+
+    cfg = _pixel_load(config_path, sets)
+    device = _pixel_device(device)
+    os.makedirs(outdir, exist_ok=True)
+    with open(os.path.join(outdir, "pixel-config.yaml"), "w") as fp:
+        fp.write(pc.to_yaml(cfg))
+    click.echo(cfg.describe())
+    for which in ("drift", "weighting"):
+        if only and which != only:
+            continue
+        name = "drift" if which == "drift" else f"weighting{cfg.numerics.weighting_pads}"
+        path = os.path.join(outdir, name + ".pt")
+        if _pixel_saved(path, pc.step_key(cfg, which), which, force) is not None:
+            continue
+        field, info = pc.solve(cfg, which, device=device, log=click.echo)
+        torch.save(dict(field=field.state(), info=info), path)
+        click.echo(f"wrote {path}")
+
+
+def _pixel_field(outdir, name, cfg, which, device):
+    import torch
+
+    from . import pixel as pixel_mod
+    from . import pixel_config as pc
+
+    path = os.path.join(outdir, name + ".pt")
+    if not os.path.exists(path):
+        raise click.ClickException(f"{path} not found: run 'firep pixel solve' first")
+    st = torch.load(path, map_location="cpu", weights_only=False)
+    if st["info"].get("key") != pc.step_key(cfg, which):
+        raise click.ClickException(f"{path} was solved for another configuration: "
+                                   "run 'firep pixel solve' with this one first")
+    return pixel_mod.SheetPotential.from_state(st["field"], device=device)
+
+
+@pixel_grp.command("paths")
+@config_options
+@click.option("-o", "--outdir", type=click.Path(file_okay=False), required=True,
+              help="Directory holding drift.pt; paths.pt is written there.")
+@click.option("--device", default=None, help="Torch device (as for solve).")
+@click.option("--force", is_flag=True, help="Trace again even if matching paths are saved.")
+def pixel_paths_cmd(config_path, sets, outdir, device, force):
+    """Trace electrons from one pixel cell's launch grid to the pixels, at the
+    configured temperature."""
+    import torch
+
+    from . import pixel_config as pc
+
+    cfg = _pixel_load(config_path, sets)
+    device = _pixel_device(device)
+    path = os.path.join(outdir, "paths.pt")
+    if _pixel_saved(path, pc.step_key(cfg, "paths"), "paths", force) is not None:
+        return
+    drift = _pixel_field(outdir, "drift", cfg, "drift", device)
+    pa = pc.trace_cell(cfg, drift, device=device, log=click.echo)
+    torch.save(pa, path)
+    click.echo(f"wrote {path}")
+
+
+@pixel_grp.command("currents")
+@config_options
+@click.option("-o", "--outdir", type=click.Path(file_okay=False), required=True,
+              help="Directory holding weighting<N>.pt and paths.pt; currents.npz is written there.")
+@click.option("--device", default=None, help="Torch device (as for solve).")
+def pixel_currents_cmd(config_path, sets, outdir, device):
+    """Charge and current induced on the centre pixel by launches over one
+    quadrant of the weighting domain.  Writes currents.npz: I (e/us), Q (e),
+    on (collected on the centre pixel), launches (x, z relative to its centre,
+    mm), t and t_current (us)."""
+    import numpy as np
+    import torch
+
+    from . import pixel_config as pc
+
+    cfg = _pixel_load(config_path, sets)
+    device = _pixel_device(device)
+    ppath = os.path.join(outdir, "paths.pt")
+    if not os.path.exists(ppath):
+        raise click.ClickException(f"{ppath} not found: run 'firep pixel paths' first")
+    pa = torch.load(ppath, map_location="cpu", weights_only=False)
+    if pa.get("key") != pc.step_key(cfg, "paths"):
+        raise click.ClickException(f"{ppath} was traced for another configuration: "
+                                   "run 'firep pixel paths' with this one first")
+    n = cfg.numerics.weighting_pads
+    weight = _pixel_field(outdir, f"weighting{n}", cfg, "weighting", device)
+    cur = pc.currents(cfg, weight, pa, device=device, log=click.echo)
+    out = os.path.join(outdir, "currents.npz")
+    np.savez(out, **cur)
+    click.echo(f"wrote {out}")
+
+
+@pixel_grp.command("table")
+@config_options
+@click.option("-o", "--outdir", type=click.Path(file_okay=False), required=True,
+              help="Directory holding paths.pt and currents.npz; the array is written there.")
+def pixel_table_cmd(config_path, sets, outdir):
+    """Write induced_current_e_per_us.npy: the induced current in pochoir's
+    layout, (n*n launches, ticks - 1) in e/us, rows x-major over the quadrant
+    so that reshape(n, n, -1) gives the impact positions."""
+    import numpy as np
+    import torch
+
+    from . import pixel_config as pc
+
+    cfg = _pixel_load(config_path, sets)
+    ppath, cpath = os.path.join(outdir, "paths.pt"), os.path.join(outdir, "currents.npz")
+    for f, step in ((ppath, "paths"), (cpath, "currents")):
+        if not os.path.exists(f):
+            raise click.ClickException(f"{f} not found: run 'firep pixel {step}' first")
+    pa = torch.load(ppath, map_location="cpu", weights_only=False)
+    if pa.get("key") != pc.step_key(cfg, "paths"):
+        raise click.ClickException(f"{ppath} was traced for another configuration")
+    cur = dict(np.load(cpath))
+    if os.path.getmtime(cpath) < os.path.getmtime(ppath):
+        raise click.ClickException(f"{cpath} is older than {ppath}: run 'firep pixel currents' first")
+    for f in pc.tables(cfg, cur, pa, outdir, log=click.echo):
+        click.echo(f"wrote {f}")
+
+
 if __name__ == "__main__":  # pragma: no cover
     sys.exit(main())
